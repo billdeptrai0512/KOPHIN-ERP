@@ -32,14 +32,7 @@ type NavItem = {
 const NAV: NavItem[] = [
   { label: "Tổng quan", href: "/", icon: LayoutDashboard },
   { label: "Bán hàng", href: "/ban-hang", icon: ShoppingCart },
-  {
-    label: "Đơn hàng",
-    icon: ClipboardList,
-    children: [
-      { label: "Danh sách đơn", href: "/don-hang" },
-      { label: "Tạo đơn mới", href: "/don-hang/moi" },
-    ],
-  },
+  { label: "Đơn hàng", href: "/don-hang", icon: ClipboardList },
   {
     label: "Sản phẩm",
     icon: Package,

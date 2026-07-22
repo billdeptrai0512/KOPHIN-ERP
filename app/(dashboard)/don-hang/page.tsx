@@ -16,7 +16,7 @@ export default async function Page() {
     <div className="space-y-4">
       <div className="flex justify-end">
         <Button asChild>
-          <Link href="/don-hang/moi">+ Tạo đơn hàng</Link>
+          <Link href="/ban-hang">+ Tạo đơn hàng</Link>
         </Button>
       </div>
       <DataTable

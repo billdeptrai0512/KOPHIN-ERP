@@ -13,8 +13,8 @@ export default async function DashboardPage() {
     supabase.from("v_customer_debt").select("debt_balance"),
   ]);
 
-  const confirmedOrders = (orders.data ?? []).filter((o) => o.status === "confirmed");
-  const revenue = confirmedOrders.reduce((s, o) => s + Number(o.total_amount), 0);
+  const activeOrders = (orders.data ?? []).filter((o) => o.status !== "cancelled");
+  const revenue = activeOrders.reduce((s, o) => s + Number(o.total_amount), 0);
   const stockQty = (productLots.data ?? []).reduce(
     (s, l) => s + Number(l.quantity_remaining),
     0
@@ -28,9 +28,9 @@ export default async function DashboardPage() {
     <div className="space-y-6">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
-          label="Doanh thu (đơn chốt)"
+          label="Doanh thu"
           value={vnd(revenue)}
-          sub={`${confirmedOrders.length} đơn hàng`}
+          sub={`${activeOrders.length} đơn hàng`}
           icon={<CheckCircle2 className="h-5 w-5" />}
           iconClass="bg-secondary/10 text-secondary"
         />

@@ -1,11 +1,19 @@
 import { cn } from "@/lib/utils";
+import { ORDER_STATUSES } from "@/lib/orderStatus";
+
+const orderLabel = (slug: string) => ORDER_STATUSES.find((s) => s.slug === slug)?.label ?? slug;
 
 const MAP: Record<string, { label: string; cls: string }> = {
   draft: { label: "Nháp", cls: "bg-muted text-muted-foreground" },
   in_progress: { label: "Đang sản xuất", cls: "bg-primary/10 text-primary" },
   completed: { label: "Hoàn thành", cls: "bg-secondary/15 text-secondary" },
   cancelled: { label: "Đã hủy", cls: "bg-destructive/10 text-destructive" },
-  confirmed: { label: "Đã chốt", cls: "bg-secondary/15 text-secondary" },
+  pending: { label: orderLabel("pending"), cls: "bg-muted text-muted-foreground" },
+  priority: { label: orderLabel("priority"), cls: "bg-accent/15 text-accent" },
+  confirmed: { label: orderLabel("confirmed"), cls: "bg-secondary/15 text-secondary" },
+  packing: { label: orderLabel("packing"), cls: "bg-primary/10 text-primary" },
+  awaiting_shipment: { label: orderLabel("awaiting_shipment"), cls: "bg-primary/10 text-primary" },
+  shipped: { label: orderLabel("shipped"), cls: "bg-secondary/15 text-secondary" },
 };
 
 export function StatusBadge({ status }: { status: string }) {
