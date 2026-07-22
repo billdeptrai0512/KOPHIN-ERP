@@ -172,10 +172,10 @@ function ProductPanel({
     query.trim().length === 0
       ? []
       : products.filter(
-          (p) =>
-            p.name.toLowerCase().includes(query.toLowerCase()) ||
-            p.code.toLowerCase().includes(query.toLowerCase())
-        );
+        (p) =>
+          p.name.toLowerCase().includes(query.toLowerCase()) ||
+          p.code.toLowerCase().includes(query.toLowerCase())
+      );
 
   return (
     <Panel title="Sản phẩm">
@@ -258,7 +258,7 @@ function OrderValuePanel({
 }) {
   return (
     <Panel title="Giá trị đơn hàng" divider>
-      <div className="space-y-6">
+      <div className="space-y-4">
         <div className="flex flex-col gap-2 text-sm">
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={draft.freeShipping} onChange={(e) => patch({ freeShipping: e.target.checked })} />
@@ -278,7 +278,7 @@ function OrderValuePanel({
           </label>
         </div>
 
-        <div className="space-y-5 border-t pt-5">
+        <div className="space-y-3 border-t pt-5">
           <FieldRow label="Giảm giá">
             <MoneyInput value={draft.discountAmount} onChange={(v) => patch({ discountAmount: v })} />
           </FieldRow>
