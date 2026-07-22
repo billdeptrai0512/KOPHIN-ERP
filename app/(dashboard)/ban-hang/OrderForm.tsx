@@ -20,7 +20,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import { vnd, num } from "@/lib/format";
+import { vnd } from "@/lib/format";
 import { ORDER_STATUSES } from "@/lib/orderStatus";
 import type { Draft } from "./types";
 import { saveOrder } from "./actions";
@@ -97,7 +97,7 @@ export function OrderForm({
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_360px]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[2fr_1fr]">
         <div className="space-y-4">
           <ProductPanel products={products} lines={draft.lines} onAdd={addProduct} onUpdateLine={updateLine} onRemoveLine={removeLine} />
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -121,6 +121,7 @@ export function OrderForm({
         <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>
       )}
 
+      <div className="h-20" />
       <FooterBar totalDue={totalDue} pending={pending} onSave={save} />
     </div>
   );
@@ -257,7 +258,7 @@ function OrderValuePanel({
 }) {
   return (
     <Panel title="Giá trị đơn hàng" divider>
-      <div className="space-y-4">
+      <div className="space-y-6">
         <div className="flex flex-col gap-2 text-sm">
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={draft.freeShipping} onChange={(e) => patch({ freeShipping: e.target.checked })} />
@@ -277,7 +278,7 @@ function OrderValuePanel({
           </label>
         </div>
 
-        <div className="space-y-4 border-t pt-4">
+        <div className="space-y-5 border-t pt-5">
           <FieldRow label="Giảm giá">
             <MoneyInput value={draft.discountAmount} onChange={(v) => patch({ discountAmount: v })} />
           </FieldRow>
@@ -289,10 +290,12 @@ function OrderValuePanel({
           </FieldRow>
         </div>
 
-        <div className="space-y-2 border-t pt-4 text-sm">
+        <div className="space-y-3 border-t pt-5 text-sm">
           <Row label="Tổng số tiền" value={vnd(subtotal)} />
           <Row label="Giảm giá" value={`-${vnd(draft.discountAmount)}`} tone="destructive" />
-          {draft.applyTax && <Row label="Thuế ước tính" value={vnd(taxAmount)} />}
+          <div className={cn(!draft.applyTax && "invisible")}>
+            <Row label="Thuế ước tính" value={vnd(taxAmount)} />
+          </div>
           <div className="flex items-center justify-between border-t pt-4">
             <span className="font-medium">Tiền cần thu</span>
             <span className="font-bold text-secondary">{vnd(totalDue)}</span>
@@ -360,7 +363,7 @@ function NotePanel({ draft, patch }: { draft: Draft; patch: (p: Partial<Draft>) 
         value={current.value}
         onChange={(e) => patch({ [current.field]: e.target.value } as Partial<Draft>)}
         placeholder="Viết ghi chú..."
-        rows={3}
+        className="h-[121px]"
       />
       <button
         type="button"
@@ -385,34 +388,24 @@ function InfoPanel({
   return (
     <Panel title="Thông tin">
       <div className="space-y-3 text-sm">
-        <Row label="Tạo lúc" value={new Date(draft.createdAt).toLocaleString("vi-VN")} />
+        <FieldRow label="Tạo lúc" wide>
+          <Input value={new Date(draft.createdAt).toLocaleString("vi-VN")} readOnly className="h-8 cursor-default" />
+        </FieldRow>
         <FieldRow label="NV xử lý" wide>
-          <select
-            className="h-9 w-full rounded-md border bg-transparent px-3 text-sm"
+          <StaffSelect
+            staff={staff}
             value={draft.assignedStaffId}
-            onChange={(e) => patch({ assignedStaffId: e.target.value })}
-          >
-            <option value="">— Chưa chọn —</option>
-            {staff.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.email}
-              </option>
-            ))}
-          </select>
+            placeholder="— Chưa chọn —"
+            onChange={(v) => patch({ assignedStaffId: v })}
+          />
         </FieldRow>
         <FieldRow label="NV chăm sóc" wide>
-          <select
-            className="h-9 w-full rounded-md border bg-transparent px-3 text-sm"
+          <StaffSelect
+            staff={staff}
             value={draft.careStaffId}
-            onChange={(e) => patch({ careStaffId: e.target.value })}
-          >
-            <option value="">Chọn NV chăm sóc</option>
-            {staff.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.email}
-              </option>
-            ))}
-          </select>
+            placeholder="Chọn NV chăm sóc"
+            onChange={(v) => patch({ careStaffId: v })}
+          />
         </FieldRow>
         <Dialog>
           <DialogTrigger asChild>
@@ -429,6 +422,33 @@ function InfoPanel({
         </Dialog>
       </div>
     </Panel>
+  );
+}
+
+function StaffSelect({
+  staff,
+  value,
+  placeholder,
+  onChange,
+}: {
+  staff: Staff[];
+  value: string;
+  placeholder: string;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <select
+      className="h-9 w-full rounded-md border bg-muted px-3 text-sm"
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+    >
+      <option value="">{placeholder}</option>
+      {staff.map((s) => (
+        <option key={s.id} value={s.id}>
+          {s.email}
+        </option>
+      ))}
+    </select>
   );
 }
 
@@ -469,25 +489,25 @@ function ReceivingPanel({ draft, patch }: { draft: Draft; patch: (p: Partial<Dra
 
 function ShippingPanel({ draft, patch }: { draft: Draft; patch: (p: Partial<Draft>) => void }) {
   return (
-    <Panel title="Vận chuyển">
-      <div className="space-y-2">
-        <div className="grid grid-cols-2 gap-2">
-          <select
-            className="h-9 w-full rounded-md border bg-transparent px-3 text-sm"
-            value={draft.shippingUnit}
-            onChange={(e) => patch({ shippingUnit: e.target.value })}
-          >
-            <option value="">— Đơn vị vận chuyển —</option>
-            <option value="ghn">Giao Hàng Nhanh</option>
-            <option value="ghtk">Giao Hàng Tiết Kiệm</option>
-            <option value="viettelpost">Viettel Post</option>
-            <option value="self">Tự giao</option>
-          </select>
-          <Input placeholder="Mã vận đơn" value={draft.trackingCode} onChange={(e) => patch({ trackingCode: e.target.value })} />
-        </div>
-        <FieldRow label="Phí" wide>
-          <MoneyInput value={draft.carrierFee} onChange={(v) => patch({ carrierFee: v })} />
-        </FieldRow>
+    <Panel
+      title="Vận chuyển"
+      action={
+        <select
+          className="h-8 w-28 truncate rounded-lg border border-input bg-muted px-2 text-sm"
+          value={draft.shippingUnit}
+          onChange={(e) => patch({ shippingUnit: e.target.value })}
+        >
+          <option value="">Đơn vị VC</option>
+          <option value="ghn">Giao Hàng Nhanh</option>
+          <option value="ghtk">Giao Hàng Tiết Kiệm</option>
+          <option value="viettelpost">Viettel Post</option>
+          <option value="self">Tự giao</option>
+        </select>
+      }
+    >
+      <div className="grid grid-cols-2 gap-3">
+        <Input placeholder="Mã vận đơn" value={draft.trackingCode} onChange={(e) => patch({ trackingCode: e.target.value })} />
+        <MoneyInput label="Phí" value={draft.carrierFee} onChange={(v) => patch({ carrierFee: v })} />
       </div>
     </Panel>
   );
@@ -503,7 +523,7 @@ function FooterBar({
   onSave: (status: (typeof ORDER_STATUSES)[number]["slug"]) => void;
 }) {
   return (
-    <div className="sticky bottom-0 flex items-center justify-between rounded-xl border bg-card p-4">
+    <div className="fixed inset-x-0 bottom-0 z-50 flex items-center justify-between border-t bg-card px-4 py-4 md:left-60">
       <div className="text-sm">
         <p>
           Tiền cần thu: <span className="font-semibold">{vnd(totalDue)}</span>
@@ -558,50 +578,50 @@ function FooterBar({
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="space-y-1">
-      <Label className="text-xs text-muted-foreground">{label}</Label>
-      {children}
-    </div>
-  );
-}
-
 function FieldRow({ label, children, wide }: { label: string; children: React.ReactNode; wide?: boolean }) {
   return (
     <div className="flex items-center justify-between gap-3">
       <Label className="shrink-0 text-sm text-muted-foreground">{label}</Label>
-      <div className={wide ? "w-44" : "w-32"}>{children}</div>
+      <div className={wide ? "w-[200px]" : "w-32"}>{children}</div>
     </div>
   );
 }
 
-function MoneyInput({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+function MoneyInput({ value, onChange, label }: { value: number; onChange: (v: number) => void; label?: string }) {
   return (
     <div className="group relative">
-      <div className="pointer-events-none absolute left-1 top-1/2 flex -translate-y-1/2 flex-col opacity-0 transition-opacity group-focus-within:pointer-events-auto group-focus-within:opacity-100">
-        <button
-          type="button"
-          tabIndex={-1}
-          onClick={() => onChange(value + 1)}
-          className="flex h-3.5 w-4 items-center justify-center text-muted-foreground hover:text-foreground"
-        >
-          <ChevronUp className="h-3 w-3" />
-        </button>
-        <button
-          type="button"
-          tabIndex={-1}
-          onClick={() => onChange(Math.max(0, value - 1))}
-          className="flex h-3.5 w-4 items-center justify-center text-muted-foreground hover:text-foreground"
-        >
-          <ChevronDown className="h-3 w-3" />
-        </button>
-      </div>
+      {label ? (
+        <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
+          {label}
+        </span>
+      ) : (
+        <div className="pointer-events-none absolute left-1 top-1/2 flex -translate-y-1/2 flex-col opacity-0 transition-opacity group-focus-within:pointer-events-auto group-focus-within:opacity-100">
+          <button
+            type="button"
+            tabIndex={-1}
+            onClick={() => onChange(value + 1)}
+            className="flex h-3.5 w-4 items-center justify-center text-muted-foreground hover:text-foreground"
+          >
+            <ChevronUp className="h-3 w-3" />
+          </button>
+          <button
+            type="button"
+            tabIndex={-1}
+            onClick={() => onChange(Math.max(0, value - 1))}
+            className="flex h-3.5 w-4 items-center justify-center text-muted-foreground hover:text-foreground"
+          >
+            <ChevronDown className="h-3 w-3" />
+          </button>
+        </div>
+      )}
       <Input
         type="number"
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="pl-7 pr-6 text-right [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+        className={cn(
+          "text-right [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
+          label ? "pl-10 pr-6" : "pl-7 pr-6"
+        )}
       />
       <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
         đ
