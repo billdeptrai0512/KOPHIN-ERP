@@ -37,24 +37,30 @@ const NAV: NavItem[] = [
     label: "Sản phẩm",
     icon: Package,
     children: [
-      { label: "Sản phẩm & NPL", href: "/san-pham" },
+      { label: "Sản phẩm", href: "/san-pham" },
       { label: "Nhà cung cấp", href: "/san-pham/nha-cung-cap" },
-    ],
-  },
-  {
-    label: "Sản xuất",
-    icon: Factory,
-    children: [
-      { label: "Lệnh sản xuất", href: "/san-xuat" },
-      { label: "Định mức", href: "/san-pham?tab=dinh-muc" },
     ],
   },
   {
     label: "Kho hàng",
     icon: Warehouse,
     children: [
+      { label: "Kiểm kho", href: "/kho-hang/kiem-kho" },
+      { label: "Nhập hàng", href: "/kho-hang/nhap-hang" },
+      { label: "Xuất hàng", href: "/kho-hang/xuat-hang" },
+      { label: "Xuất - nhập kho", href: "/kho-hang/xuat-nhap-kho" },
+    ],
+  },
+  {
+    label: "Sản xuất",
+    icon: Factory,
+    children: [
+      { label: "Nguyên phụ liệu", href: "/san-pham?tab=npl" },
       { label: "Nhập NPL", href: "/kho-hang/nhap-npl" },
-      { label: "Truy vết lô", href: "/kho-hang/truy-vet" },
+      { label: "Xuất NPL", href: "/kho-hang/xuat-npl" },
+      { label: "Kiểm NPL", href: "/kho-hang/kiem-npl" },
+      { label: "Định mức sản xuất", href: "/san-pham?tab=dinh-muc" },
+      { label: "Lệnh sản xuất", href: "/san-xuat" },
     ],
   },
   {
