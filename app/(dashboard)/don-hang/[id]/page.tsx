@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { DataTable } from "@/components/dashboard/DataTable";
 import { StatusBadge } from "@/components/dashboard/StatusBadge";
 import { num, vnd, vndate } from "@/lib/format";
+import { CancelOrderButton } from "./CancelOrderButton";
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -30,12 +31,15 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <h2 className="text-xl font-semibold">{order.code}</h2>
-        <StatusBadge status={order.status} />
-        <span className="text-sm text-muted-foreground">
-          {order.customers?.name} · {vndate(order.order_date)}
-        </span>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="text-xl font-semibold">{order.code}</h2>
+          <StatusBadge status={order.status} />
+          <span className="text-sm text-muted-foreground">
+            {order.customers?.name} · {vndate(order.order_date)}
+          </span>
+        </div>
+        {order.status !== "cancelled" && <CancelOrderButton orderId={order.id} />}
       </div>
 
       <DataTable

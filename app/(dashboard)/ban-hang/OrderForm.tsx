@@ -25,7 +25,15 @@ import { ORDER_STATUSES } from "@/lib/orderStatus";
 import type { Draft } from "./types";
 import { saveOrder } from "./actions";
 
-type Product = { id: string; code: string; name: string; unit: string; sale_price: number | null };
+type Product = {
+  id: string;
+  code: string;
+  name: string;
+  unit: string;
+  sale_price: number | null;
+  allow_negative_stock: boolean;
+  stock: number;
+};
 type Staff = { id: string; email: string | null };
 
 export function OrderForm({
@@ -51,6 +59,13 @@ export function OrderForm({
     subtotal - draft.discountAmount + draft.shippingFee + draft.surcharge + taxAmount
   );
   const remaining = totalDue - (draft.cashReceived + draft.bankTransferAmount);
+
+  const productById = new Map(products.map((p) => [p.id, p]));
+  const blockingLine = draft.lines.find((l) => {
+    if (!(l.quantity > 0)) return true;
+    const product = productById.get(l.product_id);
+    return !!product && !product.allow_negative_stock && l.quantity > product.stock;
+  });
 
   function addProduct(p: Product) {
     const existing = draft.lines.find((l) => l.product_id === p.id);
@@ -86,6 +101,14 @@ export function OrderForm({
 
   function save(status: (typeof ORDER_STATUSES)[number]["slug"]) {
     setError(null);
+    if (blockingLine) {
+      setError(
+        !(blockingLine.quantity > 0)
+          ? `Số lượng "${blockingLine.product_name}" phải lớn hơn 0`
+          : `"${blockingLine.product_name}" vượt tồn kho hiện có`
+      );
+      return;
+    }
     startTransition(async () => {
       try {
         await saveOrder({ ...draft, status });
@@ -176,6 +199,7 @@ function ProductPanel({
           p.name.toLowerCase().includes(query.toLowerCase()) ||
           p.code.toLowerCase().includes(query.toLowerCase())
       );
+  const byId = new Map(products.map((p) => [p.id, p]));
 
   return (
     <Panel title="Sản phẩm">
@@ -202,7 +226,9 @@ function ProductPanel({
                 </span>
                 <span className="flex-1 min-w-0">
                   <span className="block truncate font-medium">{p.name}</span>
-                  <span className="block text-xs text-muted-foreground">{p.code}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {p.code} · Tồn: {p.stock}
+                  </span>
                 </span>
                 <span className="shrink-0 text-muted-foreground">{p.sale_price ? vnd(p.sale_price) : "—"}</span>
               </button>
@@ -215,29 +241,45 @@ function ProductPanel({
         {lines.length === 0 && (
           <p className="py-10 text-center text-sm text-muted-foreground">Giỏ hàng trống</p>
         )}
-        {lines.map((l, i) => (
-          <div key={l.product_id} className="flex items-center gap-2 rounded-lg border p-2">
-            <div className="flex-1 text-sm font-medium">{l.product_name}</div>
-            <Input
-              type="number"
-              step="0.001"
-              value={l.quantity}
-              onChange={(e) => onUpdateLine(i, { quantity: Number(e.target.value) })}
-              className="w-20"
-            />
-            <span className="w-8 text-xs text-muted-foreground">{l.unit}</span>
-            <Input
-              type="number"
-              value={l.unit_price}
-              onChange={(e) => onUpdateLine(i, { unit_price: Number(e.target.value) })}
-              className="w-28"
-            />
-            <span className="w-28 text-right text-sm font-medium">{vnd(l.quantity * l.unit_price)}</span>
-            <button onClick={() => onRemoveLine(i)} className="rounded p-1 text-muted-foreground hover:text-destructive">
-              <Trash2 className="h-4 w-4" />
-            </button>
-          </div>
-        ))}
+        {lines.map((l, i) => {
+          const product = byId.get(l.product_id);
+          const overStock = !!product && !product.allow_negative_stock && l.quantity > product.stock;
+          const invalidQty = !(l.quantity > 0);
+          return (
+            <div key={l.product_id} className="rounded-lg border p-2">
+              <div className="flex items-center gap-2">
+                <div className="flex-1 text-sm font-medium">{l.product_name}</div>
+                <Input
+                  type="number"
+                  step="0.001"
+                  min="0.001"
+                  value={l.quantity}
+                  onChange={(e) => onUpdateLine(i, { quantity: Number(e.target.value) })}
+                  className={cn("w-20", (overStock || invalidQty) && "border-destructive")}
+                />
+                <span className="w-8 text-xs text-muted-foreground">{l.unit}</span>
+                <Input
+                  type="number"
+                  value={l.unit_price}
+                  onChange={(e) => onUpdateLine(i, { unit_price: Number(e.target.value) })}
+                  className="w-28"
+                />
+                <span className="w-28 text-right text-sm font-medium">{vnd(l.quantity * l.unit_price)}</span>
+                <button onClick={() => onRemoveLine(i)} className="rounded p-1 text-muted-foreground hover:text-destructive">
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+              {invalidQty && (
+                <p className="mt-1 text-xs text-destructive">Số lượng phải lớn hơn 0</p>
+              )}
+              {!invalidQty && overStock && (
+                <p className="mt-1 text-xs text-destructive">
+                  Vượt tồn kho (còn {product!.stock} {l.unit})
+                </p>
+              )}
+            </div>
+          );
+        })}
       </div>
     </Panel>
   );

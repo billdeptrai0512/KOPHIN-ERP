@@ -6,7 +6,15 @@ import { cn } from "@/lib/utils";
 import { emptyDraft, type Draft } from "./types";
 import { OrderForm } from "./OrderForm";
 
-type Product = { id: string; code: string; name: string; unit: string; sale_price: number | null };
+type Product = {
+  id: string;
+  code: string;
+  name: string;
+  unit: string;
+  sale_price: number | null;
+  allow_negative_stock: boolean;
+  stock: number;
+};
 type Staff = { id: string; email: string | null };
 
 export function OrderBuilder({
