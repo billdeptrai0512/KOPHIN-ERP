@@ -4,3 +4,21 @@ import { twMerge } from "tailwind-merge"
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
+
+export function parseJsonArray(raw: FormDataEntryValue | null): any[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(String(raw));
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+// ponytail: Date.now()%1000 + a random tail keeps same-millisecond concurrent
+// submits from colliding often enough to matter at this app's scale; move to
+// a DB sequence (see order_code_seq) if that ever isn't true.
+export function genDocCode(prefix: string): string {
+  const date = new Date().toISOString().slice(2, 10).replace(/-/g, "");
+  return `${prefix}-${date}-${Date.now() % 1000}-${Math.floor(Math.random() * 100)}`;
+}

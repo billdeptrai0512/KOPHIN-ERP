@@ -1,25 +1,27 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { parseJsonArray, genDocCode } from "@/lib/utils";
 
-export async function createProductionOrder(formData: FormData) {
+// ponytail: codes generated client-side of the DB (not a sequence), same
+// non-atomic ceiling as completeProductionOrder below — move to an RPC if
+// concurrent bulk creation collides on codes.
+export async function createProductionOrders(formData: FormData) {
   const supabase = await createClient();
-  const code = `LSX-${new Date().toISOString().slice(2, 10).replace(/-/g, "")}-${Date.now() % 1000}`;
-  const { data, error } = await supabase
-    .from("production_orders")
-    .insert({
-      code,
-      product_id: String(formData.get("product_id")),
-      planned_qty: Number(formData.get("planned_qty")),
-      status: "in_progress",
-    })
-    .select("id")
-    .single();
+  const lines = parseJsonArray(formData.get("lines"));
+  if (!lines.length) throw new Error("Chưa chọn sản phẩm nào");
+  const note = String(formData.get("note") ?? "").trim() || null;
+
+  const rows = lines.map((l: any) => {
+    const qty = Number(l.planned_qty);
+    if (!qty || qty <= 0) throw new Error(`Số lượng sản xuất không hợp lệ cho ${l.name ?? "sản phẩm"}`);
+    return { code: genDocCode("LSX"), product_id: String(l.product_id), planned_qty: qty, status: "in_progress", note };
+  });
+  const { error } = await supabase.from("production_orders").insert(rows);
   if (error) throw new Error(error.message);
+
   revalidatePath("/san-xuat");
-  redirect(`/san-xuat/${data.id}`);
 }
 
 // ponytail: non-atomic multi-step writes; move into a Postgres RPC function

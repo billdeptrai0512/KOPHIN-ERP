@@ -2,16 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-
-function parseJsonArray(raw: FormDataEntryValue | null): any[] {
-  if (!raw) return [];
-  try {
-    const parsed = JSON.parse(String(raw));
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
+import { parseJsonArray } from "@/lib/utils";
 
 // ponytail: non-atomic multi-step writes (product -> units -> variants), same
 // ceiling noted in ban-hang/actions.ts — move to an RPC if partial failures
@@ -83,38 +74,6 @@ export async function createProduct(formData: FormData) {
 export async function toggleProductActive(id: string, active: boolean) {
   const supabase = await createClient();
   const { error } = await supabase.from("products").update({ is_active: active }).eq("id", id);
-  if (error) throw new Error(error.message);
-  revalidatePath("/san-pham");
-}
-
-export async function createMaterial(formData: FormData) {
-  const supabase = await createClient();
-  const { error } = await supabase.from("materials").insert({
-    code: String(formData.get("code")).trim(),
-    name: String(formData.get("name")).trim(),
-    unit: String(formData.get("unit")).trim(),
-  });
-  if (error) throw new Error(error.message);
-  revalidatePath("/san-pham");
-}
-
-export async function createBomLine(formData: FormData) {
-  const supabase = await createClient();
-  const { error } = await supabase.from("boms").insert({
-    product_id: String(formData.get("product_id")),
-    material_id: String(formData.get("material_id")),
-    qty_per_unit: Number(formData.get("qty_per_unit")),
-  });
-  if (error) throw new Error(error.message);
-  revalidatePath("/san-pham");
-}
-
-export async function deleteBomLine(formData: FormData) {
-  const supabase = await createClient();
-  const { error } = await supabase
-    .from("boms")
-    .delete()
-    .eq("id", String(formData.get("id")));
   if (error) throw new Error(error.message);
   revalidatePath("/san-pham");
 }
