@@ -7,7 +7,8 @@ Stack: Next.js (App Router) · Supabase (Postgres, Auth) · Tailwind + shadcn/ui
 ## Luồng nghiệp vụ chính (MVP)
 
 ```
-Nhập NPL theo lô → Lệnh sản xuất (trừ NPL theo định mức, FIFO) → Lô thành phẩm
+Nhập NPL theo lô (san-xuat/nhap-npl) → Lệnh sản xuất (trừ NPL theo định mức
+BOM, FIFO) → Lô thành phẩm → Nhập/xuất/kiểm kho thành phẩm (kho-hang)
 → Đơn bán theo lô → Thu tiền / công nợ → Truy vết lô 2 chiều
 ```
 
@@ -16,9 +17,10 @@ Nhập NPL theo lô → Lệnh sản xuất (trừ NPL theo định mức, FIFO)
 ### 1. Tạo Supabase project
 
 1. Vào [supabase.com](https://supabase.com) → New project (chọn region Singapore).
-2. Vào **SQL Editor**, chạy lần lượt:
-   - `supabase/migrations/0001_init_schema.sql` (schema + views + RLS)
-   - `supabase/seed.sql` (dữ liệu demo — tùy chọn)
+2. Vào **SQL Editor**, chạy lần lượt **toàn bộ** các file trong `supabase/migrations/`
+   theo đúng thứ tự số (0001 → 0013 tại thời điểm viết, xem thư mục để biết bản mới nhất) —
+   mỗi file là một bước schema/RLS nối tiếp, không bỏ file nào ở giữa.
+   Sau đó chạy `supabase/seed.sql` (dữ liệu demo — tùy chọn).
 3. Vào **Project Settings → API**, copy `URL` và `anon public` key.
 
 ### 2. Cấu hình env
@@ -46,18 +48,36 @@ npm run dev
 ```
 
 Mở http://localhost:3000 → đăng nhập → dùng thử luồng:
-Sản phẩm (tạo SP + NPL + định mức) → Kho hàng / Nhập NPL → Sản xuất (tạo + hoàn thành lệnh)
-→ Đơn hàng (bán theo lô) → Tài chính / Thu chi → Kho hàng / **Truy vết lô**.
+Sản phẩm (tạo SP) → Sản xuất / Nguyên phụ liệu (tạo NPL + định mức BOM) →
+Sản xuất / Nhập NPL → Sản xuất / Lệnh sản xuất (tạo + hoàn thành lệnh) →
+Kho hàng / Nhập-Xuất-Kiểm hàng thành phẩm → Đơn hàng (bán theo lô) →
+Tài chính / Thu chi → Kho hàng / **Truy vết lô**.
 
 ## Cấu trúc
 
 - `app/(dashboard)/*` — các module; mutations là Server Actions trong `actions.ts` cạnh page
+  - `san-pham/` — sản phẩm, mẫu mã, nhà cung cấp
+  - `san-xuat/` — nguyên phụ liệu (NPL) + mẫu mã + định mức BOM, nhập/xuất/kiểm NPL,
+    lệnh sản xuất (tạo + hoàn thành, trừ NPL theo BOM bằng FIFO)
+  - `kho-hang/` — nhập/xuất/kiểm kho **thành phẩm**, sổ xuất-nhập kho (ledger), truy vết lô
+  - `don-hang/`, `ban-hang/` — đơn hàng và tạo đơn (POS)
+  - `khach-hang/`, `tai-chinh/thu-chi/` — khách hàng, thu chi/công nợ
+  - `quang-cao/`, `thong-ke/`, `cau-hinh/` — còn là placeholder
 - `lib/supabase/` — browser/server client (@supabase/ssr), session refresh trong `proxy.ts`
-- `supabase/` — migration + seed
+- `lib/material-picks.ts`, `lib/product-picks.ts` — gộp NPL/sản phẩm + mẫu mã + tồn kho
+  thành danh sách chọn dùng chung cho các modal nhập/xuất/kiểm
+- `supabase/` — migration (đánh số thứ tự, chạy tuần tự) + seed
 - `public/manifest.json`, `public/sw.js` — PWA (cài được từ Chrome/Android)
 
 ## Ghi chú thiết kế
 
-- 1 kho duy nhất; multi-kho thêm sau khi có nhu cầu thật.
-- Các module Bán hàng (POS), Quảng cáo, Thống kê, Cấu hình là placeholder.
-- Tồn kho trừ trực tiếp trên `quantity_remaining` của lô; sổ kho `warehouse_transactions` ghi mọi biến động.
+- 1 kho duy nhất cho NPL (`Kho nguyên liệu`) và 1 kho cho thành phẩm (`Kho hàng`/`Kho thành phẩm`);
+  multi-kho thêm sau khi có nhu cầu thật.
+- Các module Quảng cáo, Thống kê, Cấu hình là placeholder.
+- Tồn kho trừ trực tiếp trên `quantity_remaining` của lô (`material_lots`/`product_lots`);
+  sổ kho `warehouse_transactions` ghi mọi biến động (nhập/xuất/điều chỉnh) và là nguồn cho
+  trang **Kho hàng / Xuất - nhập kho** (ledger có tồn chạy theo từng sản phẩm) và **Truy vết lô**.
+- Nhập/xuất/kiểm kho NPL và thành phẩm dùng chung một mẫu: phiếu có trạng thái
+  (draft/in_progress/confirmed/completed, một số có thêm cancelled) + dòng chi tiết; xác nhận
+  phiếu xuất luôn kiểm tra đủ tồn kho cho **toàn bộ** các dòng trước khi trừ bất kỳ lô nào
+  (tránh trừ tồn thật khi phiếu bị từ chối giữa chừng).
