@@ -1,0 +1,111 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+import { parseJsonArray, genDocCode } from "@/lib/utils";
+
+const PATH = "/kho-hang/xuat-hang";
+
+// ponytail: non-atomic multi-step writes (issue -> lines -> FIFO lot
+// deduction -> ledger), same ceiling noted in san-xuat/xuat-npl/actions.ts —
+// including the validate-all-lines-before-writing-any-deduction fix (a
+// deduct-then-check order drains real lots on a rejected xuất).
+async function saveIssue(formData: FormData, confirmNow: boolean) {
+  const supabase = await createClient();
+  const lines = parseJsonArray(formData.get("lines"));
+  if (!lines.length) throw new Error("Chưa có sản phẩm nào trong phiếu");
+
+  const code = genDocCode("PXH");
+  const supplierId = String(formData.get("supplier_id") ?? "").trim() || null;
+
+  const { data: issue, error } = await supabase
+    .from("product_issues")
+    .insert({
+      code,
+      supplier_id: supplierId,
+      status: confirmNow ? "confirmed" : "draft",
+      discount: Number(formData.get("discount")) || 0,
+      note: String(formData.get("note") ?? "").trim() || null,
+      confirmed_at: confirmNow ? new Date().toISOString() : null,
+    })
+    .select("id")
+    .single();
+  if (error) throw new Error(error.message);
+
+  const { error: linesError } = await supabase.from("product_issue_lines").insert(
+    lines.map((l: any) => ({
+      issue_id: issue.id,
+      product_id: String(l.product_id),
+      unit_price: l.unit_price ? Number(l.unit_price) : null,
+      quantity: Number(l.quantity),
+      note: String(l.note ?? "").trim() || null,
+    }))
+  );
+  if (linesError) throw new Error(linesError.message);
+
+  if (confirmNow) {
+    async function fetchLots(l: any) {
+      const { data } = await supabase
+        .from("product_lots")
+        .select("id, quantity_remaining")
+        .eq("product_id", String(l.product_id))
+        .gt("quantity_remaining", 0)
+        .order("produced_at", { ascending: true })
+        .order("created_at", { ascending: true });
+      return data ?? [];
+    }
+
+    const lotsByLine = await Promise.all(lines.map(fetchLots));
+
+    lines.forEach((l: any, i: number) => {
+      const available = lotsByLine[i].reduce((s, lot) => s + Number(lot.quantity_remaining), 0);
+      const required = Number(l.quantity);
+      if (available < required - 0.0001) {
+        throw new Error(`Không đủ tồn kho cho sản phẩm (thiếu ${(required - available).toFixed(3)})`);
+      }
+    });
+
+    const ledgerRows: { direction: string; product_lot_id: string; quantity: number; transaction_type: string; ref_table: string; ref_id: string; note: string }[] = [];
+
+    for (const [i, l] of lines.entries()) {
+      let required = Number(l.quantity);
+      const lots = lotsByLine[i];
+
+      for (const lot of lots) {
+        if (required <= 0) break;
+        const take = Math.min(required, Number(lot.quantity_remaining));
+
+        const { error: updError } = await supabase
+          .from("product_lots")
+          .update({ quantity_remaining: Number(lot.quantity_remaining) - take })
+          .eq("id", lot.id);
+        if (updError) throw new Error(updError.message);
+
+        ledgerRows.push({
+          direction: "out",
+          product_lot_id: lot.id,
+          quantity: take,
+          transaction_type: "adjust",
+          ref_table: "product_issues",
+          ref_id: issue.id,
+          note: `Xuất kho theo phiếu ${code}`,
+        });
+
+        required -= take;
+      }
+    }
+
+    const { error: txError } = await supabase.from("warehouse_transactions").insert(ledgerRows);
+    if (txError) throw new Error(txError.message);
+  }
+
+  revalidatePath(PATH);
+}
+
+export async function createProductIssueDraft(formData: FormData) {
+  await saveIssue(formData, false);
+}
+
+export async function confirmProductIssue(formData: FormData) {
+  await saveIssue(formData, true);
+}

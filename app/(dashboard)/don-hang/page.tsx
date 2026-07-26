@@ -16,7 +16,7 @@ import { DataTable } from "@/components/dashboard/DataTable";
 import { StatusBadge } from "@/components/dashboard/StatusBadge";
 import { ORDER_STATUSES } from "@/lib/orderStatus";
 import { cn } from "@/lib/utils";
-import { vnd, vndate } from "@/lib/format";
+import { vnd, vndate, vntime } from "@/lib/format";
 
 const SHIPPING_LABEL: Record<string, string> = {
   ghn: "GHN",
@@ -26,16 +26,6 @@ const SHIPPING_LABEL: Record<string, string> = {
 };
 
 const UTILITY_ICONS = [RefreshCw, Calendar, LayoutGrid, List, ArrowUpDown, Filter, Save, Trash2];
-
-const vntime = (d: string | null | undefined) =>
-  d
-    ? new Date(d).toLocaleString("vi-VN", {
-        hour: "2-digit",
-        minute: "2-digit",
-        day: "2-digit",
-        month: "2-digit",
-      })
-    : "—";
 
 export default async function Page({
   searchParams,

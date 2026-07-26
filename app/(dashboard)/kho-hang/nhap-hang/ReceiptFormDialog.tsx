@@ -1,0 +1,250 @@
+"use client";
+
+import { useState } from "react";
+import { Plus, ScanLine, Search, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Field, StaticField } from "@/components/dashboard/Field";
+import { vnd, num, vndatetime } from "@/lib/format";
+import { createProductReceiptDraft, confirmProductReceipt } from "./actions";
+
+type Supplier = { id: string; name: string };
+type PickItem = { key: string; product_id: string; label: string; code: string; unit: string };
+type Line = { key: string; product_id: string; name: string; code: string; unit: string; unit_cost: string; quantity: string; note: string };
+
+export function ReceiptFormDialog({ suppliers, pickItems }: { suppliers: Supplier[]; pickItems: PickItem[] }) {
+  const [lines, setLines] = useState<Line[]>([]);
+  const [kind, setKind] = useState<"phieu_chi" | "dieu_chinh">("dieu_chinh");
+  const [shippingFee, setShippingFee] = useState("0");
+  const [discount, setDiscount] = useState("0");
+
+  function addLine(pick: PickItem) {
+    setLines((rows) => [
+      ...rows,
+      { key: pick.key, product_id: pick.product_id, name: pick.label, code: pick.code, unit: pick.unit, unit_cost: "", quantity: "", note: "" },
+    ]);
+  }
+
+  function updateLine(i: number, patch: Partial<Line>) {
+    setLines((rows) => rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  }
+
+  const totalQty = lines.reduce((s, l) => s + (Number(l.quantity) || 0), 0);
+  const goodsAmount = lines.reduce((s, l) => s + (Number(l.quantity) || 0) * (Number(l.unit_cost) || 0), 0);
+  const grandTotal = goodsAmount + (Number(shippingFee) || 0) - (Number(discount) || 0);
+
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button>+ Tạo phiếu nhập</Button>
+      </DialogTrigger>
+      <DialogContent className="max-h-[90vh] max-w-6xl overflow-hidden p-0 sm:max-w-6xl">
+        <DialogHeader className="border-b p-4">
+          <DialogTitle>Thông tin chi tiết phiếu nhập</DialogTitle>
+        </DialogHeader>
+
+        <form className="grid max-h-[calc(90vh-64px)] grid-cols-1 md:grid-cols-[320px_1fr]">
+          <input type="hidden" name="lines" value={JSON.stringify(lines)} />
+
+          <div className="space-y-4 overflow-y-auto border-r p-4">
+            <h4 className="text-sm font-semibold">Thông tin</h4>
+            <StaticField label="Kho chứa hàng:" value="Kho thành phẩm" />
+            <Field label="Nhà cung cấp:">
+              <Select name="supplier_id">
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Chọn nhà cung cấp" />
+                </SelectTrigger>
+                <SelectContent>
+                  {suppliers.map((s) => (
+                    <SelectItem key={s.id} value={s.id}>
+                      {s.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+
+            <div className="space-y-1.5 text-sm">
+              <label className="flex items-center gap-2">
+                <input type="radio" name="kind" value="phieu_chi" checked={kind === "phieu_chi"} onChange={() => setKind("phieu_chi")} />
+                Tạo phiếu chi
+              </label>
+              <label className="flex items-center gap-2">
+                <input type="radio" name="kind" value="dieu_chinh" checked={kind === "dieu_chinh"} onChange={() => setKind("dieu_chinh")} />
+                Nhập điều chỉnh
+              </label>
+            </div>
+
+            <Field label="Gắn thẻ:">
+              <Select disabled>
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Chọn thẻ" />
+                </SelectTrigger>
+                <SelectContent />
+              </Select>
+            </Field>
+
+            <StaticField label="Ngày tạo phiếu:" value={vndatetime()} />
+            <Field label="Ngày về dự kiến:">
+              <Input name="expected_at" type="datetime-local" />
+            </Field>
+            <Field label="Phí vận chuyển:">
+              <Input name="shipping_fee" type="number" value={shippingFee} onChange={(e) => setShippingFee(e.target.value)} />
+            </Field>
+            <Field label="Chiết khấu:">
+              <Input name="discount" type="number" value={discount} onChange={(e) => setDiscount(e.target.value)} />
+            </Field>
+
+            <div className="space-y-1 rounded-md border p-3 text-sm">
+              <div className="flex justify-between text-muted-foreground">
+                <span>Tiền hàng:</span>
+                <span>{vnd(goodsAmount)}</span>
+              </div>
+              <div className="flex justify-between text-muted-foreground">
+                <span>Tổng chiết khấu:</span>
+                <span>{vnd(discount)}</span>
+              </div>
+              <div className="flex justify-between font-medium">
+                <span>Tổng tiền:</span>
+                <span>{vnd(grandTotal)}</span>
+              </div>
+            </div>
+
+            <Field label="Ghi chú:">
+              <Textarea name="note" placeholder="Ghi chú" />
+            </Field>
+            <Field label="Hình ảnh hóa đơn:">
+              <button type="button" disabled className="flex size-16 flex-col items-center justify-center gap-1 rounded-lg border border-dashed text-xs text-muted-foreground/50">
+                <Plus className="size-4" />
+                Tải lên
+              </button>
+            </Field>
+            <Field label="Hình ảnh:">
+              <button type="button" disabled className="flex size-16 flex-col items-center justify-center gap-1 rounded-lg border border-dashed text-xs text-muted-foreground/50">
+                <Plus className="size-4" />
+                Tải lên
+              </button>
+            </Field>
+          </div>
+
+          <div className="flex flex-col overflow-hidden">
+            <div className="flex items-center gap-2 border-b p-3">
+              <div className="flex gap-1 rounded-lg bg-muted p-1 text-sm">
+                <span className="rounded-md bg-card px-3 py-1.5 font-medium shadow-sm">Sản phẩm</span>
+                <span className="px-3 py-1.5 text-muted-foreground/50">Mẫu mã</span>
+              </div>
+              <Select onValueChange={(key) => { const p = pickItems.find((x) => x.key === key); if (p) addLine(p); }}>
+                <SelectTrigger className="w-full">
+                  <Search className="size-4 text-muted-foreground/50" />
+                  <SelectValue placeholder="Nhập mã, tên sản phẩm hoặc Barcode" />
+                </SelectTrigger>
+                <SelectContent>
+                  {pickItems.map((p) => (
+                    <SelectItem key={p.key} value={p.key}>
+                      {p.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <button type="button" disabled className="flex h-9 shrink-0 items-center gap-1.5 rounded-md border px-3 text-sm text-muted-foreground/50">
+                <ScanLine className="size-4" /> (F9)
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-auto">
+              <table className="w-full text-sm">
+                <thead className="sticky top-0 bg-muted/50">
+                  <tr className="border-b text-left">
+                    <th className="whitespace-nowrap px-3 py-2 font-medium">Mã SP</th>
+                    <th className="whitespace-nowrap px-3 py-2 font-medium">Sản phẩm</th>
+                    <th className="whitespace-nowrap px-3 py-2 font-medium">Đơn vị</th>
+                    <th className="whitespace-nowrap px-3 py-2 font-medium">Ghi chú</th>
+                    <th className="whitespace-nowrap px-3 py-2 font-medium">Giá nhập</th>
+                    <th className="whitespace-nowrap px-3 py-2 font-medium">Số lượng</th>
+                    <th className="whitespace-nowrap px-3 py-2 font-medium">Thành tiền</th>
+                    <th className="w-10" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {lines.length === 0 && (
+                    <tr>
+                      <td colSpan={8} className="px-4 py-16 text-center text-muted-foreground">
+                        Trống
+                      </td>
+                    </tr>
+                  )}
+                  {lines.map((l, i) => (
+                    <tr key={l.key} className="border-b last:border-0">
+                      <td className="whitespace-nowrap px-3 py-2 font-medium text-primary">{l.code}</td>
+                      <td className="whitespace-nowrap px-3 py-2">{l.name}</td>
+                      <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">{l.unit}</td>
+                      <td className="px-3 py-2">
+                        <Input className="h-8 w-32" value={l.note} onChange={(e) => updateLine(i, { note: e.target.value })} />
+                      </td>
+                      <td className="px-3 py-2">
+                        <Input type="number" className="h-8 w-24" value={l.unit_cost} onChange={(e) => updateLine(i, { unit_cost: e.target.value })} />
+                      </td>
+                      <td className="px-3 py-2">
+                        <Input type="number" className="h-8 w-20" value={l.quantity} onChange={(e) => updateLine(i, { quantity: e.target.value })} />
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2 font-medium">{vnd((Number(l.quantity) || 0) * (Number(l.unit_cost) || 0))}</td>
+                      <td className="px-2 py-2">
+                        <button type="button" onClick={() => setLines((rows) => rows.filter((_, j) => j !== i))} className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-destructive">
+                          <Trash2 className="size-4" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+                {lines.length > 0 && (
+                  <tfoot>
+                    <tr className="border-t bg-muted/30 font-medium">
+                      <td className="px-3 py-2" colSpan={5}>
+                        Tổng
+                      </td>
+                      <td className="px-3 py-2">{num(totalQty)}</td>
+                      <td className="px-3 py-2">{vnd(goodsAmount)}</td>
+                      <td />
+                    </tr>
+                  </tfoot>
+                )}
+              </table>
+            </div>
+
+            <div className="flex items-center justify-between border-t bg-muted/30 px-4 py-2 text-sm">
+              <div className="flex gap-4 text-muted-foreground">
+                <span>SL sản phẩm: {lines.length}</span>
+                <span>Tổng số lượng: {num(totalQty)}</span>
+              </div>
+              <span className="font-medium">Tổng tiền nhập: {vnd(grandTotal)}</span>
+            </div>
+
+            <div className="flex items-center justify-between border-t p-3">
+              <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                <input type="checkbox" disabled className="size-4" />
+                In barcode/In QR Code
+              </label>
+              <div className="flex gap-2">
+                <Button type="submit" variant="outline" formAction={createProductReceiptDraft}>
+                  Tạo
+                </Button>
+                <Button type="submit" formAction={confirmProductReceipt}>
+                  Đã xác nhận
+                </Button>
+              </div>
+            </div>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
