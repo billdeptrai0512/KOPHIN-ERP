@@ -8,8 +8,10 @@ const PATH = "/kho-hang/xuat-hang";
 
 // ponytail: non-atomic multi-step writes (issue -> lines -> FIFO lot
 // deduction -> ledger), same ceiling noted in san-xuat/xuat-npl/actions.ts —
-// including the validate-all-lines-before-writing-any-deduction fix (a
-// deduct-then-check order drains real lots on a rejected xuất).
+// move to an RPC if partial failures under concurrent confirmation become
+// a real problem. Stock is validated before any insert so a rejected xuất
+// leaves no header/lines behind (a validate-after-insert order used to
+// orphan a "confirmed" issue with nothing actually deducted).
 async function saveIssue(formData: FormData, confirmNow: boolean) {
   const supabase = await createClient();
   const lines = parseJsonArray(formData.get("lines"));
@@ -17,6 +19,29 @@ async function saveIssue(formData: FormData, confirmNow: boolean) {
 
   const code = genDocCode("PXH");
   const supplierId = String(formData.get("supplier_id") ?? "").trim() || null;
+
+  async function fetchLots(l: any) {
+    const { data } = await supabase
+      .from("product_lots")
+      .select("id, quantity_remaining")
+      .eq("product_id", String(l.product_id))
+      .gt("quantity_remaining", 0)
+      .order("produced_at", { ascending: true })
+      .order("created_at", { ascending: true });
+    return data ?? [];
+  }
+
+  const lotsByLine = confirmNow ? await Promise.all(lines.map(fetchLots)) : [];
+
+  if (confirmNow) {
+    lines.forEach((l: any, i: number) => {
+      const available = lotsByLine[i].reduce((s, lot) => s + Number(lot.quantity_remaining), 0);
+      const required = Number(l.quantity);
+      if (available < required - 0.0001) {
+        throw new Error(`Không đủ tồn kho cho sản phẩm (thiếu ${(required - available).toFixed(3)})`);
+      }
+    });
+  }
 
   const { data: issue, error } = await supabase
     .from("product_issues")
@@ -44,27 +69,6 @@ async function saveIssue(formData: FormData, confirmNow: boolean) {
   if (linesError) throw new Error(linesError.message);
 
   if (confirmNow) {
-    async function fetchLots(l: any) {
-      const { data } = await supabase
-        .from("product_lots")
-        .select("id, quantity_remaining")
-        .eq("product_id", String(l.product_id))
-        .gt("quantity_remaining", 0)
-        .order("produced_at", { ascending: true })
-        .order("created_at", { ascending: true });
-      return data ?? [];
-    }
-
-    const lotsByLine = await Promise.all(lines.map(fetchLots));
-
-    lines.forEach((l: any, i: number) => {
-      const available = lotsByLine[i].reduce((s, lot) => s + Number(lot.quantity_remaining), 0);
-      const required = Number(l.quantity);
-      if (available < required - 0.0001) {
-        throw new Error(`Không đủ tồn kho cho sản phẩm (thiếu ${(required - available).toFixed(3)})`);
-      }
-    });
-
     const ledgerRows: { direction: string; product_lot_id: string; quantity: number; transaction_type: string; ref_table: string; ref_id: string; note: string }[] = [];
 
     for (const [i, l] of lines.entries()) {
