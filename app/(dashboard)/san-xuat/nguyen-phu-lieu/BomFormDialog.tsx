@@ -73,18 +73,18 @@ export function BomFormDialog({
           <input type="hidden" name="material_lines" value={JSON.stringify(materialLines)} />
 
           <div className="flex items-center gap-2">
-            <div className="flex gap-1 rounded-lg bg-muted p-1 text-sm">
+            <div className="flex shrink-0 gap-1 rounded-lg bg-muted p-1 text-sm">
               <button
                 type="button"
                 onClick={() => setMode("variant")}
-                className={cn("rounded-md px-3 py-1.5 font-medium", mode === "variant" ? "bg-card shadow-sm" : "text-muted-foreground")}
+                className={cn("whitespace-nowrap rounded-md px-3 py-1.5 font-medium", mode === "variant" ? "bg-card shadow-sm" : "text-muted-foreground")}
               >
                 Mẫu mã
               </button>
               <button
                 type="button"
                 onClick={() => setMode("base")}
-                className={cn("rounded-md px-3 py-1.5 font-medium", mode === "base" ? "bg-card shadow-sm" : "text-muted-foreground")}
+                className={cn("whitespace-nowrap rounded-md px-3 py-1.5 font-medium", mode === "base" ? "bg-card shadow-sm" : "text-muted-foreground")}
               >
                 Sản phẩm
               </button>

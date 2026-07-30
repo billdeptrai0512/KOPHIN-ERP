@@ -68,16 +68,17 @@ export async function createBom(formData: FormData) {
   if (!products.length) throw new Error("Chưa chọn sản phẩm nào");
   if (!materialLines.length) throw new Error("Chưa có nguyên phụ liệu nào trong định mức");
 
-  const { error: costError } = await supabase.from("products").upsert(
-    products.map((p: any) => ({
-      id: String(p.product_id),
-      processing_cost: p.processing_cost ? Number(p.processing_cost) : null,
-      depreciation_cost: p.depreciation_cost ? Number(p.depreciation_cost) : null,
-      outside_service_cost: p.outside_service_cost ? Number(p.outside_service_cost) : null,
-    })),
-    { onConflict: "id" }
-  );
-  if (costError) throw new Error(costError.message);
+  for (const p of products as any[]) {
+    const { error: costError } = await supabase
+      .from("products")
+      .update({
+        processing_cost: p.processing_cost ? Number(p.processing_cost) : null,
+        depreciation_cost: p.depreciation_cost ? Number(p.depreciation_cost) : null,
+        outside_service_cost: p.outside_service_cost ? Number(p.outside_service_cost) : null,
+      })
+      .eq("id", String(p.product_id));
+    if (costError) throw new Error(costError.message);
+  }
 
   const rows = products.flatMap((p: any) =>
     materialLines.map((l: any) => ({
