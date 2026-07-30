@@ -1,7 +1,18 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Trash2, UploadCloud, Printer, Save, ChevronDown, ChevronUp, MoreVertical } from "lucide-react";
+import {
+  Trash2,
+  UploadCloud,
+  Printer,
+  Save,
+  ChevronDown,
+  ChevronUp,
+  MoreVertical,
+  XCircle,
+  AlertCircle,
+  CheckCircle2,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -20,7 +31,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import { vnd } from "@/lib/format";
+import { vnd, num } from "@/lib/format";
 import { ORDER_STATUSES } from "@/lib/orderStatus";
 import type { Draft } from "./types";
 import { saveOrder } from "./actions";
@@ -68,27 +79,18 @@ export function OrderForm({
   });
 
   function addProduct(p: Product) {
-    const existing = draft.lines.find((l) => l.product_id === p.id);
-    if (existing) {
-      patch({
-        lines: draft.lines.map((l) =>
-          l.product_id === p.id ? { ...l, quantity: l.quantity + 1 } : l
-        ),
-      });
-    } else {
-      patch({
-        lines: [
-          ...draft.lines,
-          {
-            product_id: p.id,
-            product_name: p.name,
-            unit: p.unit,
-            quantity: 1,
-            unit_price: Number(p.sale_price ?? 0),
-          },
-        ],
-      });
-    }
+    patch({
+      lines: [
+        ...draft.lines,
+        {
+          product_id: p.id,
+          product_name: p.name,
+          unit: p.unit,
+          quantity: 1,
+          unit_price: Number(p.sale_price ?? 0),
+        },
+      ],
+    });
   }
 
   function updateLine(i: number, p: Partial<Draft["lines"][number]>) {
@@ -246,24 +248,24 @@ function ProductPanel({
           const overStock = !!product && !product.allow_negative_stock && l.quantity > product.stock;
           const invalidQty = !(l.quantity > 0);
           return (
-            <div key={l.product_id} className="rounded-lg border p-2">
+            <div key={i} className="rounded-lg border p-2">
               <div className="flex items-center gap-2">
                 <div className="flex-1 text-sm font-medium">{l.product_name}</div>
-                <Input
-                  type="number"
-                  step="0.001"
-                  min="0.001"
+                <SpinnerInput
                   value={l.quantity}
-                  onChange={(e) => onUpdateLine(i, { quantity: Number(e.target.value) })}
-                  className={cn("w-20", (overStock || invalidQty) && "border-destructive")}
+                  onChange={(v) => onUpdateLine(i, { quantity: v })}
+                  suffix={l.unit}
+                  min={0.001}
+                  invalid={overStock || invalidQty}
+                  className="w-32"
                 />
-                <span className="w-8 text-xs text-muted-foreground">{l.unit}</span>
-                <Input
-                  type="number"
+                <span className="text-sm text-muted-foreground">x</span>
+                <MoneyInput
                   value={l.unit_price}
-                  onChange={(e) => onUpdateLine(i, { unit_price: Number(e.target.value) })}
-                  className="w-28"
+                  onChange={(v) => onUpdateLine(i, { unit_price: v })}
+                  className="w-32"
                 />
+                <span className="text-sm text-muted-foreground">=</span>
                 <span className="w-28 text-right text-sm font-medium">{vnd(l.quantity * l.unit_price)}</span>
                 <button onClick={() => onRemoveLine(i)} className="rounded p-1 text-muted-foreground hover:text-destructive">
                   <Trash2 className="h-4 w-4" />
@@ -298,12 +300,16 @@ function OrderValuePanel({
   taxAmount: number;
   totalDue: number;
 }) {
+  // Free shipping and a manual shipping fee are mutually exclusive: setting one clears the other.
+  const setFreeShipping = (checked: boolean) => patch({ freeShipping: checked, shippingFee: checked ? 0 : draft.shippingFee });
+  const setShippingFee = (v: number) => patch({ shippingFee: v, freeShipping: v > 0 ? false : draft.freeShipping });
+
   return (
     <Panel title="Giá trị đơn hàng" divider>
       <div className="space-y-4">
         <div className="flex flex-col gap-2 text-sm">
           <label className="flex items-center gap-2">
-            <input type="checkbox" checked={draft.freeShipping} onChange={(e) => patch({ freeShipping: e.target.checked })} />
+            <input type="checkbox" checked={draft.freeShipping} onChange={(e) => setFreeShipping(e.target.checked)} />
             Miễn phí giao hàng
           </label>
           <label className="flex items-center gap-2">
@@ -325,7 +331,7 @@ function OrderValuePanel({
             <MoneyInput value={draft.discountAmount} onChange={(v) => patch({ discountAmount: v })} />
           </FieldRow>
           <FieldRow label="Phí vận chuyển">
-            <MoneyInput value={draft.shippingFee} onChange={(v) => patch({ shippingFee: v })} />
+            <MoneyInput value={draft.shippingFee} onChange={setShippingFee} />
           </FieldRow>
           <FieldRow label="Phụ thu">
             <MoneyInput value={draft.surcharge} onChange={(v) => patch({ surcharge: v })} />
@@ -357,6 +363,19 @@ function PaymentPanel({
   patch: (p: Partial<Draft>) => void;
   remaining: number;
 }) {
+  const status =
+    remaining > 0
+      ? { label: "Còn thiếu", amount: remaining, bg: "bg-destructive/10", Icon: XCircle, iconColor: "text-destructive" }
+      : remaining < 0
+        ? { label: "Trả lại khách", amount: -remaining, bg: "bg-amber-500/15", Icon: AlertCircle, iconColor: "text-amber-500" }
+        : {
+            label: "Đã thanh toán đủ",
+            amount: draft.cashReceived + draft.bankTransferAmount,
+            bg: "bg-emerald-500/15",
+            Icon: CheckCircle2,
+            iconColor: "text-emerald-500",
+          };
+
   return (
     <Panel title="Thanh toán" divider>
       <div className="space-y-4">
@@ -367,11 +386,13 @@ function PaymentPanel({
           <MoneyInput value={draft.bankTransferAmount} onChange={(v) => patch({ bankTransferAmount: v })} />
         </FieldRow>
       </div>
-      {remaining > 0 && (
-        <div className="mt-3 rounded-lg bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive">
-          Còn thiếu: {vnd(remaining)}
-        </div>
-      )}
+      <div className={cn("mt-3 flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium text-foreground", status.bg)}>
+        <span className="flex items-center gap-1.5">
+          <status.Icon className={cn("h-4 w-4", status.iconColor)} />
+          {status.label}
+        </span>
+        <span>{vnd(status.amount)}</span>
+      </div>
     </Panel>
   );
 }
@@ -624,14 +645,44 @@ function FieldRow({ label, children, wide }: { label: string; children: React.Re
   return (
     <div className="flex items-center justify-between gap-3">
       <Label className="shrink-0 text-sm text-muted-foreground">{label}</Label>
-      <div className={wide ? "w-[200px]" : "w-32"}>{children}</div>
+      <div className={wide ? "w-[200px]" : "w-36"}>{children}</div>
     </div>
   );
 }
 
-function MoneyInput({ value, onChange, label }: { value: number; onChange: (v: number) => void; label?: string }) {
+const DIGITS_ONLY = /\D/g;
+const DECIMAL_CHARS = /[^\d.]/g;
+
+// Shared layout for "number field with a suffix and left-side spinner buttons" —
+// used for money (đ, dot-grouped) and product quantity (unit, decimal) fields.
+function SpinnerInput({
+  value,
+  onChange,
+  suffix,
+  label,
+  className,
+  invalid,
+  step = 1,
+  min = 0,
+  formatThousands,
+}: {
+  value: number;
+  onChange: (v: number) => void;
+  suffix: string;
+  label?: string;
+  className?: string;
+  invalid?: boolean;
+  step?: number;
+  min?: number;
+  formatThousands?: boolean;
+}) {
+  // Reformatting on every keystroke fights the caret, so while editing we track the
+  // raw text the user typed and only show the formatted form once blurred.
+  const [text, setText] = useState<string | null>(null);
+  const stripPattern = formatThousands ? DIGITS_ONLY : DECIMAL_CHARS;
+
   return (
-    <div className="group relative">
+    <div className={cn("group relative", className)}>
       {label ? (
         <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
           {label}
@@ -641,7 +692,7 @@ function MoneyInput({ value, onChange, label }: { value: number; onChange: (v: n
           <button
             type="button"
             tabIndex={-1}
-            onClick={() => onChange(value + 1)}
+            onClick={() => onChange(value + step)}
             className="flex h-3.5 w-4 items-center justify-center text-muted-foreground hover:text-foreground"
           >
             <ChevronUp className="h-3 w-3" />
@@ -649,7 +700,7 @@ function MoneyInput({ value, onChange, label }: { value: number; onChange: (v: n
           <button
             type="button"
             tabIndex={-1}
-            onClick={() => onChange(Math.max(0, value - 1))}
+            onClick={() => onChange(Math.max(min, value - step))}
             className="flex h-3.5 w-4 items-center justify-center text-muted-foreground hover:text-foreground"
           >
             <ChevronDown className="h-3 w-3" />
@@ -657,18 +708,44 @@ function MoneyInput({ value, onChange, label }: { value: number; onChange: (v: n
         </div>
       )}
       <Input
-        type="number"
-        value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
+        type="text"
+        inputMode={formatThousands ? "numeric" : "decimal"}
+        value={text ?? (formatThousands ? num(value) : String(value))}
+        onFocus={() => setText(value === 0 ? "" : String(value))}
+        onBlur={() => setText(null)}
+        onChange={(e) => {
+          const raw = e.target.value.replace(stripPattern, "");
+          setText(raw);
+          const n = Number(raw);
+          onChange(Number.isFinite(n) ? n : 0);
+        }}
         className={cn(
           "text-right [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
-          label ? "pl-10 pr-6" : "pl-7 pr-6"
+          label ? "pl-10" : "pl-7",
+          suffix.length > 1 ? "pr-12" : "pr-6",
+          invalid && "border-destructive"
         )}
       />
       <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
-        đ
+        {suffix}
       </span>
     </div>
+  );
+}
+
+function MoneyInput({
+  value,
+  onChange,
+  label,
+  className,
+}: {
+  value: number;
+  onChange: (v: number) => void;
+  label?: string;
+  className?: string;
+}) {
+  return (
+    <SpinnerInput value={value} onChange={onChange} suffix="đ" label={label} className={className} formatThousands />
   );
 }
 
