@@ -66,7 +66,10 @@ const NAV: NavItem[] = [
   {
     label: "Tài chính",
     icon: Wallet,
-    children: [{ label: "Thu chi", href: "/tai-chinh/thu-chi" }],
+    children: [
+      { label: "Thu chi", href: "/tai-chinh/thu-chi" },
+      { label: "Công nợ", href: "/tai-chinh/cong-no" },
+    ],
   },
   { label: "Khách hàng", href: "/khach-hang", icon: Users },
   { label: "Quảng cáo", href: "/quang-cao", icon: Megaphone },

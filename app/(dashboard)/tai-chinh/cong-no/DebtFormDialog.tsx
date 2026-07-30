@@ -1,0 +1,148 @@
+"use client";
+
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Field } from "@/components/dashboard/Field";
+import { cn } from "@/lib/utils";
+import { createDebt } from "./actions";
+
+type Party = { id: string; name: string };
+
+function toDateInput(d: Date) {
+  return d.toISOString().slice(0, 10);
+}
+
+export function DebtFormDialog({ suppliers, customers }: { suppliers: Party[]; customers: Party[] }) {
+  const [kind, setKind] = useState<"phai_tra" | "phai_thu">("phai_tra");
+  const [partyType, setPartyType] = useState<"supplier" | "customer">("supplier");
+  const parties = partyType === "supplier" ? suppliers : customers;
+
+  const today = toDateInput(new Date());
+  const in30Days = toDateInput(new Date(Date.now() + 30 * 24 * 60 * 60 * 1000));
+
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button>+ Tạo công nợ</Button>
+      </DialogTrigger>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Tạo công nợ</DialogTitle>
+        </DialogHeader>
+
+        <form action={createDebt} className="space-y-4">
+          <input type="hidden" name="party_type" value={partyType} />
+
+          <Field label="Tên công nợ">
+            <Input name="name" required placeholder="Nhập tên công nợ" />
+          </Field>
+
+          {/* ponytail: only VND is used anywhere in this app, so the currency
+              picker is decorative for now — add real options if a second
+              currency is actually needed. */}
+          <Field label="Đơn vị tiền tệ">
+            <Select defaultValue="VND">
+              <SelectTrigger className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="VND">VND</SelectItem>
+              </SelectContent>
+            </Select>
+          </Field>
+
+          <Field label="Loại công nợ">
+            <div className="flex gap-1 rounded-lg bg-muted p-1 text-sm">
+              <button
+                type="button"
+                onClick={() => setKind("phai_tra")}
+                className={cn(
+                  "flex-1 whitespace-nowrap rounded-md px-3 py-1.5 font-medium",
+                  kind === "phai_tra" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground"
+                )}
+              >
+                Công nợ phải trả
+              </button>
+              <button
+                type="button"
+                onClick={() => setKind("phai_thu")}
+                className={cn(
+                  "flex-1 whitespace-nowrap rounded-md px-3 py-1.5 font-medium",
+                  kind === "phai_thu" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground"
+                )}
+              >
+                Công nợ phải thu
+              </button>
+            </div>
+            <input type="hidden" name="kind" value={kind} />
+          </Field>
+
+          <Field label="Công nợ">
+            <div className="flex items-center gap-4 text-sm">
+              <label className="flex items-center gap-2">
+                <input
+                  type="radio"
+                  checked={partyType === "supplier"}
+                  onChange={() => setPartyType("supplier")}
+                />
+                Nhà cung cấp
+              </label>
+              <label className="flex items-center gap-2">
+                <input
+                  type="radio"
+                  checked={partyType === "customer"}
+                  onChange={() => setPartyType("customer")}
+                />
+                Khách hàng
+              </label>
+            </div>
+          </Field>
+
+          <Field label={partyType === "supplier" ? "Nhà cung cấp" : "Khách hàng"}>
+            <Select name="party_id">
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder={partyType === "supplier" ? "Chọn nhà cung cấp" : "Chọn khách hàng"} />
+              </SelectTrigger>
+              <SelectContent>
+                {parties.map((p) => (
+                  <SelectItem key={p.id} value={p.id}>
+                    {p.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+
+          <Field label="Tạo lúc">
+            <Input name="created_at" type="date" defaultValue={today} />
+          </Field>
+          <Field label="Ngày đáo hạn">
+            <Input name="due_date" type="date" defaultValue={in30Days} />
+          </Field>
+
+          <Field label={kind === "phai_tra" ? "Số tiền phải trả" : "Số tiền phải thu"}>
+            <Input name="total_amount" type="number" defaultValue="0" />
+          </Field>
+
+          <Field label="Ghi chú">
+            <Textarea name="description" placeholder="Mô tả về công nợ" />
+          </Field>
+
+          <div className="flex justify-end">
+            <Button type="submit">Tạo</Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
