@@ -20,7 +20,6 @@ export async function createDebt(formData: FormData) {
     name: String(formData.get("name")).trim(),
     description: String(formData.get("description") ?? "").trim() || null,
     kind: String(formData.get("kind") ?? "phai_tra"),
-    party_type: partyType,
     supplier_id: partyType === "supplier" ? partyId : null,
     customer_id: partyType === "customer" ? partyId : null,
     total_amount: Number(formData.get("total_amount")) || 0,

@@ -1,18 +1,19 @@
 -- Tài chính > Công nợ: manually-recorded payable/receivable records,
 -- separate from the v_customer_debt view (0001) which only ever computed
 -- customer-side receivables off orders/payments. This table also covers
--- supplier-side payables and lets a record link loosely to any source
--- document (order, receipt...) the same way warehouse_transactions does.
+-- supplier-side payables.
 create table debts (
   id uuid primary key default gen_random_uuid(),
   code text unique not null,
   name text not null,
   description text,
   kind text not null check (kind in ('phai_tra', 'phai_thu')),
-  party_type text not null check (party_type in ('supplier', 'customer')),
   supplier_id uuid references suppliers(id),
   customer_id uuid references customers(id),
-  ref_table text,
+  check ((supplier_id is not null) <> (customer_id is not null)),
+  -- ponytail: "Mã đơn hàng / Mã phiếu nhập" in the mockup — no writer yet
+  -- (nothing links a debt to an order/receipt today), same as the
+  -- unwritten 'cancelled' precedent in 0013's product_receipts.status.
   ref_code text,
   total_amount numeric(14,2) not null default 0,
   paid_amount numeric(14,2) not null default 0,

@@ -18,17 +18,17 @@ import { createDebt } from "./actions";
 
 type Party = { id: string; name: string };
 
-function toDateInput(d: Date) {
-  return d.toISOString().slice(0, 10);
-}
+const toDateInput = (d: Date) => d.toISOString().slice(0, 10);
 
 export function DebtFormDialog({ suppliers, customers }: { suppliers: Party[]; customers: Party[] }) {
   const [kind, setKind] = useState<"phai_tra" | "phai_thu">("phai_tra");
   const [partyType, setPartyType] = useState<"supplier" | "customer">("supplier");
   const parties = partyType === "supplier" ? suppliers : customers;
 
-  const today = toDateInput(new Date());
-  const in30Days = toDateInput(new Date(Date.now() + 30 * 24 * 60 * 60 * 1000));
+  const [{ today, in30Days }] = useState(() => ({
+    today: toDateInput(new Date()),
+    in30Days: toDateInput(new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)),
+  }));
 
   return (
     <Dialog>
@@ -41,8 +41,6 @@ export function DebtFormDialog({ suppliers, customers }: { suppliers: Party[]; c
         </DialogHeader>
 
         <form action={createDebt} className="space-y-4">
-          <input type="hidden" name="party_type" value={partyType} />
-
           <Field label="Tên công nợ">
             <Input name="name" required placeholder="Nhập tên công nợ" />
           </Field>
@@ -92,6 +90,8 @@ export function DebtFormDialog({ suppliers, customers }: { suppliers: Party[]; c
               <label className="flex items-center gap-2">
                 <input
                   type="radio"
+                  name="party_type"
+                  value="supplier"
                   checked={partyType === "supplier"}
                   onChange={() => setPartyType("supplier")}
                 />
@@ -100,6 +100,8 @@ export function DebtFormDialog({ suppliers, customers }: { suppliers: Party[]; c
               <label className="flex items-center gap-2">
                 <input
                   type="radio"
+                  name="party_type"
+                  value="customer"
                   checked={partyType === "customer"}
                   onChange={() => setPartyType("customer")}
                 />

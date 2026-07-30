@@ -8,25 +8,15 @@ import { vnd, vndate } from "@/lib/format";
 import { DebtFormDialog } from "./DebtFormDialog";
 
 const KIND_LABEL: Record<string, string> = { phai_tra: "Phải trả", phai_thu: "Phải thu" };
-const STATUS_LABEL: Record<string, string> = {
-  chua_giao_dich: "Chưa giao dịch",
-  thanh_toan_1_phan: "Thanh toán 1 phần",
-  da_giao_dich: "Đã giao dịch",
-  da_huy: "Đã huỷ",
-};
-const STATUS_CLASS: Record<string, string> = {
-  chua_giao_dich: "text-muted-foreground",
-  thanh_toan_1_phan: "text-secondary",
-  da_giao_dich: "text-secondary",
-  da_huy: "text-destructive",
-};
-const TABS = [
-  { slug: "all", label: "Tất cả" },
-  { slug: "chua_giao_dich", label: "Chưa giao dịch" },
-  { slug: "thanh_toan_1_phan", label: "Thanh toán 1 phần" },
-  { slug: "da_giao_dich", label: "Đã giao dịch" },
-  { slug: "da_huy", label: "Đã huỷ" },
+const STATUSES = [
+  { slug: "chua_giao_dich", label: "Chưa giao dịch", cls: "text-muted-foreground" },
+  { slug: "thanh_toan_1_phan", label: "Thanh toán 1 phần", cls: "text-secondary" },
+  { slug: "da_giao_dich", label: "Đã giao dịch", cls: "text-secondary" },
+  { slug: "da_huy", label: "Đã huỷ", cls: "text-destructive" },
 ] as const;
+const STATUS_LABEL: Record<string, string> = Object.fromEntries(STATUSES.map((s) => [s.slug, s.label]));
+const STATUS_CLASS: Record<string, string> = Object.fromEntries(STATUSES.map((s) => [s.slug, s.cls]));
+const TABS = [{ slug: "all", label: "Tất cả" }, ...STATUSES] as const;
 
 export default async function Page({
   searchParams,
@@ -46,7 +36,8 @@ export default async function Page({
   ]);
 
   const all = debts.data ?? [];
-  const counts: Record<string, number> = { all: all.length, chua_giao_dich: 0, thanh_toan_1_phan: 0, da_giao_dich: 0, da_huy: 0 };
+  const counts: Record<string, number> = { all: all.length };
+  for (const s of STATUSES) counts[s.slug] = 0;
   for (const d of all) counts[d.status] = (counts[d.status] ?? 0) + 1;
   const rows = statusFilter === "all" ? all : all.filter((d: any) => d.status === statusFilter);
 
