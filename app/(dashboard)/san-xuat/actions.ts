@@ -13,10 +13,23 @@ export async function createProductionOrders(formData: FormData) {
   if (!lines.length) throw new Error("Chưa chọn sản phẩm nào");
   const note = String(formData.get("note") ?? "").trim() || null;
 
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
   const rows = lines.map((l: any) => {
     const qty = Number(l.planned_qty);
     if (!qty || qty <= 0) throw new Error(`Số lượng sản xuất không hợp lệ cho ${l.name ?? "sản phẩm"}`);
-    return { code: genDocCode("LSX"), product_id: String(l.product_id), planned_qty: qty, status: "in_progress", note };
+    return {
+      code: genDocCode("LSX"),
+      product_id: String(l.product_id),
+      product_variant_id: l.product_variant_id || null,
+      planned_qty: qty,
+      // Lệnh mới nằm ở tab "Mới" cho tới khi xưởng bắt đầu chạy.
+      status: "draft",
+      created_by: user?.email ?? null,
+      note,
+    };
   });
   const { error } = await supabase.from("production_orders").insert(rows);
   if (error) throw new Error(error.message);

@@ -19,8 +19,8 @@ import { num, vnd } from "@/lib/format";
 import { createProductionOrders } from "./actions";
 
 type BomLine = { material_name: string; unit: string; qty_per_unit: number };
-type ProductPick = { key: string; product_id: string; name: string; code: string; variantCode: string; unit: string; processing_cost: number | null };
-type Row = { key: string; product_id: string; name: string; code: string; variantCode: string; unit: string; processing_cost: number | null; planned_qty: string };
+type ProductPick = { key: string; product_id: string; product_variant_id: string | null; name: string; code: string; variantCode: string; unit: string; processing_cost: number | null };
+type Row = ProductPick & { planned_qty: string };
 
 export function ProductionOrderFormDialog({
   productPicks,
@@ -40,7 +40,12 @@ export function ProductionOrderFormDialog({
     setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
   }
 
-  const lines = rows.map((r) => ({ product_id: r.product_id, name: r.name, planned_qty: r.planned_qty }));
+  const lines = rows.map((r) => ({
+    product_id: r.product_id,
+    product_variant_id: r.product_variant_id,
+    name: r.name,
+    planned_qty: r.planned_qty,
+  }));
 
   const materialTotals = new Map<string, { unit: string; qty: number }>();
   for (const r of rows) {
