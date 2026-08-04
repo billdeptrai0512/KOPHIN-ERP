@@ -26,6 +26,9 @@ export function IssueFormDialog({ suppliers, pickItems }: { suppliers: Supplier[
   const [lines, setLines] = useState<Line[]>([]);
 
   function addLine(pick: PickItem) {
+    // Trùng NPL thì cộng dồn vào 1 dòng: 2 dòng cùng lô sẽ trừ kho sai (xem
+    // chặn tương ứng trong actions.ts).
+    if (lines.some((l) => l.key === pick.key)) return;
     setLines((rows) => [
       ...rows,
       {

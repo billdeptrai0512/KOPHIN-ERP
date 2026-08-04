@@ -186,7 +186,9 @@ export function ReceiptFormDialog({ suppliers, pickItems }: { suppliers: Supplie
                     </tr>
                   )}
                   {lines.map((l, i) => (
-                    <tr key={l.key} className="border-b last:border-0">
+                    // Nhập cùng 1 NPL 2 lô khác giá là hợp lệ nên key phải kèm
+                    // vị trí, không thì 2 dòng trùng key và React lẫn state ô nhập.
+                    <tr key={`${l.key}-${i}`} className="border-b last:border-0">
                       <td className="whitespace-nowrap px-3 py-2 font-medium text-primary">{l.code}</td>
                       <td className="whitespace-nowrap px-3 py-2">{l.name}</td>
                       <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">{l.unit}</td>

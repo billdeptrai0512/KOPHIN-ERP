@@ -17,6 +17,15 @@ async function saveIssue(formData: FormData, confirmNow: boolean) {
   const lines = parseJsonArray(formData.get("lines"));
   if (!lines.length) throw new Error("Chưa có nguyên phụ liệu nào trong phiếu");
 
+  // Hai dòng cùng một NPL sẽ lập kế hoạch FIFO độc lập trên cùng số tồn:
+  // validate từng dòng vẫn qua dù tổng vượt kho, và lệnh update lô sau ghi đè
+  // lệnh trước nên kho bị trừ thiếu. Chặn ngay ở đây thay vì gộp dòng — form
+  // đã không cho thêm trùng, đây là chốt chặn phía server.
+  const lineKey = (l: any) => `${l.material_id}:${l.material_variant_id ?? ""}`;
+  if (new Set(lines.map(lineKey)).size !== lines.length) {
+    throw new Error("Một nguyên phụ liệu bị thêm 2 lần trong phiếu — gộp lại thành 1 dòng");
+  }
+
   const code = genDocCode("PX");
   const supplierId = String(formData.get("supplier_id") ?? "").trim() || null;
 

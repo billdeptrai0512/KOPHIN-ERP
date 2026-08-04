@@ -4,8 +4,10 @@ import { ORDER_STATUSES } from "@/lib/orderStatus";
 const orderLabel = (slug: string) => ORDER_STATUSES.find((s) => s.slug === slug)?.label ?? slug;
 
 const MAP: Record<string, { label: string; cls: string }> = {
-  draft: { label: "Nháp", cls: "bg-muted text-muted-foreground" },
+  // Lệnh sản xuất: nhãn phải khớp tab lọc ở /san-xuat (Mới / Sản xuất một phần).
+  draft: { label: "Mới", cls: "bg-muted text-muted-foreground" },
   in_progress: { label: "Đang sản xuất", cls: "bg-primary/10 text-primary" },
+  partial: { label: "Sản xuất một phần", cls: "bg-accent/15 text-accent" },
   completed: { label: "Hoàn thành", cls: "bg-secondary/15 text-secondary" },
   cancelled: { label: "Đã hủy", cls: "bg-destructive/10 text-destructive" },
   pending: { label: orderLabel("pending"), cls: "bg-muted text-muted-foreground" },

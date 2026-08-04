@@ -49,12 +49,17 @@ export default async function Page() {
 
   // Giá vốn NPL = giá của lô cũ nhất còn hàng, cùng cơ sở với "Giá" ở phiếu
   // xuất NPL (lots đã sắp theo received_at).
+  // NPL đã dùng hết sạch thì không còn lô nào để lấy giá — rơi về giá lô nhập
+  // gần nhất, không thì Giá vốn tụt về 0 ₫ đúng lúc cần nhìn nhất.
   const costByMaterial = new Map<string, number>();
+  const lastCostByMaterial = new Map<string, number>();
   for (const l of lots.data ?? []) {
+    lastCostByMaterial.set(l.material_id, Number(l.unit_cost ?? 0));
     if (Number(l.quantity_remaining) > 0 && !costByMaterial.has(l.material_id)) {
       costByMaterial.set(l.material_id, Number(l.unit_cost ?? 0));
     }
   }
+  const materialCost = (id: string) => costByMaterial.get(id) ?? lastCostByMaterial.get(id) ?? 0;
 
   const bomsByProduct = new Map<string, any[]>();
   for (const b of boms.data ?? []) {
@@ -72,7 +77,7 @@ export default async function Page() {
     if (!lines.length) return [];
     const totalQty = lines.reduce((s: number, b: any) => s + Number(b.qty_per_unit), 0);
     const cost = lines.reduce(
-      (s: number, b: any) => s + Number(b.qty_per_unit) * (costByMaterial.get(b.material_id) ?? 0),
+      (s: number, b: any) => s + Number(b.qty_per_unit) * materialCost(b.material_id),
       0
     );
     const vs = productVariantsByProduct.get(p.id) ?? [];
