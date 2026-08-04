@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { parseJsonArray, genDocCode } from "@/lib/utils";
+import { parseJsonArray, genDocCode, vnLocalToIso } from "@/lib/utils";
 
 const PATH = "/san-xuat/kiem-npl";
 
@@ -20,12 +20,18 @@ async function saveStocktake(formData: FormData, finalize: boolean) {
   const code = genDocCode("PK");
   const status = finalize && allCounted ? "completed" : "in_progress";
 
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
   const { data: stocktake, error } = await supabase
     .from("material_stocktakes")
     .insert({
       code,
       note: String(formData.get("note") ?? "").trim() || null,
       status,
+      created_by: user?.email ?? null,
+      checked_at: vnLocalToIso(formData.get("checked_at")),
       completed_at: status === "completed" ? new Date().toISOString() : null,
     })
     .select("id")

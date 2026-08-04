@@ -23,7 +23,7 @@ async function saveIssue(formData: FormData, confirmNow: boolean) {
   async function fetchLots(l: any) {
     let lotsQuery = supabase
       .from("material_lots")
-      .select("id, quantity_remaining")
+      .select("id, quantity_remaining, unit_cost")
       .eq("material_id", String(l.material_id))
       .gt("quantity_remaining", 0)
       .order("received_at", { ascending: true })
@@ -33,7 +33,24 @@ async function saveIssue(formData: FormData, confirmNow: boolean) {
     return data ?? [];
   }
 
-  const lotsByLine = confirmNow ? await Promise.all(lines.map(fetchLots)) : [];
+  const lotsByLine = await Promise.all(lines.map(fetchLots));
+
+  // Kế hoạch trừ FIFO, tính trước khi ghi gì cả: dùng luôn cho unit_cost của
+  // dòng phiếu và cho vòng trừ lô bên dưới, nên giá lưu đúng bằng giá các lô
+  // thực sự bị trừ. Phiếu nháp chưa trừ lô nhưng vẫn tính để có giá tham khảo.
+  const planByLine = lines.map((l: any, i: number) => {
+    let required = Number(l.quantity);
+    return lotsByLine[i].flatMap((lot) => {
+      if (required <= 0) return [];
+      const take = Math.min(required, Number(lot.quantity_remaining));
+      required -= take;
+      return [{ lotId: lot.id, take, unitCost: Number(lot.unit_cost ?? 0) }];
+    });
+  });
+  const unitCostByLine = lines.map((l: any, i: number) => {
+    const qty = planByLine[i].reduce((s, p) => s + p.take, 0);
+    return qty > 0 ? planByLine[i].reduce((s, p) => s + p.take * p.unitCost, 0) / qty : null;
+  });
 
   // Validate every line has enough stock before writing anything — a
   // deduct-then-check order would drain real lots on a rejected xuất.
@@ -47,6 +64,10 @@ async function saveIssue(formData: FormData, confirmNow: boolean) {
     });
   }
 
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
   const { data: issue, error } = await supabase
     .from("material_issues")
     .insert({
@@ -55,6 +76,7 @@ async function saveIssue(formData: FormData, confirmNow: boolean) {
       status: confirmNow ? "confirmed" : "draft",
       shipping_fee: Number(formData.get("shipping_fee")) || 0,
       note: String(formData.get("note") ?? "").trim() || null,
+      created_by: user?.email ?? null,
       confirmed_at: confirmNow ? new Date().toISOString() : null,
     })
     .select("id")
@@ -62,43 +84,38 @@ async function saveIssue(formData: FormData, confirmNow: boolean) {
   if (error) throw new Error(error.message);
 
   const { error: linesError } = await supabase.from("material_issue_lines").insert(
-    lines.map((l: any) => ({
+    lines.map((l: any, i: number) => ({
       issue_id: issue.id,
       material_id: String(l.material_id),
       material_variant_id: l.material_variant_id || null,
       quantity: Number(l.quantity),
+      unit_cost: unitCostByLine[i],
       note: String(l.note ?? "").trim() || null,
     }))
   );
   if (linesError) throw new Error(linesError.message);
 
   if (confirmNow) {
-    for (const [i, l] of lines.entries()) {
-      let required = Number(l.quantity);
-      const lots = lotsByLine[i];
+    for (const [i, lots] of lotsByLine.entries()) {
+      const remainingById = new Map(lots.map((lot) => [lot.id, Number(lot.quantity_remaining)]));
 
-      for (const lot of lots) {
-        if (required <= 0) break;
-        const take = Math.min(required, Number(lot.quantity_remaining));
-
+      for (const p of planByLine[i]) {
         const { error: updError } = await supabase
           .from("material_lots")
-          .update({ quantity_remaining: Number(lot.quantity_remaining) - take })
-          .eq("id", lot.id);
+          .update({ quantity_remaining: (remainingById.get(p.lotId) ?? 0) - p.take })
+          .eq("id", p.lotId);
         if (updError) throw new Error(updError.message);
 
         const { error: txError } = await supabase.from("warehouse_transactions").insert({
           direction: "out",
-          material_lot_id: lot.id,
-          quantity: take,
+          material_lot_id: p.lotId,
+          quantity: p.take,
           transaction_type: "adjust",
           ref_table: "material_issues",
           ref_id: issue.id,
           note: `Xuất kho theo phiếu ${code}`,
         });
         if (txError) throw new Error(txError.message);
-
-        required -= take;
       }
     }
   }

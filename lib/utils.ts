@@ -15,6 +15,16 @@ export function parseJsonArray(raw: FormDataEntryValue | null): any[] {
   }
 }
 
+// <input type="datetime-local"> gửi lên giờ "trần" không kèm múi giờ
+// ("2026-08-05T09:00"), Postgres timestamptz sẽ hiểu là UTC và người dùng
+// thấy lệch +7. Gắn thẳng offset Việt Nam vào.
+// ponytail: hardcode +07:00 vì cả app chỉ chạy ở VN — đổi thành offset lấy
+// từ client nếu có chi nhánh khác múi giờ.
+export function vnLocalToIso(raw: FormDataEntryValue | null): string | null {
+  const value = String(raw ?? "").trim();
+  return value ? `${value.length === 16 ? `${value}:00` : value}+07:00` : null;
+}
+
 // ponytail: Date.now()%1000 + a random tail keeps same-millisecond concurrent
 // submits from colliding often enough to matter at this app's scale; move to
 // a DB sequence (see order_code_seq) if that ever isn't true.

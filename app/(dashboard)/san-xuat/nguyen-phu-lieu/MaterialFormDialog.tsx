@@ -15,11 +15,27 @@ import {
 } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Field } from "@/components/dashboard/Field";
-import { createMaterial } from "./actions";
+import { MoneyInput } from "@/components/dashboard/MoneyInput";
+import { createMaterial, updateMaterial } from "./actions";
 
 type Supplier = { id: string; name: string };
 type AttributeRow = { name: string; value: string };
-type VariantRow = { code: string; barcode: string; cost_price: string; sale_price: string };
+type VariantRow = { id?: string; code: string; barcode: string; cost_price: string; sale_price: string };
+
+export type MaterialEdit = {
+  id: string;
+  code: string;
+  name: string;
+  unit: string;
+  category: string | null;
+  material_type: string | null;
+  supplier_id: string | null;
+  note: string | null;
+  low_stock_alert: boolean;
+  low_stock_threshold: number;
+  attributes: AttributeRow[];
+  variants: VariantRow[];
+};
 
 const EMPTY_VARIANT: Omit<VariantRow, "code"> = { barcode: "", cost_price: "", sale_price: "" };
 
@@ -27,17 +43,27 @@ export function MaterialFormDialog({
   categories,
   materialTypes,
   suppliers,
+  material,
+  trigger,
 }: {
   categories: string[];
   materialTypes: string[];
   suppliers: Supplier[];
+  material?: MaterialEdit;
+  trigger?: React.ReactNode;
 }) {
-  const [code, setCode] = useState("");
-  const [lowStockAlert, setLowStockAlert] = useState(false);
-  const [attributes, setAttributes] = useState<AttributeRow[]>([]);
-  const [variants, setVariants] = useState<VariantRow[]>([]);
-  const [autoCode, setAutoCode] = useState(true);
+  const [code, setCode] = useState(material?.code ?? "");
+  const [lowStockAlert, setLowStockAlert] = useState(material?.low_stock_alert ?? false);
+  const [attributes, setAttributes] = useState<AttributeRow[]>(material?.attributes ?? []);
+  // NPL cũ chưa có bản ghi mẫu mã nào thì mở form ra là có sẵn 1 dòng lấy mã NPL.
+  const [variants, setVariants] = useState<VariantRow[]>(
+    material ? (material.variants.length ? material.variants : [{ code: material.code, ...EMPTY_VARIANT }]) : []
+  );
+  // Mã mẫu có sẵn thì giữ nguyên, không để chế độ tự sinh ghi đè.
+  const [autoCode, setAutoCode] = useState(!material);
+  const [open, setOpen] = useState(false);
 
+  const formId = `material-form-${material?.id ?? "new"}`;
   const baseCode = code.trim() || "NPL";
   const variantRows = variants.map((v, i) => ({
     ...v,
@@ -54,24 +80,34 @@ export function MaterialFormDialog({
 
   return (
     <Dialog
-      onOpenChange={(open) => {
-        if (open && variants.length === 0) addVariant();
+      open={open}
+      onOpenChange={(next) => {
+        if (next && !material && variants.length === 0) addVariant();
+        setOpen(next);
       }}
     >
       <DialogTrigger asChild>
-        <Button>+ Tạo nguyên phụ liệu</Button>
+        {trigger ?? <Button>+ Tạo nguyên phụ liệu</Button>}
       </DialogTrigger>
       <DialogContent className="max-h-[85vh] max-w-5xl overflow-y-auto sm:max-w-5xl">
         <DialogHeader>
           <div className="flex items-center justify-between pr-10">
             <DialogTitle>Thiết lập nguyên phụ liệu</DialogTitle>
-            <Button type="submit" form="material-form" size="sm">
-              Tạo
+            <Button type="submit" form={formId} size="sm">
+              {material ? "Lưu" : "Tạo"}
             </Button>
           </div>
         </DialogHeader>
 
-        <form id="material-form" action={createMaterial} className="space-y-4">
+        <form
+          id={formId}
+          action={async (fd) => {
+            await (material ? updateMaterial : createMaterial)(fd);
+            setOpen(false);
+          }}
+          className="space-y-4"
+        >
+          {material && <input type="hidden" name="id" value={material.id} />}
           <input type="hidden" name="attributes" value={JSON.stringify(attributes)} />
           <input type="hidden" name="variants" value={JSON.stringify(variantRows)} />
 
@@ -81,7 +117,7 @@ export function MaterialFormDialog({
                 <Input name="code" placeholder="Nhập mã" required value={code} onChange={(e) => setCode(e.target.value)} />
               </Field>
               <Field label="Tên nguyên phụ liệu">
-                <Input name="name" placeholder="Nhập tên" required />
+                <Input name="name" placeholder="Nhập tên" required defaultValue={material?.name} />
               </Field>
               <div className="flex items-center justify-between gap-2 text-sm">
                 <span className="flex items-center gap-1 text-muted-foreground">
@@ -97,16 +133,21 @@ export function MaterialFormDialog({
                 />
               </div>
               <Field label="Giới hạn số lượng để cảnh báo sắp hết hàng">
-                <Input name="low_stock_threshold" type="number" defaultValue={0} disabled={!lowStockAlert} />
+                <Input
+                  name="low_stock_threshold"
+                  type="number"
+                  defaultValue={material?.low_stock_threshold ?? 0}
+                  disabled={!lowStockAlert}
+                />
               </Field>
               <Field label="Đơn vị">
-                <Input name="unit" placeholder="Nhập đơn vị tính" required />
+                <Input name="unit" placeholder="Nhập đơn vị tính" required defaultValue={material?.unit} />
               </Field>
             </div>
 
             <div className="space-y-4">
               <Field label="Danh mục">
-                <Select name="category">
+                <Select name="category" defaultValue={material?.category ?? undefined}>
                   <SelectTrigger className="w-full">
                     <SelectValue placeholder="Chọn danh mục nguyên phụ liệu" />
                   </SelectTrigger>
@@ -120,7 +161,7 @@ export function MaterialFormDialog({
                 </Select>
               </Field>
               <Field label="Chất liệu">
-                <Select name="material_type">
+                <Select name="material_type" defaultValue={material?.material_type ?? undefined}>
                   <SelectTrigger className="w-full">
                     <SelectValue placeholder="Chất liệu" />
                   </SelectTrigger>
@@ -134,7 +175,7 @@ export function MaterialFormDialog({
                 </Select>
               </Field>
               <Field label="Nhà cung cấp">
-                <Select name="supplier_id">
+                <Select name="supplier_id" defaultValue={material?.supplier_id ?? undefined}>
                   <SelectTrigger className="w-full">
                     <SelectValue placeholder="Chọn nhà cung cấp" />
                   </SelectTrigger>
@@ -148,7 +189,7 @@ export function MaterialFormDialog({
                 </Select>
               </Field>
               <Field label="Ghi chú">
-                <Textarea name="note" placeholder="Ghi chú nguyên phụ liệu" />
+                <Textarea name="note" placeholder="Ghi chú nguyên phụ liệu" defaultValue={material?.note ?? ""} />
               </Field>
             </div>
           </div>
@@ -288,32 +329,32 @@ export function MaterialFormDialog({
                         />
                       </td>
                       <td className="px-3 py-2">
-                        <Input
-                          type="number"
-                          className="h-8 w-24"
-                          value={v.cost_price}
-                          onChange={(e) => updateVariant(i, { cost_price: e.target.value })}
+                        <MoneyInput
+                          className="w-28"
+                          value={Number(v.cost_price) || 0}
+                          onChange={(n) => updateVariant(i, { cost_price: String(n) })}
                         />
                       </td>
                       <td className="px-3 py-2">
-                        <Input
-                          type="number"
-                          className="h-8 w-24"
-                          value={v.sale_price}
-                          onChange={(e) => updateVariant(i, { sale_price: e.target.value })}
+                        <MoneyInput
+                          className="w-28"
+                          value={Number(v.sale_price) || 0}
+                          onChange={(n) => updateVariant(i, { sale_price: String(n) })}
                         />
                       </td>
                       <td className="px-3 py-2 text-muted-foreground">—</td>
                       <td className="px-3 py-2 text-right text-muted-foreground">0</td>
                       <td className="px-3 py-2 text-right text-muted-foreground">0</td>
                       <td className="px-2 py-2">
-                        <button
-                          type="button"
-                          onClick={() => setVariants((rows) => rows.filter((_, j) => j !== i))}
-                          className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-destructive"
-                        >
-                          <Trash2 className="size-4" />
-                        </button>
+                        {variantRows.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => setVariants((rows) => rows.filter((_, j) => j !== i))}
+                            className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-destructive"
+                          >
+                            <Trash2 className="size-4" />
+                          </button>
+                        )}
                       </td>
                     </tr>
                   ))}

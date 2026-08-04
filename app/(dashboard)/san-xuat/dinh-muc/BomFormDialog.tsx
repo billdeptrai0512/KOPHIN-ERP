@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { MoneyInput } from "@/components/dashboard/MoneyInput";
 import { createBom } from "./actions";
 
 type ProductPick = { key: string; product_id: string; label: string; variantCode: string };
@@ -131,27 +132,24 @@ export function BomFormDialog({
                       <td className="whitespace-nowrap px-4 py-2">{r.name}</td>
                       <td className="whitespace-nowrap px-4 py-2 font-medium text-primary">{r.variantCode || "—"}</td>
                       <td className="px-4 py-2">
-                        <Input
-                          type="number"
-                          className="h-8 w-28"
-                          value={r.processing_cost}
-                          onChange={(e) => updateProduct(r.key, { processing_cost: e.target.value })}
+                        <MoneyInput
+                          className="w-28"
+                          value={Number(r.processing_cost) || 0}
+                          onChange={(n) => updateProduct(r.key, { processing_cost: String(n) })}
                         />
                       </td>
                       <td className="px-4 py-2">
-                        <Input
-                          type="number"
-                          className="h-8 w-28"
-                          value={r.depreciation_cost}
-                          onChange={(e) => updateProduct(r.key, { depreciation_cost: e.target.value })}
+                        <MoneyInput
+                          className="w-28"
+                          value={Number(r.depreciation_cost) || 0}
+                          onChange={(n) => updateProduct(r.key, { depreciation_cost: String(n) })}
                         />
                       </td>
                       <td className="px-4 py-2">
-                        <Input
-                          type="number"
-                          className="h-8 w-28"
-                          value={r.outside_service_cost}
-                          onChange={(e) => updateProduct(r.key, { outside_service_cost: e.target.value })}
+                        <MoneyInput
+                          className="w-28"
+                          value={Number(r.outside_service_cost) || 0}
+                          onChange={(n) => updateProduct(r.key, { outside_service_cost: String(n) })}
                         />
                       </td>
                       <td className="px-2 py-2">

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { parseJsonArray, genDocCode } from "@/lib/utils";
+import { parseJsonArray, genDocCode, vnLocalToIso } from "@/lib/utils";
 
 const PATH = "/kho-hang/nhap-hang";
 
@@ -27,7 +27,7 @@ async function saveReceipt(formData: FormData, confirmNow: boolean) {
       shipping_fee: Number(formData.get("shipping_fee")) || 0,
       discount: Number(formData.get("discount")) || 0,
       note: String(formData.get("note") ?? "").trim() || null,
-      expected_at: String(formData.get("expected_at") ?? "").trim() || null,
+      expected_at: vnLocalToIso(formData.get("expected_at")),
       confirmed_at: confirmNow ? new Date().toISOString() : null,
     })
     .select("id")

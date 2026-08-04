@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { MoneyInput } from "@/components/dashboard/MoneyInput";
 import { DataTable } from "@/components/dashboard/DataTable";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { vnd, vndate } from "@/lib/format";
@@ -68,7 +69,7 @@ export default async function Page() {
             </option>
           ))}
         </select>
-        <Input name="amount" type="number" placeholder="Số tiền *" required />
+        <MoneyInput name="amount" />
         <select name="method" className="h-9 rounded-md border bg-transparent px-3 text-sm">
           <option value="cash">Tiền mặt</option>
           <option value="bank_transfer">Chuyển khoản</option>

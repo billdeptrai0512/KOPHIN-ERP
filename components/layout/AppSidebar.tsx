@@ -59,7 +59,7 @@ const NAV: NavItem[] = [
       { label: "Nhập NPL", href: "/san-xuat/nhap-npl" },
       { label: "Xuất NPL", href: "/san-xuat/xuat-npl" },
       { label: "Kiểm NPL", href: "/san-xuat/kiem-npl" },
-      { label: "Định mức sản xuất", href: "/san-xuat/nguyen-phu-lieu?tab=dinh-muc" },
+      { label: "Định mức sản xuất", href: "/san-xuat/dinh-muc" },
       { label: "Lệnh sản xuất", href: "/san-xuat" },
     ],
   },

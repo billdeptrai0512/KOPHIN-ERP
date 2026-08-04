@@ -5,11 +5,13 @@ export function DataTable({
   rows,
   empty,
   stickyLastColumn,
+  footer,
 }: {
   headers: string[];
   rows: React.ReactNode[][];
   empty: string;
   stickyLastColumn?: boolean;
+  footer?: React.ReactNode[];
 }) {
   const lastIndex = headers.length - 1;
   const stickyCls = "sticky right-0 z-10 border-l";
@@ -56,6 +58,17 @@ export function DataTable({
             </tr>
           ))}
         </tbody>
+        {footer && rows.length > 0 && (
+          <tfoot>
+            <tr className="border-t bg-muted/50 font-medium">
+              {footer.map((c, i) => (
+                <td key={i} className="whitespace-nowrap px-4 py-2.5">
+                  {c}
+                </td>
+              ))}
+            </tr>
+          </tfoot>
+        )}
       </table>
     </div>
   );

@@ -10,6 +10,7 @@ const TITLES: [string, string][] = [
   ["/san-pham/nha-cung-cap", "Nhà cung cấp"],
   ["/san-pham", "Sản phẩm"],
   ["/san-xuat/nguyen-phu-lieu", "Nguyên phụ liệu"],
+  ["/san-xuat/dinh-muc", "Định mức sản xuất"],
   ["/san-xuat/nhap-npl", "Nhập NPL"],
   ["/san-xuat/xuat-npl", "Xuất NPL"],
   ["/san-xuat/kiem-npl", "Kiểm NPL"],

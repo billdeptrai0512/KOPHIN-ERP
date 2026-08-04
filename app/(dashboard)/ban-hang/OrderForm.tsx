@@ -7,7 +7,6 @@ import {
   Printer,
   Save,
   ChevronDown,
-  ChevronUp,
   MoreVertical,
   XCircle,
   AlertCircle,
@@ -16,6 +15,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { MoneyInput, SpinnerInput } from "@/components/dashboard/MoneyInput";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
@@ -31,7 +31,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import { vnd, num } from "@/lib/format";
+import { vnd } from "@/lib/format";
 import { ORDER_STATUSES } from "@/lib/orderStatus";
 import type { Draft } from "./types";
 import { saveOrder } from "./actions";
@@ -647,105 +647,6 @@ function FieldRow({ label, children, wide }: { label: string; children: React.Re
       <Label className="shrink-0 text-sm text-muted-foreground">{label}</Label>
       <div className={wide ? "w-[200px]" : "w-36"}>{children}</div>
     </div>
-  );
-}
-
-const DIGITS_ONLY = /\D/g;
-const DECIMAL_CHARS = /[^\d.]/g;
-
-// Shared layout for "number field with a suffix and left-side spinner buttons" —
-// used for money (đ, dot-grouped) and product quantity (unit, decimal) fields.
-function SpinnerInput({
-  value,
-  onChange,
-  suffix,
-  label,
-  className,
-  invalid,
-  step = 1,
-  min = 0,
-  formatThousands,
-}: {
-  value: number;
-  onChange: (v: number) => void;
-  suffix: string;
-  label?: string;
-  className?: string;
-  invalid?: boolean;
-  step?: number;
-  min?: number;
-  formatThousands?: boolean;
-}) {
-  // Reformatting on every keystroke fights the caret, so while editing we track the
-  // raw text the user typed and only show the formatted form once blurred.
-  const [text, setText] = useState<string | null>(null);
-  const stripPattern = formatThousands ? DIGITS_ONLY : DECIMAL_CHARS;
-
-  return (
-    <div className={cn("group relative", className)}>
-      {label ? (
-        <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
-          {label}
-        </span>
-      ) : (
-        <div className="pointer-events-none absolute left-1 top-1/2 flex -translate-y-1/2 flex-col opacity-0 transition-opacity group-focus-within:pointer-events-auto group-focus-within:opacity-100">
-          <button
-            type="button"
-            tabIndex={-1}
-            onClick={() => onChange(value + step)}
-            className="flex h-3.5 w-4 items-center justify-center text-muted-foreground hover:text-foreground"
-          >
-            <ChevronUp className="h-3 w-3" />
-          </button>
-          <button
-            type="button"
-            tabIndex={-1}
-            onClick={() => onChange(Math.max(min, value - step))}
-            className="flex h-3.5 w-4 items-center justify-center text-muted-foreground hover:text-foreground"
-          >
-            <ChevronDown className="h-3 w-3" />
-          </button>
-        </div>
-      )}
-      <Input
-        type="text"
-        inputMode={formatThousands ? "numeric" : "decimal"}
-        value={text ?? (formatThousands ? num(value) : String(value))}
-        onFocus={() => setText(value === 0 ? "" : String(value))}
-        onBlur={() => setText(null)}
-        onChange={(e) => {
-          const raw = e.target.value.replace(stripPattern, "");
-          setText(raw);
-          const n = Number(raw);
-          onChange(Number.isFinite(n) ? n : 0);
-        }}
-        className={cn(
-          "text-right [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
-          label ? "pl-10" : "pl-7",
-          suffix.length > 1 ? "pr-12" : "pr-6",
-          invalid && "border-destructive"
-        )}
-      />
-      <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
-        {suffix}
-      </span>
-    </div>
-  );
-}
-
-function MoneyInput({
-  value,
-  onChange,
-  label,
-  className,
-}: {
-  value: number;
-  onChange: (v: number) => void;
-  label?: string;
-  className?: string;
-}) {
-  return (
-    <SpinnerInput value={value} onChange={onChange} suffix="đ" label={label} className={className} formatThousands />
   );
 }
 

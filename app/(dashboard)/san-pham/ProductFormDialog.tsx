@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { MoneyInput } from "@/components/dashboard/MoneyInput";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -168,7 +169,7 @@ export function ProductFormDialog({ suppliers }: { suppliers: Supplier[] }) {
                   <Input name="unit" placeholder="kg" required />
                 </Field>
                 <Field label="Giá bán">
-                  <Input name="sale_price" type="number" placeholder="Giá bán" />
+                  <MoneyInput name="sale_price" />
                 </Field>
               </div>
               <Field label="Mô tả">
@@ -350,19 +351,17 @@ export function ProductFormDialog({ suppliers }: { suppliers: Supplier[] }) {
                           />
                         </td>
                         <td className="px-3 py-2">
-                          <Input
-                            type="number"
-                            className="h-7 w-24"
-                            value={v.cost_price}
-                            onChange={(e) => updateVariant(v.code, { cost_price: e.target.value })}
+                          <MoneyInput
+                            className="w-28"
+                            value={Number(v.cost_price) || 0}
+                            onChange={(n) => updateVariant(v.code, { cost_price: String(n) })}
                           />
                         </td>
                         <td className="px-3 py-2">
-                          <Input
-                            type="number"
-                            className="h-7 w-24"
-                            value={v.sale_price}
-                            onChange={(e) => updateVariant(v.code, { sale_price: e.target.value })}
+                          <MoneyInput
+                            className="w-28"
+                            value={Number(v.sale_price) || 0}
+                            onChange={(n) => updateVariant(v.code, { sale_price: String(n) })}
                           />
                         </td>
                         <td className="px-3 py-2">

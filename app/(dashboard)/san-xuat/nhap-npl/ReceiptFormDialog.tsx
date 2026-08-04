@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Plus, ScanLine, Search, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { MoneyInput } from "@/components/dashboard/MoneyInput";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
@@ -108,10 +109,10 @@ export function ReceiptFormDialog({ suppliers, pickItems }: { suppliers: Supplie
               <Input name="expected_at" type="datetime-local" />
             </Field>
             <Field label="Phí vận chuyển:">
-              <Input name="shipping_fee" type="number" defaultValue={0} />
+              <MoneyInput name="shipping_fee" />
             </Field>
             <Field label="Chiết khấu:">
-              <Input name="discount" type="number" defaultValue={0} />
+              <MoneyInput name="discount" />
             </Field>
             <Field label="Ghi chú:">
               <Textarea name="note" placeholder="Ghi chú" />
@@ -140,7 +141,7 @@ export function ReceiptFormDialog({ suppliers, pickItems }: { suppliers: Supplie
 
           <div className="flex flex-col overflow-hidden">
             <div className="flex items-center gap-2 border-b p-3">
-              <div className="flex gap-1 rounded-lg bg-muted p-1 text-sm">
+              <div className="flex shrink-0 gap-1 rounded-lg bg-muted p-1 text-sm whitespace-nowrap">
                 <span className="rounded-md bg-card px-3 py-1.5 font-medium shadow-sm">Nguyên phụ liệu</span>
                 <span className="px-3 py-1.5 text-muted-foreground/50">Định mức NPL</span>
               </div>
@@ -197,11 +198,10 @@ export function ReceiptFormDialog({ suppliers, pickItems }: { suppliers: Supplie
                         />
                       </td>
                       <td className="px-3 py-2">
-                        <Input
-                          type="number"
-                          className="h-8 w-24"
-                          value={l.unit_cost}
-                          onChange={(e) => updateLine(i, { unit_cost: e.target.value })}
+                        <MoneyInput
+                          className="w-28"
+                          value={Number(l.unit_cost) || 0}
+                          onChange={(n) => updateLine(i, { unit_cost: String(n) })}
                         />
                       </td>
                       <td className="px-3 py-2">

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { parseJsonArray, genDocCode } from "@/lib/utils";
+import { parseJsonArray, genDocCode, vnLocalToIso } from "@/lib/utils";
 
 const PATH = "/kho-hang/kiem-kho";
 
@@ -21,7 +21,7 @@ async function saveStocktake(formData: FormData, finalize: boolean) {
   // "in_progress") — falls back to "draft" instead so the "Đang tạo phiếu"
   // tab on this list has a real transition into it.
   const status = finalize ? (allCounted ? "completed" : "draft") : "in_progress";
-  const checkedAt = String(formData.get("checked_at") ?? "").trim() || null;
+  const checkedAt = vnLocalToIso(formData.get("checked_at"));
 
   const { data: stocktake, error } = await supabase
     .from("product_stocktakes")

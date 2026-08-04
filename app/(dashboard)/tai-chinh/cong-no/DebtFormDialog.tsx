@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { MoneyInput } from "@/components/dashboard/MoneyInput";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
@@ -133,7 +134,7 @@ export function DebtFormDialog({ suppliers, customers }: { suppliers: Party[]; c
           </Field>
 
           <Field label={kind === "phai_tra" ? "Số tiền phải trả" : "Số tiền phải thu"}>
-            <Input name="total_amount" type="number" defaultValue="0" />
+            <MoneyInput name="total_amount" />
           </Field>
 
           <Field label="Ghi chú">

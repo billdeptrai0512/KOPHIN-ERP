@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ScanLine, Search, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { MoneyInput } from "@/components/dashboard/MoneyInput";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
@@ -14,12 +15,12 @@ import {
 } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Field, StaticField } from "@/components/dashboard/Field";
-import { num, vndatetime } from "@/lib/format";
+import { num, vnd, vndatetime } from "@/lib/format";
 import { createMaterialIssueDraft, confirmMaterialIssue } from "./actions";
 
 type Supplier = { id: string; name: string };
-type PickItem = { key: string; material_id: string; material_variant_id: string | null; label: string; code: string; unit: string; stock: number };
-type Line = { key: string; material_id: string; material_variant_id: string | null; name: string; code: string; unit: string; stock: number; quantity: string; note: string };
+type PickItem = { key: string; material_id: string; material_variant_id: string | null; label: string; code: string; unit: string; stock: number; cost: number };
+type Line = { key: string; material_id: string; material_variant_id: string | null; name: string; code: string; unit: string; stock: number; cost: number; quantity: string; note: string };
 
 export function IssueFormDialog({ suppliers, pickItems }: { suppliers: Supplier[]; pickItems: PickItem[] }) {
   const [lines, setLines] = useState<Line[]>([]);
@@ -35,6 +36,7 @@ export function IssueFormDialog({ suppliers, pickItems }: { suppliers: Supplier[
         code: pick.code,
         unit: pick.unit,
         stock: pick.stock,
+        cost: pick.cost,
         quantity: "",
         note: "",
       },
@@ -46,6 +48,7 @@ export function IssueFormDialog({ suppliers, pickItems }: { suppliers: Supplier[
   }
 
   const totalQty = lines.reduce((s, l) => s + (Number(l.quantity) || 0), 0);
+  const totalAmount = lines.reduce((s, l) => s + (Number(l.quantity) || 0) * l.cost, 0);
   const lineData = lines.map((l) => ({
     material_id: l.material_id,
     material_variant_id: l.material_variant_id,
@@ -85,7 +88,7 @@ export function IssueFormDialog({ suppliers, pickItems }: { suppliers: Supplier[
             </Field>
             <StaticField label="Ngày xuất kho" value={vndatetime()} />
             <Field label="Phí vận chuyển">
-              <Input name="shipping_fee" type="number" defaultValue={0} />
+              <MoneyInput name="shipping_fee" />
             </Field>
             <Field label="Ghi chú">
               <Textarea name="note" placeholder="Ghi chú" />
@@ -94,6 +97,10 @@ export function IssueFormDialog({ suppliers, pickItems }: { suppliers: Supplier[
 
           <div className="flex flex-col overflow-hidden">
             <div className="flex items-center gap-2 border-b p-3">
+              <div className="flex shrink-0 gap-1 rounded-lg bg-muted p-1 text-sm whitespace-nowrap">
+                <span className="rounded-md bg-card px-3 py-1.5 font-medium shadow-sm">Nguyên phụ liệu</span>
+                <span className="px-3 py-1.5 text-muted-foreground/50">Định mức NPL</span>
+              </div>
               <Select onValueChange={(key) => { const p = pickItems.find((x) => x.key === key); if (p) addLine(p); }}>
                 <SelectTrigger className="w-full">
                   <Search className="size-4 text-muted-foreground/50" />
@@ -121,14 +128,16 @@ export function IssueFormDialog({ suppliers, pickItems }: { suppliers: Supplier[
                     <th className="whitespace-nowrap px-3 py-2 font-medium">Đơn vị</th>
                     <th className="whitespace-nowrap px-3 py-2 font-medium">Ghi chú</th>
                     <th className="whitespace-nowrap px-3 py-2 font-medium text-right">Tồn kho</th>
+                    <th className="whitespace-nowrap px-3 py-2 font-medium">Giá</th>
                     <th className="whitespace-nowrap px-3 py-2 font-medium">Số lượng xuất</th>
+                    <th className="whitespace-nowrap px-3 py-2 font-medium">Thành tiền</th>
                     <th className="w-10" />
                   </tr>
                 </thead>
                 <tbody>
                   {lines.length === 0 && (
                     <tr>
-                      <td colSpan={7} className="px-4 py-16 text-center text-muted-foreground">
+                      <td colSpan={9} className="px-4 py-16 text-center text-muted-foreground">
                         Trống
                       </td>
                     </tr>
@@ -148,6 +157,7 @@ export function IssueFormDialog({ suppliers, pickItems }: { suppliers: Supplier[
                           />
                         </td>
                         <td className="whitespace-nowrap px-3 py-2 text-right text-muted-foreground">{num(l.stock)}</td>
+                        <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">{vnd(l.cost)}</td>
                         <td className="px-3 py-2">
                           <Input
                             type="number"
@@ -155,6 +165,9 @@ export function IssueFormDialog({ suppliers, pickItems }: { suppliers: Supplier[
                             value={l.quantity}
                             onChange={(e) => updateLine(i, { quantity: e.target.value })}
                           />
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-2 font-medium">
+                          {vnd((Number(l.quantity) || 0) * l.cost)}
                         </td>
                         <td className="px-2 py-2">
                           <button
@@ -173,8 +186,13 @@ export function IssueFormDialog({ suppliers, pickItems }: { suppliers: Supplier[
             </div>
 
             <div className="flex items-center justify-between border-t bg-muted/30 px-4 py-2 text-sm">
-              <span className="text-muted-foreground">SL sản phẩm: {lines.length}</span>
-              <span className="font-medium">Tổng số lượng xuất: {num(totalQty)}</span>
+              <div className="flex gap-4 text-muted-foreground">
+                <span>SL sản phẩm: {lines.length}</span>
+                <span>Tổng số lượng xuất: {num(totalQty)}</span>
+              </div>
+              {/* ponytail: tiền chỉ để tham khảo lúc lập phiếu — giá vốn bình quân,
+                  chưa lưu vào material_issue_lines nên danh sách chưa có cột Tổng tiền. */}
+              <span className="font-medium">Tổng tiền xuất: {vnd(totalAmount)}</span>
             </div>
 
             <div className="flex justify-end gap-2 border-t p-3">
