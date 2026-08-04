@@ -1,20 +1,23 @@
 import { Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import { deleteBomLine } from "./actions";
+import { DataTable } from "@/components/dashboard/DataTable";
+import { num, vnd } from "@/lib/format";
+import { deleteBomForProduct } from "./actions";
 import { BomFormDialog } from "./BomFormDialog";
 
 export default async function Page() {
   const supabase = await createClient();
 
-  const [materials, materialVariants, products, productVariants, boms] = await Promise.all([
+  const [materials, materialVariants, products, productVariants, boms, lots] = await Promise.all([
     supabase.from("materials").select("id, code, name, unit").order("code"),
     supabase.from("material_variants").select("id, material_id, code"),
     supabase.from("products").select("id, code, name, unit").order("name"),
     supabase.from("product_variants").select("id, product_id, code").order("code"),
+    supabase.from("boms").select("id, product_id, material_id, qty_per_unit").order("id"),
     supabase
-      .from("boms")
-      .select("id, qty_per_unit, products(code, name, unit), materials(code, name, unit)")
-      .order("id"),
+      .from("material_lots")
+      .select("material_id, quantity_remaining, unit_cost")
+      .order("received_at", { ascending: true }),
   ]);
 
   const materialVariantsByMaterial = new Map<string, { id: string; code: string }[]>();
@@ -44,49 +47,67 @@ export default async function Page() {
     }),
   };
 
+  // Giá vốn NPL = giá của lô cũ nhất còn hàng, cùng cơ sở với "Giá" ở phiếu
+  // xuất NPL (lots đã sắp theo received_at).
+  const costByMaterial = new Map<string, number>();
+  for (const l of lots.data ?? []) {
+    if (Number(l.quantity_remaining) > 0 && !costByMaterial.has(l.material_id)) {
+      costByMaterial.set(l.material_id, Number(l.unit_cost ?? 0));
+    }
+  }
+
+  const bomsByProduct = new Map<string, any[]>();
+  for (const b of boms.data ?? []) {
+    const arr = bomsByProduct.get(b.product_id) ?? [];
+    arr.push(b);
+    bomsByProduct.set(b.product_id, arr);
+  }
+
+  // ponytail: 1 dòng / mẫu mã sản phẩm như Pancake, nhưng định mức vẫn lưu ở
+  // mức sản phẩm nên mọi mẫu mã của cùng sản phẩm dùng chung số lượng — xem
+  // ghi chú "Đồng bộ định mức cho tất cả mẫu mã" trong actions.ts. Muốn mỗi
+  // mẫu mã một định mức riêng thì phải thêm boms.product_variant_id.
+  const rows = (products.data ?? []).flatMap((p: any) => {
+    const lines = bomsByProduct.get(p.id) ?? [];
+    if (!lines.length) return [];
+    const totalQty = lines.reduce((s: number, b: any) => s + Number(b.qty_per_unit), 0);
+    const cost = lines.reduce(
+      (s: number, b: any) => s + Number(b.qty_per_unit) * (costByMaterial.get(b.material_id) ?? 0),
+      0
+    );
+    const vs = productVariantsByProduct.get(p.id) ?? [];
+    const codes = vs.length ? vs.map((v) => v.code) : ["1"];
+    return codes.map((code) => ({ product: p, variantCode: code, lines, totalQty, cost }));
+  });
+
   return (
     <div className="space-y-4">
       <div className="flex justify-end">
         <BomFormDialog productPicks={productPicks} materialPicks={materialPicks} />
       </div>
-      <div className="overflow-x-auto rounded-xl border bg-card">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b bg-muted/50 text-left">
-              <th className="px-4 py-2.5 font-medium">Sản phẩm</th>
-              <th className="px-4 py-2.5 font-medium">NPL</th>
-              <th className="px-4 py-2.5 font-medium">SL / đơn vị</th>
-              <th className="w-12" />
-            </tr>
-          </thead>
-          <tbody>
-            {(boms.data ?? []).length === 0 && (
-              <tr>
-                <td colSpan={4} className="px-4 py-8 text-center text-muted-foreground">
-                  Chưa có định mức
-                </td>
-              </tr>
-            )}
-            {(boms.data ?? []).map((b: any) => (
-              <tr key={b.id} className="border-b last:border-0">
-                <td className="px-4 py-2.5">{b.products?.name}</td>
-                <td className="px-4 py-2.5">{b.materials?.name}</td>
-                <td className="px-4 py-2.5">
-                  {Number(b.qty_per_unit)} {b.materials?.unit} / 1 {b.products?.unit}
-                </td>
-                <td className="px-2 py-2.5">
-                  <form action={deleteBomLine}>
-                    <input type="hidden" name="id" value={b.id} />
-                    <button className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-destructive">
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </form>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+
+      <DataTable
+        headers={["Mã sản phẩm", "Tên sản phẩm", "Mã mẫu mã", "Giá vốn", "Số NPL", "Tổng số lượng NPL", ""]}
+        rows={rows.map((r) => [
+          <span key="c" className="font-medium text-secondary">
+            {r.product.code}
+          </span>,
+          r.product.name,
+          <span key="v" className="font-medium text-primary">
+            {r.variantCode}
+          </span>,
+          vnd(r.cost),
+          num(r.lines.length),
+          num(r.totalQty),
+          <form key="d" action={deleteBomForProduct}>
+            <input type="hidden" name="product_id" value={r.product.id} />
+            <button className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-destructive">
+              <Trash2 className="size-4" />
+            </button>
+          </form>,
+        ])}
+        empty="Chưa có định mức"
+      />
     </div>
   );
 }

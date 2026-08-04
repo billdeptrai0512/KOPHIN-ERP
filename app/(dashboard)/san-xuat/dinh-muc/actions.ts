@@ -41,12 +41,14 @@ export async function createBom(formData: FormData) {
   revalidatePath(PATH);
 }
 
-export async function deleteBomLine(formData: FormData) {
+// Danh sách gom theo mẫu mã sản phẩm nên nút xoá bỏ cả định mức của sản phẩm
+// đó, không phải từng dòng NPL — sửa từng dòng thì mở lại dialog.
+export async function deleteBomForProduct(formData: FormData) {
   const supabase = await createClient();
   const { error } = await supabase
     .from("boms")
     .delete()
-    .eq("id", String(formData.get("id")));
+    .eq("product_id", String(formData.get("product_id")));
   if (error) throw new Error(error.message);
   revalidatePath(PATH);
 }
