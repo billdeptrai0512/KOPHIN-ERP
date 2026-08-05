@@ -1,36 +1,74 @@
-import { CheckCircle2, Factory, Package, Wallet } from "lucide-react";
+import Link from "next/link";
+import { AlertTriangle, CheckCircle2, Factory, Package, Wallet } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { StatCard } from "@/components/dashboard/StatCard";
-import { vnd, num } from "@/lib/format";
+import { StatusBadge } from "@/components/dashboard/StatusBadge";
+import { ORDER_STATUSES } from "@/lib/orderStatus";
+import { cn } from "@/lib/utils";
+import { vnd, num, vndate } from "@/lib/format";
 
 export default async function DashboardPage() {
   const supabase = await createClient();
 
-  const [orders, productLots, productionOrders, debt] = await Promise.all([
-    supabase.from("orders").select("total_amount, status"),
-    supabase.from("product_lots").select("quantity_remaining"),
+  const [orders, products, productLots, productionOrders, debt] = await Promise.all([
+    supabase
+      .from("orders")
+      .select("id, code, status, total_amount, order_date, created_at, customers(name)")
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("products")
+      .select("id, code, name, unit, sale_price, low_stock_alert, low_stock_threshold")
+      .eq("is_active", true),
+    supabase.from("product_lots").select("product_id, quantity_remaining"),
     supabase.from("production_orders").select("status"),
     supabase.from("v_customer_debt").select("debt_balance"),
   ]);
 
-  const activeOrders = (orders.data ?? []).filter((o) => o.status !== "cancelled");
+  const allOrders = orders.data ?? [];
+  const activeOrders = allOrders.filter((o) => o.status !== "cancelled");
   const revenue = activeOrders.reduce((s, o) => s + Number(o.total_amount), 0);
-  const stockQty = (productLots.data ?? []).reduce(
-    (s, l) => s + Number(l.quantity_remaining),
+
+  const today = new Date().toISOString().slice(0, 10);
+  const todayOrders = activeOrders.filter((o) => o.order_date === today);
+  const todayRevenue = todayOrders.reduce((s, o) => s + Number(o.total_amount), 0);
+
+  const statusCounts: Record<string, number> = {};
+  for (const o of allOrders) statusCounts[o.status] = (statusCounts[o.status] ?? 0) + 1;
+  const statusPills = [...ORDER_STATUSES, { slug: "cancelled" as const, label: "Đã huỷ" }];
+
+  const stockByProduct = new Map<string, number>();
+  for (const lot of productLots.data ?? []) {
+    stockByProduct.set(
+      lot.product_id,
+      (stockByProduct.get(lot.product_id) ?? 0) + Number(lot.quantity_remaining)
+    );
+  }
+  const stockQty = [...stockByProduct.values()].reduce((s, q) => s + q, 0);
+  const stockValue = (products.data ?? []).reduce(
+    (s, p) => s + (stockByProduct.get(p.id) ?? 0) * Number(p.sale_price ?? 0),
     0
   );
+  // Ngưỡng = 0 là mặc định của modal Tạo sản phẩm (chưa ai chỉnh), coi như
+  // "chưa thiết lập cảnh báo" — không thì sản phẩm mới nào cũng báo thiếu.
+  const lowStock = (products.data ?? [])
+    .map((p) => ({ ...p, stock: stockByProduct.get(p.id) ?? 0 }))
+    .filter((p) => p.low_stock_alert && Number(p.low_stock_threshold) > 0 && p.stock <= Number(p.low_stock_threshold))
+    .sort((a, b) => a.stock - b.stock);
+
   const activeProduction = (productionOrders.data ?? []).filter(
     (p) => p.status === "in_progress" || p.status === "draft"
   ).length;
   const totalDebt = (debt.data ?? []).reduce((s, d) => s + Number(d.debt_balance), 0);
 
+  const recentOrders = allOrders.slice(0, 5);
+
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
-          label="Doanh thu"
-          value={vnd(revenue)}
-          sub={`${activeOrders.length} đơn hàng`}
+          label="Doanh thu hôm nay"
+          value={vnd(todayRevenue)}
+          sub={`${todayOrders.length} đơn hôm nay · ${vnd(revenue)} tổng cộng`}
           icon={<CheckCircle2 className="h-5 w-5" />}
           iconClass="bg-secondary/10 text-secondary"
         />
@@ -43,6 +81,7 @@ export default async function DashboardPage() {
         <StatCard
           label="Tồn kho thành phẩm"
           value={`${num(stockQty)} kg`}
+          sub={`Giá trị (giá bán): ${vnd(stockValue)}`}
           icon={<Package className="h-5 w-5" />}
           iconClass="bg-primary/10 text-primary"
         />
@@ -53,9 +92,77 @@ export default async function DashboardPage() {
           iconClass="bg-primary/10 text-primary"
         />
       </div>
-      <p className="text-sm text-muted-foreground">
-        Chào mừng đến Kophin ERP — quản lý sản xuất và bán hàng với truy vết lô đầy đủ.
-      </p>
+
+      <div className="flex flex-wrap gap-2">
+        {statusPills.map((s) => (
+          <Link
+            key={s.slug}
+            href={`/don-hang?status=${s.slug}`}
+            className={cn(
+              "flex items-center gap-1.5 rounded-lg border bg-card px-3 py-1.5 text-sm hover:bg-muted",
+              (statusCounts[s.slug] ?? 0) === 0 && "text-muted-foreground/50"
+            )}
+          >
+            {s.label} <span className="font-semibold">{statusCounts[s.slug] ?? 0}</span>
+          </Link>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <section className="rounded-xl border bg-card p-4">
+          <h3 className="mb-3 font-semibold">Đơn hàng gần đây</h3>
+          {recentOrders.length === 0 ? (
+            <p className="py-6 text-center text-sm text-muted-foreground">Chưa có đơn hàng</p>
+          ) : (
+            <div className="space-y-2 text-sm">
+              {recentOrders.map((o: any) => (
+                <Link
+                  key={o.id}
+                  href={`/don-hang/${o.id}`}
+                  className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 hover:bg-muted"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="font-medium text-primary">{o.code}</span>{" "}
+                    <span className="text-muted-foreground">· {o.customers?.name ?? "—"}</span>
+                  </span>
+                  <span className="shrink-0 text-muted-foreground">{vndate(o.order_date)}</span>
+                  <span className="shrink-0 font-medium">{vnd(o.total_amount)}</span>
+                  <StatusBadge status={o.status} />
+                </Link>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="rounded-xl border bg-card p-4">
+          <h3 className="mb-3 flex items-center gap-1.5 font-semibold">
+            <AlertTriangle className="h-4 w-4 text-destructive" /> Cảnh báo tồn kho thấp
+          </h3>
+          {lowStock.length === 0 ? (
+            <p className="py-6 text-center text-sm text-muted-foreground">
+              Không có sản phẩm nào dưới ngưỡng cảnh báo
+            </p>
+          ) : (
+            <div className="space-y-2 text-sm">
+              {lowStock.map((p) => (
+                <Link
+                  key={p.id}
+                  href="/san-pham"
+                  className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 hover:bg-muted"
+                >
+                  <span className="min-w-0 flex-1 truncate">
+                    <span className="font-medium">{p.name}</span>{" "}
+                    <span className="text-muted-foreground">({p.code})</span>
+                  </span>
+                  <span className="shrink-0 text-destructive">
+                    Còn {num(p.stock)} / ngưỡng {num(p.low_stock_threshold)} {p.unit}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
     </div>
   );
 }
