@@ -14,6 +14,8 @@ import { createClient } from "@/lib/supabase/server";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/dashboard/DataTable";
 import { StatusBadge } from "@/components/dashboard/StatusBadge";
+import { ExportButton } from "@/components/dashboard/ExportButton";
+import { SearchBox } from "@/components/dashboard/SearchBox";
 import { ORDER_STATUSES } from "@/lib/orderStatus";
 import { cn } from "@/lib/utils";
 import { vnd, vndate, vntime } from "@/lib/format";
@@ -27,20 +29,42 @@ const SHIPPING_LABEL: Record<string, string> = {
 
 const UTILITY_ICONS = [RefreshCw, Calendar, LayoutGrid, List, ArrowUpDown, Filter, Save, Trash2];
 
+const ORDER_HEADERS = [
+  "ID",
+  "VC",
+  "Ghi chú",
+  "Khách hàng",
+  "SĐT",
+  "Sản phẩm",
+  "Tổng tiền",
+  "Hạn bàn giao",
+  "Thời gian tạo",
+  "Cập nhật TT",
+  "Trạng thái",
+];
+
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string }>;
+  searchParams: Promise<{ status?: string; q?: string }>;
 }) {
-  const { status: statusFilter = "all" } = await searchParams;
+  const { status: statusFilter = "all", q = "" } = await searchParams;
   const supabase = await createClient();
 
   const { data: orders } = await supabase
     .from("orders")
-    .select("*, customers(name, phone), order_items(quantity, product_lots(products(name)))")
+    .select("*, customers(id, name, phone), order_items(quantity, product_lots(products(name)))")
     .order("created_at", { ascending: false });
 
-  const all = orders ?? [];
+  // Tìm theo mã đơn / khách hàng / SĐT / ghi chú nội bộ, áp trước khi đếm tab
+  // để số trên tab khớp với bảng đang hiển thị (cùng kỹ thuật với kiểm kho).
+  const term = q.trim().toLowerCase();
+  const matchesQuery = (o: any) =>
+    !term ||
+    `${o.code} ${o.customers?.name ?? ""} ${o.customers?.phone ?? ""} ${o.note_internal ?? ""}`
+      .toLowerCase()
+      .includes(term);
+  const all = (orders ?? []).filter(matchesQuery);
 
   const pills = [
     { slug: "all", label: "Tất cả" },
@@ -54,12 +78,29 @@ export default async function Page({
 
   const rows = statusFilter === "all" ? all : all.filter((o: any) => o.status === statusFilter);
 
+  const orderProducts = (o: any) => {
+    const byProduct = new Map<string, number>();
+    for (const it of o.order_items ?? []) {
+      const name = it.product_lots?.products?.name ?? "—";
+      byProduct.set(name, (byProduct.get(name) ?? 0) + Number(it.quantity));
+    }
+    return [...byProduct.entries()];
+  };
+
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between border-b pb-2">
-        <span className="border-b-2 border-primary px-1 pb-2 text-sm font-medium text-primary">
-          Tất cả
-        </span>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
+        <div className="flex items-center gap-3">
+          <span className="shrink-0 border-b-2 border-primary px-1 pb-2 text-sm font-medium whitespace-nowrap text-primary">
+            Tất cả
+          </span>
+          <SearchBox
+            action="/don-hang"
+            hidden={{ status: statusFilter === "all" ? "" : statusFilter }}
+            defaultValue={q}
+            placeholder="Mã đơn / Khách hàng / SĐT / Ghi chú"
+          />
+        </div>
         <div className="flex gap-2">
           <Button variant="outline" disabled>
             Chọn đơn
@@ -73,6 +114,26 @@ export default async function Page({
           <Button variant="outline" disabled>
             Nhập
           </Button>
+          <ExportButton
+            filename="don-hang"
+            headers={ORDER_HEADERS}
+            rows={rows.map((o: any) => {
+              const products = orderProducts(o);
+              return [
+                o.code,
+                o.shipping_unit ? (SHIPPING_LABEL[o.shipping_unit] ?? o.shipping_unit) : "",
+                o.note_internal ?? "",
+                o.customers?.name ?? "",
+                o.customers?.phone ?? "",
+                products.map(([name, qty]) => `${name} x ${qty}`).join("; "),
+                o.total_amount,
+                vndate(o.expected_delivery_at),
+                vntime(o.created_at),
+                vntime(o.updated_at),
+                o.status,
+              ];
+            })}
+          />
           <Button asChild>
             <Link href="/ban-hang">Tạo đơn</Link>
           </Button>
@@ -99,7 +160,10 @@ export default async function Page({
         {pills.map((p) => (
           <Link
             key={p.slug}
-            href={p.slug === "all" ? "/don-hang" : `/don-hang?status=${p.slug}`}
+            href={`/don-hang?${new URLSearchParams({
+              ...(p.slug === "all" ? {} : { status: p.slug }),
+              ...(q ? { q } : {}),
+            })}`}
             className={cn(
               "shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
               statusFilter === p.slug
@@ -114,26 +178,9 @@ export default async function Page({
 
       <DataTable
         stickyLastColumn
-        headers={[
-          "ID",
-          "VC",
-          "Ghi chú",
-          "Khách hàng",
-          "SĐT",
-          "Sản phẩm",
-          "Tổng tiền",
-          "Hạn bàn giao",
-          "Thời gian tạo",
-          "Cập nhật TT",
-          "Trạng thái",
-        ]}
+        headers={ORDER_HEADERS}
         rows={rows.map((o: any) => {
-          const byProduct = new Map<string, number>();
-          for (const it of o.order_items ?? []) {
-            const name = it.product_lots?.products?.name ?? "—";
-            byProduct.set(name, (byProduct.get(name) ?? 0) + Number(it.quantity));
-          }
-          const products = [...byProduct.entries()];
+          const products = orderProducts(o);
 
           return [
             <Link key="c" href={`/don-hang/${o.id}`} className="font-medium text-primary hover:underline">
@@ -151,7 +198,13 @@ export default async function Page({
             ) : (
               ""
             ),
-            o.customers?.name ?? "—",
+            o.customers ? (
+              <Link key="cu" href={`/khach-hang/${o.customers.id}`} className="text-primary hover:underline">
+                {o.customers.name}
+              </Link>
+            ) : (
+              "—"
+            ),
             o.customers?.phone || <span className="text-destructive">Chưa có SĐT</span>,
             products.length === 0 ? (
               <span className="text-destructive">Chưa có sản phẩm</span>

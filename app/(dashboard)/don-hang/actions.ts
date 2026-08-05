@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { ORDER_STATUSES } from "@/lib/orderStatus";
 
 // Restocks every lot the order consumed and flips status to 'cancelled' — see cancel_order in
 // 0006_order_atomic_rpc.sql. Previously 'cancelled' was a valid status value with no code path
@@ -14,4 +15,30 @@ export async function cancelOrder(orderId: string) {
   revalidatePath(`/don-hang/${orderId}`);
   revalidatePath("/don-hang");
   revalidatePath("/khach-hang");
+}
+
+// Moves an order along the shipping pipeline (pending -> ... -> shipped). Status was previously
+// only ever set once, at creation, in the ban-hang builder — there was no way to advance an
+// order afterward without cancelling and recreating it. 'cancelled' is deliberately excluded:
+// it restores stock via cancel_order and must not be reachable from a plain status update.
+export async function updateOrderStatus(orderId: string, status: string) {
+  if (!ORDER_STATUSES.some((s) => s.slug === status)) {
+    throw new Error("Trạng thái không hợp lệ");
+  }
+  const supabase = await createClient();
+  const { data: order, error: fetchError } = await supabase
+    .from("orders")
+    .select("status")
+    .eq("id", orderId)
+    .single();
+  if (fetchError) throw new Error(fetchError.message);
+  if (order.status === "cancelled") {
+    throw new Error("Đơn hàng đã huỷ, không thể đổi trạng thái");
+  }
+
+  const { error } = await supabase.from("orders").update({ status }).eq("id", orderId);
+  if (error) throw new Error(error.message);
+
+  revalidatePath(`/don-hang/${orderId}`);
+  revalidatePath("/don-hang");
 }
