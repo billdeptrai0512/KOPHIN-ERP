@@ -15,10 +15,11 @@ async function saveStocktake(formData: FormData, finalize: boolean) {
   const lines = parseJsonArray(formData.get("lines"));
   if (!lines.length) throw new Error("Chưa có nguyên phụ liệu nào trong phiếu kiểm");
 
-  const counted = lines.filter((l: any) => l.counted_qty !== "" && l.counted_qty !== null && l.counted_qty !== undefined);
-  const allCounted = counted.length === lines.length;
+  // Dòng nào vào được phiếu là đã có số đếm (mặc định 0 lúc thêm ở modal), nên
+  // không còn khái niệm "đếm dở" như trước — phiếu chốt là chốt cho đúng những
+  // NPL người dùng đã chọn đưa vào.
   const code = genDocCode("PK");
-  const status = finalize && allCounted ? "completed" : "in_progress";
+  const status = finalize ? "completed" : "in_progress";
 
   const {
     data: { user },
@@ -50,8 +51,11 @@ async function saveStocktake(formData: FormData, finalize: boolean) {
   );
   if (linesError) throw new Error(linesError.message);
 
-  if (finalize) {
-    const adjustments = counted
+  // Chỉ đụng vào tồn kho khi phiếu thực sự "Đã kiểm hàng" — gate theo status
+  // chứ không theo `finalize`, để phiếu lưu dở không bao giờ điều chỉnh tồn mà
+  // vẫn hiện "Đang kiểm hàng". Cùng cách gate với kho-hang/kiem-kho/actions.ts.
+  if (status === "completed") {
+    const adjustments = lines
       .map((l: any, idx: number) => ({ l, idx: idx + 1, diff: Number(l.counted_qty) - Number(l.system_qty) }))
       .filter(({ diff }) => Math.abs(diff) >= 0.0001);
 
@@ -81,6 +85,7 @@ async function saveStocktake(formData: FormData, finalize: boolean) {
           ref_table: "material_stocktakes",
           ref_id: stocktake.id,
           note: `Điều chỉnh tồn kho theo phiếu kiểm ${code}`,
+          created_by_name: user?.email ?? null,
         }))
       );
       if (txError) throw new Error(txError.message);

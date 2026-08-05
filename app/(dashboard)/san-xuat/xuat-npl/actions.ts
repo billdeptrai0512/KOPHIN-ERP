@@ -123,6 +123,7 @@ async function saveIssue(formData: FormData, confirmNow: boolean) {
           ref_table: "material_issues",
           ref_id: issue.id,
           note: `Xuất kho theo phiếu ${code}`,
+          created_by_name: user?.email ?? null,
         });
         if (txError) throw new Error(txError.message);
       }

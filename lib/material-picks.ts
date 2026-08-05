@@ -1,5 +1,5 @@
-type MaterialRow = { id: string; code: string; name: string; unit: string };
-type VariantRow = { id: string; material_id: string; code: string };
+type MaterialRow = { id: string; code: string; name: string; unit: string; image_url?: string | null };
+type VariantRow = { id: string; material_id: string; code: string; image_url?: string | null };
 type LotRow = {
   material_id: string;
   material_variant_id: string | null;
@@ -16,6 +16,11 @@ export type MaterialPick = {
   unit: string;
   stock: number;
   cost: number;
+  // Tách riêng tên/mã NPL (label đã gộp sẵn) cho các bảng cần hiển thị từng
+  // cột — trang nào chỉ cần một dòng chữ thì vẫn dùng label như cũ.
+  materialName: string;
+  materialCode: string;
+  imageUrl: string | null;
 };
 
 // Flattens materials + their mẫu mã (variants) into one pickable list, with
@@ -55,6 +60,9 @@ export function buildMaterialPicks(materials: MaterialRow[], variants: VariantRo
           unit: m.unit,
           stock: stockByKey.get(`${m.id}:`) ?? 0,
           cost: costByKey.get(`${m.id}:`) ?? 0,
+          materialName: m.name,
+          materialCode: m.code,
+          imageUrl: m.image_url ?? null,
         },
       ];
     }
@@ -67,6 +75,10 @@ export function buildMaterialPicks(materials: MaterialRow[], variants: VariantRo
       unit: m.unit,
       stock: stockByKey.get(`${m.id}:${v.id}`) ?? 0,
       cost: costByKey.get(`${m.id}:${v.id}`) ?? 0,
+      materialName: m.name,
+      materialCode: m.code,
+      // Mẫu mã chưa có ảnh riêng thì mượn ảnh NPL, giống bảng Mẫu mã NPL.
+      imageUrl: v.image_url ?? m.image_url ?? null,
     }));
   });
 }

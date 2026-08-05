@@ -25,6 +25,10 @@ async function saveReceipt(formData: FormData, confirmNow: boolean) {
   // receipt has ever included that material.
   const lotCodes = lines.map((_: any, i: number) => `${code}-${i + 1}`);
 
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
   const { data: receipt, error } = await supabase
     .from("material_receipts")
     .insert({
@@ -32,6 +36,7 @@ async function saveReceipt(formData: FormData, confirmNow: boolean) {
       supplier_id: supplierId,
       kind: String(formData.get("kind") ?? "dieu_chinh"),
       status: confirmNow ? "confirmed" : "draft",
+      created_by: user?.email ?? null,
       shipping_fee: Number(formData.get("shipping_fee")) || 0,
       discount: Number(formData.get("discount")) || 0,
       note: String(formData.get("note") ?? "").trim() || null,
@@ -82,6 +87,7 @@ async function saveReceipt(formData: FormData, confirmNow: boolean) {
         ref_table: "material_receipts",
         ref_id: receipt.id,
         note: `Nhập kho theo phiếu ${code}`,
+        created_by_name: user?.email ?? null,
       }))
     );
     if (txError) throw new Error(txError.message);

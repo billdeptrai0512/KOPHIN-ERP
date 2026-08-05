@@ -29,6 +29,7 @@ export async function createMaterial(formData: FormData) {
       material_type: String(formData.get("material_type") ?? "").trim() || null,
       supplier_id: String(formData.get("supplier_id") ?? "").trim() || null,
       note: String(formData.get("note") ?? "").trim() || null,
+      image_url: String(formData.get("image_url") ?? "").trim() || null,
       low_stock_alert: formData.get("low_stock_alert") === "on",
       low_stock_threshold: Number(formData.get("low_stock_threshold")) || 0,
     })
@@ -55,6 +56,7 @@ export async function createMaterial(formData: FormData) {
         barcode: v.barcode || null,
         cost_price: v.cost_price ? Number(v.cost_price) : null,
         sale_price: v.sale_price ? Number(v.sale_price) : null,
+        image_url: v.image_url || null,
       }))
     );
     if (variantsError) throw new Error(variantsError.message);
@@ -117,6 +119,7 @@ export async function updateMaterial(formData: FormData) {
       material_type: String(formData.get("material_type") ?? "").trim() || null,
       supplier_id: String(formData.get("supplier_id") ?? "").trim() || null,
       note: String(formData.get("note") ?? "").trim() || null,
+      image_url: String(formData.get("image_url") ?? "").trim() || null,
       low_stock_alert: formData.get("low_stock_alert") === "on",
       low_stock_threshold: Number(formData.get("low_stock_threshold")) || 0,
     })
@@ -150,6 +153,7 @@ export async function updateMaterial(formData: FormData) {
         barcode: v.barcode || null,
         cost_price: v.cost_price ? Number(v.cost_price) : null,
         sale_price: v.sale_price ? Number(v.sale_price) : null,
+        image_url: v.image_url || null,
       }))
     );
     if (variantsError) throw new Error(variantsError.message);

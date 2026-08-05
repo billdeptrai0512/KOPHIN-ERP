@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Field, StaticField } from "@/components/dashboard/Field";
+import { makeSubmitThen } from "@/components/dashboard/submitThen";
 import { vnd, num, vndatetime } from "@/lib/format";
 import { createProductIssueDraft, confirmProductIssue } from "./actions";
 
@@ -23,8 +24,14 @@ type PickItem = { key: string; product_id: string; label: string; code: string; 
 type Line = { key: string; product_id: string; name: string; code: string; unit: string; stock: number; unit_price: string; quantity: string; note: string };
 
 export function IssueFormDialog({ suppliers, pickItems }: { suppliers: Supplier[]; pickItems: PickItem[] }) {
+  const [open, setOpen] = useState(false);
   const [lines, setLines] = useState<Line[]>([]);
   const [discount, setDiscount] = useState("0");
+
+  // Server action chạy xong không tự đóng modal, mà React lại reset các input
+  // không kiểm soát trong khi state `lines` vẫn còn — bấm nhầm lần nữa là ra
+  // phiếu trùng. Đóng và dọn state ngay sau khi action trả về.
+  const submitThen = makeSubmitThen(setOpen, () => setLines([]), () => setDiscount("0"));
 
   function addLine(pick: PickItem) {
     setLines((rows) => [
@@ -43,7 +50,7 @@ export function IssueFormDialog({ suppliers, pickItems }: { suppliers: Supplier[
   const lineData = lines.map((l) => ({ product_id: l.product_id, unit_price: l.unit_price, quantity: l.quantity, note: l.note }));
 
   return (
-    <Dialog>
+    <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button>+ Tạo phiếu xuất hàng</Button>
       </DialogTrigger>
@@ -193,10 +200,19 @@ export function IssueFormDialog({ suppliers, pickItems }: { suppliers: Supplier[
                 In barcode/In QR Code
               </label>
               <div className="flex gap-2">
-                <Button type="submit" variant="outline" formAction={createProductIssueDraft}>
+                <Button
+                  type="submit"
+                  variant="outline"
+                  formAction={(fd) => submitThen(createProductIssueDraft, fd)}
+                  disabled={lines.length === 0}
+                >
                   Mới
                 </Button>
-                <Button type="submit" formAction={confirmProductIssue}>
+                <Button
+                  type="submit"
+                  formAction={(fd) => submitThen(confirmProductIssue, fd)}
+                  disabled={lines.length === 0}
+                >
                   Tạo
                 </Button>
               </div>

@@ -17,12 +17,17 @@ async function saveReceipt(formData: FormData, confirmNow: boolean) {
   const supplierId = String(formData.get("supplier_id") ?? "").trim() || null;
   const lotCodes = lines.map((_: any, i: number) => `${code}-${i + 1}`);
 
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
   const { data: receipt, error } = await supabase
     .from("product_receipts")
     .insert({
       code,
       supplier_id: supplierId,
       kind: String(formData.get("kind") ?? "dieu_chinh"),
+      created_by: user?.email ?? null,
       status: confirmNow ? "confirmed" : "draft",
       shipping_fee: Number(formData.get("shipping_fee")) || 0,
       discount: Number(formData.get("discount")) || 0,
@@ -72,6 +77,7 @@ async function saveReceipt(formData: FormData, confirmNow: boolean) {
         ref_table: "product_receipts",
         ref_id: receipt.id,
         note: `Nhập kho theo phiếu ${code}`,
+        created_by_name: user?.email ?? null,
       }))
     );
     if (txError) throw new Error(txError.message);

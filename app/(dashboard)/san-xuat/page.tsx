@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { DataTable } from "@/components/dashboard/DataTable";
 import { Badge } from "@/components/ui/badge";
 import { num, vntime } from "@/lib/format";
+import { ExportButton } from "@/components/dashboard/ExportButton";
 import { ProductionOrderFormDialog } from "./ProductionOrderFormDialog";
 
 const STATUS_LABEL: Record<string, string> = {
@@ -24,12 +25,33 @@ const TABS = [
   { key: "cancelled", label: "Hủy" },
 ] as const;
 
+const ORDER_HEADERS = [
+  "Mã lệnh",
+  "Sản phẩm",
+  "Mẫu mã",
+  "Trạng thái thanh toán",
+  "Thẻ",
+  "Kho hàng",
+  "Người tạo",
+  "Đã sản xuất",
+  "Ghi chú sản xuất",
+  "Thời gian tạo",
+  "Trạng thái",
+];
+
+const STAT_HEADERS = ["Sản phẩm", "Mã sản phẩm", "Số lệnh", "SL kế hoạch", "Đã sản xuất", "Còn lại"];
+
+const VIEWS = [
+  { key: "lenh", label: "Quản lý sản xuất" },
+  { key: "thong-ke", label: "Thống kê" },
+] as const;
+
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string }>;
+  searchParams: Promise<{ status?: string; view?: string }>;
 }) {
-  const { status = "" } = await searchParams;
+  const { status = "", view = "lenh" } = await searchParams;
   const supabase = await createClient();
   const [ordersRes, products, productVariants, boms] = await Promise.all([
     supabase
@@ -73,66 +95,160 @@ export default async function Page({
 
   // Lọc trong bộ nhớ: cần đếm cả 6 tab nên dù sao cũng phải tải hết lệnh.
   const allOrders = ordersRes.data ?? [];
-  const countByStatus = (s: string) =>
-    s === "" ? allOrders.length : allOrders.filter((o: any) => o.status === s).length;
+  const counts: Record<string, number> = { "": allOrders.length };
+  for (const o of allOrders) counts[o.status] = (counts[o.status] ?? 0) + 1;
+  const countByStatus = (s: string) => counts[s] ?? 0;
   const orders = status === "" ? allOrders : allOrders.filter((o: any) => o.status === status);
+
+  // Tab "Thống kê": gộp sản lượng theo sản phẩm, lệnh đã huỷ không tính vào.
+  const statsByProduct = new Map<string, { name: string; code: string; orders: number; planned: number; actual: number }>();
+  for (const o of allOrders) {
+    if (o.status === "cancelled") continue;
+    const s = statsByProduct.get(o.product_id) ?? {
+      name: o.products?.name ?? "—",
+      code: o.products?.code ?? "—",
+      orders: 0,
+      planned: 0,
+      actual: 0,
+    };
+    s.orders += 1;
+    s.planned += Number(o.planned_qty ?? 0);
+    s.actual += Number(o.actual_qty ?? 0);
+    statsByProduct.set(o.product_id, s);
+  }
+  const statRows = [...statsByProduct.values()].sort((a, b) => b.planned - a.planned);
+  const statTotals = statRows.reduce(
+    (acc, r) => ({ orders: acc.orders + r.orders, planned: acc.planned + r.planned, actual: acc.actual + r.actual }),
+    { orders: 0, planned: 0, actual: 0 }
+  );
 
   return (
     <div className="space-y-3">
-      <div className="flex justify-end">
-        <ProductionOrderFormDialog productPicks={productPicks} bomsByProduct={bomsByProduct} />
+      <div className="flex items-center gap-3">
+        <div className="flex w-fit shrink-0 gap-1 rounded-lg bg-muted p-1 whitespace-nowrap">
+          {VIEWS.map((v) => (
+            <Link
+              key={v.key}
+              href={v.key === "lenh" ? "/san-xuat" : `/san-xuat?view=${v.key}`}
+              className={cn(
+                "rounded-md px-4 py-1.5 text-sm font-medium transition-colors",
+                view === v.key ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              {v.label}
+            </Link>
+          ))}
+        </div>
+        <div className="ml-auto flex gap-2">
+          {view === "thong-ke" ? (
+            <ExportButton
+              filename="thong-ke-san-xuat"
+              headers={STAT_HEADERS}
+              rows={statRows.map((r) => [r.name, r.code, r.orders, r.planned, r.actual, r.planned - r.actual])}
+            />
+          ) : (
+            <ExportButton
+              filename="lenh-san-xuat"
+              headers={ORDER_HEADERS}
+              rows={orders.map((o: any) => [
+                o.code,
+                `${o.products?.name ?? ""} x ${o.planned_qty}`,
+                o.product_variants?.code ?? o.products?.code ?? "",
+                o.payment_status ?? "",
+                (o.tags ?? []).join("; "),
+                "Kho thành phẩm",
+                o.created_by ?? "",
+                `${o.actual_qty ?? 0} / ${o.planned_qty}`,
+                o.note ?? "",
+                vntime(o.created_at),
+                STATUS_LABEL[o.status] ?? o.status,
+              ])}
+            />
+          )}
+          <ProductionOrderFormDialog productPicks={productPicks} bomsByProduct={bomsByProduct} />
+        </div>
       </div>
 
-      <div className="flex gap-1 overflow-x-auto whitespace-nowrap">
-        {TABS.map((t) => (
-          <Link
-            key={t.key}
-            href={t.key ? `/san-xuat?status=${t.key}` : "/san-xuat"}
-            className={cn(
-              "flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
-              status === t.key ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            {t.label}
-            <span className="rounded bg-muted-foreground/15 px-1.5 text-xs">{countByStatus(t.key)}</span>
-          </Link>
-        ))}
-      </div>
+      {view === "thong-ke" ? (
+        <DataTable
+          headers={STAT_HEADERS}
+          rows={statRows.map((r) => [
+            r.name,
+            <span key="c" className="font-medium text-primary">
+              {r.code}
+            </span>,
+            num(r.orders),
+            num(r.planned),
+            num(r.actual),
+            num(r.planned - r.actual),
+          ])}
+          footer={[
+            "Tổng",
+            "",
+            num(statTotals.orders),
+            num(statTotals.planned),
+            num(statTotals.actual),
+            num(statTotals.planned - statTotals.actual),
+          ]}
+          empty="Chưa có lệnh sản xuất nào để thống kê"
+        />
+      ) : (
+        <>
+          <div className="flex gap-1 overflow-x-auto whitespace-nowrap">
+            {TABS.map((t) => (
+              <Link
+                key={t.key}
+                href={t.key ? `/san-xuat?status=${t.key}` : "/san-xuat"}
+                className={cn(
+                  "flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
+                  status === t.key ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                {t.label}
+                <span className="rounded bg-muted-foreground/15 px-1.5 text-xs">{countByStatus(t.key)}</span>
+              </Link>
+            ))}
+          </div>
 
-      {/* ponytail: bỏ 2 cột "Trạng thái thanh toán" và "Thẻ" của Pancake —
-          lệnh sản xuất không nối vào thanh toán, và chưa có bảng thẻ nào. */}
-      <DataTable
-        headers={[
-          "Mã lệnh",
-          "Sản phẩm",
-          "Mẫu mã",
-          "Kho hàng",
-          "Người tạo",
-          "Đã sản xuất",
-          "Ghi chú sản xuất",
-          "Thời gian tạo",
-          "Trạng thái",
-        ]}
-        rows={orders.map((o: any) => [
-          <Link key="c" href={`/san-xuat/${o.id}`} className="font-medium text-primary hover:underline">
-            {o.code}
-          </Link>,
-          <span key="p">
-            {o.products?.name ?? "—"}{" "}
-            <span className="text-muted-foreground">x {num(o.planned_qty)}</span>
-          </span>,
-          o.product_variants?.code ?? o.products?.code ?? "—",
-          "Kho thành phẩm",
-          o.created_by ?? "—",
-          `${num(o.actual_qty ?? 0)} / ${num(o.planned_qty)}`,
-          o.note || "—",
-          vntime(o.created_at),
-          <Badge key="s" variant="outline" className={o.status === "completed" ? "text-secondary" : "text-muted-foreground"}>
-            {STATUS_LABEL[o.status] ?? o.status}
-          </Badge>,
-        ])}
-        empty="Chưa có lệnh sản xuất"
-      />
+          {/* ponytail: payment_status/tags (0018) chưa có writer — lệnh sản xuất
+              không nối vào thanh toán và chưa có UI gắn thẻ, nên 2 cột này còn
+              trống cho tới khi có luồng ghi. */}
+          <DataTable
+            headers={ORDER_HEADERS}
+            rows={orders.map((o: any) => [
+              <Link key="c" href={`/san-xuat/${o.id}`} className="font-medium text-primary hover:underline">
+                {o.code}
+              </Link>,
+              <span key="p">
+                {o.products?.name ?? "—"}{" "}
+                <span className="text-muted-foreground">x {num(o.planned_qty)}</span>
+              </span>,
+              o.product_variants?.code ?? o.products?.code ?? "—",
+              o.payment_status || "—",
+              (o.tags ?? []).length ? (
+                <span key="t" className="flex flex-wrap gap-1">
+                  {(o.tags as string[]).map((t) => (
+                    <Badge key={t} variant="outline">
+                      {t}
+                    </Badge>
+                  ))}
+                </span>
+              ) : (
+                "—"
+              ),
+              "Kho thành phẩm",
+              o.created_by ?? "—",
+              `${num(o.actual_qty ?? 0)} / ${num(o.planned_qty)}`,
+              o.note || "—",
+              vntime(o.created_at),
+              <Badge key="s" variant="outline" className={o.status === "completed" ? "text-secondary" : "text-muted-foreground"}>
+                {STATUS_LABEL[o.status] ?? o.status}
+              </Badge>,
+            ])}
+            empty="Chưa có lệnh sản xuất"
+          />
+        </>
+      )}
     </div>
   );
 }

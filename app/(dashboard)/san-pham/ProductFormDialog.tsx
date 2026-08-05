@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, X } from "lucide-react";
+import { Plus, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { MoneyInput } from "@/components/dashboard/MoneyInput";
@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { TagInput } from "@/components/ui/tag-input";
+import { Thumb } from "@/components/dashboard/Thumb";
 import {
   Dialog,
   DialogClose,
@@ -19,16 +20,62 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { createProduct } from "./actions";
+import { createProduct, updateProduct } from "./actions";
 
 type Supplier = { id: string; name: string };
 
 type UnitRow = { unit_name: string; conversion_factor: string };
 type AttributeRow = { name: string; valuesRaw: string };
-type VariantEdits = Record<
-  string,
-  { barcode: string; cost_price: string; sale_price: string; weight_g: string; length_cm: string; width_cm: string; height_cm: string }
->;
+type VariantEdit = {
+  id?: string;
+  barcode: string;
+  cost_price: string;
+  sale_price: string;
+  weight_g: string;
+  length_cm: string;
+  width_cm: string;
+  height_cm: string;
+  image_url: string;
+};
+type VariantEdits = Record<string, VariantEdit>;
+
+export type ProductVariantEdit = {
+  id: string;
+  code: string;
+  attribute_values: Record<string, string>;
+  barcode: string;
+  cost_price: string;
+  sale_price: string;
+  weight_g: string;
+  image_url: string;
+};
+
+export type ProductEdit = {
+  id: string;
+  code: string;
+  name: string;
+  unit: string;
+  sale_price: string;
+  keyword: string;
+  product_type: string;
+  description: string;
+  internal_note: string;
+  category: string;
+  material: string;
+  tags: string[];
+  supplier_id: string | null;
+  purchase_link: string;
+  image_url: string;
+  video_url: string;
+  charge_by_weight: boolean;
+  allow_negative_stock: boolean;
+  hide_name_on_print: boolean;
+  hide_on_order_print: boolean;
+  low_stock_alert: boolean;
+  low_stock_threshold: number;
+  units: UnitRow[];
+  variants: ProductVariantEdit[];
+};
 
 function slugifyVN(value: string): string {
   return value
@@ -40,7 +87,7 @@ function slugifyVN(value: string): string {
     .replace(/[^A-Z0-9]+/g, "");
 }
 
-const EMPTY_VARIANT_EDIT: VariantEdits[string] = {
+const EMPTY_VARIANT_EDIT: VariantEdit = {
   barcode: "",
   cost_price: "",
   sale_price: "",
@@ -48,12 +95,46 @@ const EMPTY_VARIANT_EDIT: VariantEdits[string] = {
   length_cm: "",
   width_cm: "",
   height_cm: "",
+  image_url: "",
 };
 
 function cartesian(attrs: { name: string; values: string[] }[]): { name: string; value: string }[][] {
   return attrs.reduce<{ name: string; value: string }[][]>(
     (acc, attr) => acc.flatMap((combo) => attr.values.map((value) => [...combo, { name: attr.name, value }])),
     [[]]
+  );
+}
+
+// Mẫu mã của sản phẩm được sinh từ tổ hợp thuộc tính (giống Pancake: gõ thuộc
+// tính là bảng mẫu mã tự đầy). Mở lại sản phẩm cũ thì phải đi ngược: gom
+// attribute_values của các mẫu mã đã lưu về đúng danh sách thuộc tính ban đầu,
+// giữ nguyên thứ tự khoá và thứ tự giá trị để tổ hợp sinh lại ra đúng mã cũ.
+function attributesFromVariants(variants: ProductVariantEdit[]): AttributeRow[] {
+  const byName = new Map<string, string[]>();
+  for (const v of variants) {
+    for (const [name, value] of Object.entries(v.attribute_values ?? {})) {
+      const values = byName.get(name) ?? [];
+      if (!values.includes(value)) values.push(value);
+      byName.set(name, values);
+    }
+  }
+  return [...byName].map(([name, values]) => ({ name, valuesRaw: values.join(", ") }));
+}
+
+function editsFromVariants(variants: ProductVariantEdit[]): VariantEdits {
+  return Object.fromEntries(
+    variants.map((v) => [
+      v.code,
+      {
+        ...EMPTY_VARIANT_EDIT,
+        id: v.id,
+        barcode: v.barcode,
+        cost_price: v.cost_price,
+        sale_price: v.sale_price,
+        weight_g: v.weight_g,
+        image_url: v.image_url,
+      },
+    ])
   );
 }
 
@@ -88,11 +169,28 @@ function ToggleRow({
   );
 }
 
-export function ProductFormDialog({ suppliers }: { suppliers: Supplier[] }) {
-  const [code, setCode] = useState("");
-  const [units, setUnits] = useState<UnitRow[]>([]);
-  const [attributes, setAttributes] = useState<AttributeRow[]>([]);
-  const [variantEdits, setVariantEdits] = useState<VariantEdits>({});
+export function ProductFormDialog({
+  suppliers,
+  categories = [],
+  materials = [],
+  product,
+  trigger,
+}: {
+  suppliers: Supplier[];
+  categories?: string[];
+  materials?: string[];
+  product?: ProductEdit;
+  trigger?: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const [code, setCode] = useState(product?.code ?? "");
+  const [units, setUnits] = useState<UnitRow[]>(product?.units ?? []);
+  const [attributes, setAttributes] = useState<AttributeRow[]>(
+    product ? attributesFromVariants(product.variants) : []
+  );
+  const [variantEdits, setVariantEdits] = useState<VariantEdits>(
+    product ? editsFromVariants(product.variants) : {}
+  );
 
   const parsedAttrs = attributes
     .filter((a) => a.name.trim())
@@ -105,36 +203,52 @@ export function ProductFormDialog({ suppliers }: { suppliers: Supplier[] }) {
     }))
     .filter((a) => a.values.length > 0);
 
-  const combos = parsedAttrs.length ? cartesian(parsedAttrs) : [];
   const baseCode = code.trim() || "SP";
-  const variantRows = combos.map((combo) => {
-    const variantCode = `${baseCode}-${combo.map((c) => slugifyVN(c.value)).join("-")}`;
-    const attribute_values = Object.fromEntries(combo.map((c) => [c.name, c.value]));
-    const edit = variantEdits[variantCode] ?? EMPTY_VARIANT_EDIT;
-    return { code: variantCode, attribute_values, ...edit };
-  });
 
-  function updateVariant(variantCode: string, patch: Partial<VariantEdits[string]>) {
+  // Sản phẩm không có thuộc tính vẫn phải có đúng 1 mẫu mã (Pancake hiện dòng
+  // "001"), nếu không tồn kho theo mẫu mã sẽ không có chỗ bám.
+  const variantRows = parsedAttrs.length
+    ? cartesian(parsedAttrs).map((combo) => {
+        const variantCode = `${baseCode}-${combo.map((c) => slugifyVN(c.value)).join("-")}`;
+        return {
+          code: variantCode,
+          attribute_values: Object.fromEntries(combo.map((c) => [c.name, c.value])),
+          ...(variantEdits[variantCode] ?? EMPTY_VARIANT_EDIT),
+        };
+      })
+    : [
+        {
+          code: baseCode,
+          attribute_values: {} as Record<string, string>,
+          ...(variantEdits[baseCode] ?? EMPTY_VARIANT_EDIT),
+        },
+      ];
+
+  function updateVariant(variantCode: string, patch: Partial<VariantEdit>) {
     setVariantEdits((prev) => ({
       ...prev,
-      [variantCode]: {
-        ...EMPTY_VARIANT_EDIT,
-        ...prev[variantCode],
-        ...patch,
-      },
+      [variantCode]: { ...EMPTY_VARIANT_EDIT, ...prev[variantCode], ...patch },
     }));
   }
 
+  const formId = `product-form-${product?.id ?? "new"}`;
+
   return (
-    <Dialog>
-      <DialogTrigger asChild>
-        <Button>Tạo sản phẩm</Button>
-      </DialogTrigger>
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>{trigger ?? <Button>Tạo sản phẩm</Button>}</DialogTrigger>
       <DialogContent className="max-h-[85vh] max-w-6xl overflow-y-auto sm:max-w-6xl">
         <DialogHeader>
           <DialogTitle>Thiết lập Sản phẩm</DialogTitle>
         </DialogHeader>
-        <form action={createProduct} className="space-y-5">
+        <form
+          id={formId}
+          action={async (fd) => {
+            await (product ? updateProduct : createProduct)(fd);
+            setOpen(false);
+          }}
+          className="space-y-5"
+        >
+          {product && <input type="hidden" name="id" value={product.id} />}
           <input type="hidden" name="units" value={JSON.stringify(units)} />
           <input type="hidden" name="variants" value={JSON.stringify(variantRows)} />
 
@@ -145,15 +259,15 @@ export function ProductFormDialog({ suppliers }: { suppliers: Supplier[] }) {
                   <Input name="code" placeholder="Mã sản phẩm" required value={code} onChange={(e) => setCode(e.target.value)} />
                 </Field>
                 <Field label="Keyword">
-                  <Input name="keyword" placeholder="Keyword" />
+                  <Input name="keyword" placeholder="Keyword" defaultValue={product?.keyword} />
                 </Field>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <Field label="Tên sản phẩm *">
-                  <Input name="name" placeholder="Tên sản phẩm" required />
+                  <Input name="name" placeholder="Tên sản phẩm" required defaultValue={product?.name} />
                 </Field>
                 <Field label="Loại hình sản phẩm">
-                  <Select name="product_type" defaultValue="san_pham">
+                  <Select name="product_type" defaultValue={product?.product_type ?? "san_pham"}>
                     <SelectTrigger className="w-full">
                       <SelectValue />
                     </SelectTrigger>
@@ -166,34 +280,47 @@ export function ProductFormDialog({ suppliers }: { suppliers: Supplier[] }) {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <Field label="Đơn vị *">
-                  <Input name="unit" placeholder="kg" required />
+                  <Input name="unit" placeholder="kg" required defaultValue={product?.unit} />
                 </Field>
                 <Field label="Giá bán">
-                  <MoneyInput name="sale_price" />
+                  <MoneyInput name="sale_price" defaultValue={Number(product?.sale_price) || 0} />
                 </Field>
               </div>
               <Field label="Mô tả">
-                <Textarea name="description" placeholder="Nhập mô tả" />
+                <Textarea name="description" placeholder="Nhập mô tả" defaultValue={product?.description} />
               </Field>
               <Field label="Ghi chú nội bộ">
-                <Textarea name="internal_note" placeholder="Nhập ghi chú" />
+                <Textarea name="internal_note" placeholder="Nhập ghi chú" defaultValue={product?.internal_note} />
               </Field>
             </div>
 
             <div className="space-y-4">
               <Field label="Danh mục">
-                <Input name="category" placeholder="Danh mục sản phẩm" />
+                <Input name="category" placeholder="Danh mục sản phẩm" defaultValue={product?.category} list="product-categories" />
               </Field>
+              <datalist id="product-categories">
+                {categories.map((c) => (
+                  <option key={c} value={c} />
+                ))}
+              </datalist>
+              <Field label="Chất liệu">
+                <Input name="material" placeholder="Chất liệu sản phẩm" defaultValue={product?.material} list="product-materials" />
+              </Field>
+              <datalist id="product-materials">
+                {materials.map((m) => (
+                  <option key={m} value={m} />
+                ))}
+              </datalist>
               <Field label="Thẻ">
-                <TagInput name="tags" placeholder="Thêm thẻ..." />
+                <TagInput name="tags" placeholder="Thêm thẻ..." defaultValue={product?.tags} />
               </Field>
               <Field label="Kho thao tác">
-                <div className="flex h-8 items-center rounded-lg border bg-muted px-2.5 text-sm text-muted-foreground/50">
+                <div className="flex h-9 items-center rounded-md border bg-muted px-3 text-sm text-muted-foreground/50">
                   Tất cả kho
                 </div>
               </Field>
               <Field label="Nhà cung cấp">
-                <Select name="supplier_id">
+                <Select name="supplier_id" defaultValue={product?.supplier_id ?? undefined}>
                   <SelectTrigger className="w-full">
                     <SelectValue placeholder="Chọn nhà cung cấp" />
                   </SelectTrigger>
@@ -207,8 +334,19 @@ export function ProductFormDialog({ suppliers }: { suppliers: Supplier[] }) {
                 </Select>
               </Field>
               <Field label="Link nhập hàng">
-                <Input name="purchase_link" placeholder="Enter để thêm link sản phẩm" />
+                <Input name="purchase_link" placeholder="Enter để thêm link sản phẩm" defaultValue={product?.purchase_link} />
               </Field>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Hình ảnh (URL)">
+                  <div className="flex items-center gap-2">
+                    <Thumb src={product?.image_url} alt={product?.name} />
+                    <Input name="image_url" placeholder="https://..." defaultValue={product?.image_url} />
+                  </div>
+                </Field>
+                <Field label="Video (URL)">
+                  <Input name="video_url" placeholder="https://..." defaultValue={product?.video_url} />
+                </Field>
+              </div>
               <Field label="SP tặng kèm">
                 <Input disabled placeholder="Nhập mã, tên sản phẩm hoặc Barcode" />
               </Field>
@@ -267,15 +405,30 @@ export function ProductFormDialog({ suppliers }: { suppliers: Supplier[] }) {
 
           <div className="space-y-3 rounded-xl border p-4">
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-              <ToggleRow name="charge_by_weight" label="Tính tiền theo cân nặng" />
-              <ToggleRow name="allow_negative_stock" label="Cho phép bán tồn kho âm" defaultChecked />
-              <ToggleRow name="hide_name_on_print" label="Che tên sản phẩm khi in" />
-              <ToggleRow name="hide_on_order_print" label="Không in sản phẩm khi in đơn" />
+              <ToggleRow name="charge_by_weight" label="Tính tiền theo cân nặng" defaultChecked={product?.charge_by_weight} />
+              <ToggleRow
+                name="allow_negative_stock"
+                label="Cho phép bán tồn kho âm"
+                defaultChecked={product ? product.allow_negative_stock : true}
+              />
+              <ToggleRow name="hide_name_on_print" label="Che tên sản phẩm khi in" defaultChecked={product?.hide_name_on_print} />
+              <ToggleRow
+                name="hide_on_order_print"
+                label="Không in sản phẩm khi in đơn"
+                defaultChecked={product?.hide_on_order_print}
+              />
               <ToggleRow
                 name="low_stock_alert"
                 label="Cảnh báo hết hàng theo sản phẩm"
-                defaultChecked
-                extra={<Input name="low_stock_threshold" type="number" defaultValue={0} className="h-7 w-16 px-1.5 text-right" />}
+                defaultChecked={product ? product.low_stock_alert : true}
+                extra={
+                  <Input
+                    name="low_stock_threshold"
+                    type="number"
+                    defaultValue={product?.low_stock_threshold ?? 0}
+                    className="h-7 w-16 px-1.5 text-right"
+                  />
+                }
               />
             </div>
           </div>
@@ -322,62 +475,84 @@ export function ProductFormDialog({ suppliers }: { suppliers: Supplier[] }) {
                 ))}
               </div>
             )}
+          </div>
 
-            {variantRows.length > 0 && (
-              <div className="overflow-x-auto rounded-lg border">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b bg-muted/50 text-left">
-                      <th className="whitespace-nowrap px-3 py-2 font-medium">Mã mẫu</th>
-                      <th className="whitespace-nowrap px-3 py-2 font-medium">Thuộc tính</th>
-                      <th className="whitespace-nowrap px-3 py-2 font-medium">Mã vạch</th>
-                      <th className="whitespace-nowrap px-3 py-2 font-medium">Giá nhập</th>
-                      <th className="whitespace-nowrap px-3 py-2 font-medium">Giá bán</th>
-                      <th className="whitespace-nowrap px-3 py-2 font-medium">Trọng lượng (g)</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {variantRows.map((v) => (
-                      <tr key={v.code} className="border-b last:border-0">
-                        <td className="whitespace-nowrap px-3 py-2 font-medium text-primary">{v.code}</td>
-                        <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">
-                          {Object.values(v.attribute_values).join(" / ")}
-                        </td>
-                        <td className="px-3 py-2">
-                          <Input
-                            className="h-7 w-28"
-                            value={v.barcode}
-                            onChange={(e) => updateVariant(v.code, { barcode: e.target.value })}
-                          />
-                        </td>
-                        <td className="px-3 py-2">
-                          <MoneyInput
-                            className="w-28"
-                            value={Number(v.cost_price) || 0}
-                            onChange={(n) => updateVariant(v.code, { cost_price: String(n) })}
-                          />
-                        </td>
-                        <td className="px-3 py-2">
-                          <MoneyInput
-                            className="w-28"
-                            value={Number(v.sale_price) || 0}
-                            onChange={(n) => updateVariant(v.code, { sale_price: String(n) })}
-                          />
-                        </td>
-                        <td className="px-3 py-2">
-                          <Input
-                            type="number"
-                            className="h-7 w-20"
-                            value={v.weight_g}
-                            onChange={(e) => updateVariant(v.code, { weight_g: e.target.value })}
-                          />
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative min-w-48 flex-1">
+                <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/50" />
+                <Input disabled placeholder="Nhập mã mẫu mã" className="pl-8" />
               </div>
-            )}
+              {/* Mã mẫu luôn sinh từ mã sản phẩm + thuộc tính nên không sửa tay
+                  được — đây là chỗ Pancake có thêm ô "Tự động tạo mã mẫu". */}
+              <span className="text-sm text-muted-foreground">Mã mẫu sinh tự động từ thuộc tính</span>
+            </div>
+
+            <div className="overflow-x-auto rounded-xl border bg-card">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b bg-muted/50 text-left">
+                    <th className="whitespace-nowrap px-3 py-2 font-medium">Hình ảnh</th>
+                    <th className="whitespace-nowrap px-3 py-2 font-medium">Mã mẫu</th>
+                    <th className="whitespace-nowrap px-3 py-2 font-medium">Mã vạch</th>
+                    <th className="whitespace-nowrap px-3 py-2 font-medium">Giá nhập cuối</th>
+                    <th className="whitespace-nowrap px-3 py-2 font-medium">Giá bán</th>
+                    <th className="whitespace-nowrap px-3 py-2 font-medium">Thuộc tính</th>
+                    <th className="whitespace-nowrap px-3 py-2 font-medium">Trọng lượng (g)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {variantRows.map((v) => (
+                    <tr key={v.code} className="border-b last:border-0">
+                      <td className="px-3 py-2">
+                        <div className="flex items-center gap-2">
+                          <Thumb src={v.image_url} />
+                          <Input
+                            className="h-8 w-36"
+                            placeholder="URL ảnh"
+                            value={v.image_url}
+                            onChange={(e) => updateVariant(v.code, { image_url: e.target.value })}
+                          />
+                        </div>
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2 font-medium text-primary">{v.code}</td>
+                      <td className="px-3 py-2">
+                        <Input
+                          className="h-8 w-28"
+                          value={v.barcode}
+                          onChange={(e) => updateVariant(v.code, { barcode: e.target.value })}
+                        />
+                      </td>
+                      <td className="px-3 py-2">
+                        <MoneyInput
+                          className="w-28"
+                          value={Number(v.cost_price) || 0}
+                          onChange={(n) => updateVariant(v.code, { cost_price: String(n) })}
+                        />
+                      </td>
+                      <td className="px-3 py-2">
+                        <MoneyInput
+                          className="w-28"
+                          value={Number(v.sale_price) || 0}
+                          onChange={(n) => updateVariant(v.code, { sale_price: String(n) })}
+                        />
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">
+                        {Object.values(v.attribute_values).join(" / ") || "—"}
+                      </td>
+                      <td className="px-3 py-2">
+                        <Input
+                          type="number"
+                          className="h-8 w-20"
+                          value={v.weight_g}
+                          onChange={(e) => updateVariant(v.code, { weight_g: e.target.value })}
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
 
           <DialogFooter>
@@ -386,7 +561,7 @@ export function ProductFormDialog({ suppliers }: { suppliers: Supplier[] }) {
                 Hủy
               </Button>
             </DialogClose>
-            <Button type="submit">Tạo sản phẩm</Button>
+            <Button type="submit">{product ? "Lưu" : "Tạo sản phẩm"}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

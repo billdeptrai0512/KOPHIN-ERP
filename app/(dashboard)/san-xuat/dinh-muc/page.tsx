@@ -2,8 +2,12 @@ import { Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { DataTable } from "@/components/dashboard/DataTable";
 import { num, vnd } from "@/lib/format";
+import { ExportButton } from "@/components/dashboard/ExportButton";
 import { deleteBomForProduct } from "./actions";
 import { BomFormDialog } from "./BomFormDialog";
+
+// Cột cuối là nút xoá, không có tiêu đề — nên bản xuất cắt bớt cột đó.
+const BOM_HEADERS = ["Mã sản phẩm", "Tên sản phẩm", "Mã mẫu mã", "Giá vốn", "Số NPL", "Tổng số lượng NPL", ""];
 
 export default async function Page() {
   const supabase = await createClient();
@@ -87,12 +91,17 @@ export default async function Page() {
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-end">
+      <div className="flex justify-end gap-2">
+        <ExportButton
+          filename="dinh-muc-npl"
+          headers={BOM_HEADERS.slice(0, -1)}
+          rows={rows.map((r) => [r.product.code, r.product.name, r.variantCode, r.cost, r.lines.length, r.totalQty])}
+        />
         <BomFormDialog productPicks={productPicks} materialPicks={materialPicks} />
       </div>
 
       <DataTable
-        headers={["Mã sản phẩm", "Tên sản phẩm", "Mã mẫu mã", "Giá vốn", "Số NPL", "Tổng số lượng NPL", ""]}
+        headers={BOM_HEADERS}
         rows={rows.map((r) => [
           <span key="c" className="font-medium text-secondary">
             {r.product.code}

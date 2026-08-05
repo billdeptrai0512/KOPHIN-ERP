@@ -14,14 +14,16 @@ async function saveStocktake(formData: FormData, finalize: boolean) {
   const lines = parseJsonArray(formData.get("lines"));
   if (!lines.length) throw new Error("Chưa có sản phẩm nào trong phiếu kiểm");
 
-  const counted = lines.filter((l: any) => l.counted_qty !== "" && l.counted_qty !== null && l.counted_qty !== undefined);
-  const allCounted = counted.length === lines.length;
+  // Dòng nào vào được phiếu là đã có số đếm (mặc định 0 lúc thêm ở modal), nên
+  // không còn khái niệm "đếm dở". ponytail: vì thế 'draft' ("Đang tạo phiếu")
+  // mất writer — tab vẫn đếm được, đúng quy ước "tab lọc dùng trước".
   const code = genDocCode("PKK");
-  // ponytail: diverges from kiem-npl's finalize fallback (which stays
-  // "in_progress") — falls back to "draft" instead so the "Đang tạo phiếu"
-  // tab on this list has a real transition into it.
-  const status = finalize ? (allCounted ? "completed" : "draft") : "in_progress";
+  const status = finalize ? "completed" : "in_progress";
   const checkedAt = vnLocalToIso(formData.get("checked_at"));
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
 
   const { data: stocktake, error } = await supabase
     .from("product_stocktakes")
@@ -29,6 +31,7 @@ async function saveStocktake(formData: FormData, finalize: boolean) {
       code,
       note: String(formData.get("note") ?? "").trim() || null,
       status,
+      created_by: user?.email ?? null,
       checked_at: checkedAt,
       completed_at: status === "completed" ? new Date().toISOString() : null,
     })
@@ -48,7 +51,7 @@ async function saveStocktake(formData: FormData, finalize: boolean) {
   if (linesError) throw new Error(linesError.message);
 
   if (status === "completed") {
-    const adjustments = counted
+    const adjustments = lines
       .map((l: any, idx: number) => ({ l, idx: idx + 1, diff: Number(l.counted_qty) - Number(l.system_qty) }))
       .filter(({ diff }) => Math.abs(diff) >= 0.0001);
 
@@ -76,6 +79,7 @@ async function saveStocktake(formData: FormData, finalize: boolean) {
           ref_table: "product_stocktakes",
           ref_id: stocktake.id,
           note: `Điều chỉnh tồn kho theo phiếu kiểm ${code}`,
+          created_by_name: user?.email ?? null,
         }))
       );
       if (txError) throw new Error(txError.message);

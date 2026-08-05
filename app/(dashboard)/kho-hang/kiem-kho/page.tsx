@@ -3,10 +3,11 @@ import { RefreshCw, Calendar, Filter } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { DataTable } from "@/components/dashboard/DataTable";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { vndate } from "@/lib/format";
+import { vntime } from "@/lib/format";
 import { buildProductPicks } from "@/lib/product-picks";
+import { ExportButton } from "@/components/dashboard/ExportButton";
+import { SearchBox } from "@/components/dashboard/SearchBox";
 import { StocktakeFormDialog } from "./StocktakeFormDialog";
 
 const STATUS_LABEL: Record<string, string> = {
@@ -30,25 +31,49 @@ const TABS = [
 ] as const;
 const UTILITY_ICONS = [RefreshCw, Calendar, Filter];
 
+const STOCKTAKE_HEADERS = [
+  "ID",
+  "Người lập phiếu",
+  "Chú ý",
+  "Kho kiểm hàng",
+  "Tạo lúc",
+  "Kiểm hàng lúc",
+  "Cập nhật trạng thái",
+  "Trạng thái",
+];
+
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string }>;
+  searchParams: Promise<{ status?: string; q?: string }>;
 }) {
-  const { status: statusFilter = "all" } = await searchParams;
+  const { status: statusFilter = "all", q = "" } = await searchParams;
   const supabase = await createClient();
 
-  const [products, lots, stocktakes] = await Promise.all([
-    supabase.from("products").select("id, code, name, unit").order("name"),
-    supabase.from("product_lots").select("product_id, quantity_remaining"),
+  const [products, lots, suppliers, stocktakes] = await Promise.all([
+    supabase
+      .from("products")
+      .select("id, code, name, unit, category, supplier_id, image_url")
+      .order("name"),
+    supabase.from("product_lots").select("product_id, lot_code, quantity_remaining"),
+    supabase.from("suppliers").select("id, name").eq("type", "san_pham").order("name"),
     supabase
       .from("product_stocktakes")
       .select("*, product_stocktake_lines(id)")
       .order("created_at", { ascending: false }),
   ]);
 
+  // Tìm theo mã phiếu hoặc ghi chú, áp trước khi đếm tab để số trên tab khớp
+  // với bảng đang hiển thị.
+  const term = q.trim().toLowerCase();
+  const matchesQuery = (s: any) =>
+    !term || `${s.code} ${s.note ?? ""}`.toLowerCase().includes(term);
+
   const pickItems = buildProductPicks(products.data ?? [], lots.data ?? []);
-  const all = stocktakes.data ?? [];
+  // "Kiểm kho theo > Danh mục": danh mục là text tự do trên products (0004),
+  // chưa có bảng danh mục riêng nên gom từ chính danh sách sản phẩm.
+  const categories = [...new Set(pickItems.map((p) => p.category).filter(Boolean))].sort();
+  const all = (stocktakes.data ?? []).filter(matchesQuery);
 
   const counts: Record<string, number> = { all: all.length, draft: 0, in_progress: 0, completed: 0, cancelled: 0 };
   for (const s of all) counts[s.status] = (counts[s.status] ?? 0) + 1;
@@ -57,16 +82,35 @@ export default async function Page({
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <h1 className="text-lg font-semibold">Kiểm kho</h1>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-3">
+          <h1 className="shrink-0 text-lg font-semibold whitespace-nowrap">Kiểm kho</h1>
+          <SearchBox
+            action="/kho-hang/kiem-kho"
+            hidden={{ status: statusFilter === "all" ? "" : statusFilter }}
+            defaultValue={q}
+          />
+        </div>
         <div className="flex gap-2">
-          <Button variant="outline" disabled>
-            Xuất
-          </Button>
-          <Button variant="outline" disabled>
-            Nhập
-          </Button>
-          <StocktakeFormDialog pickItems={pickItems} />
+          <ExportButton
+            filename="phieu-kiem-kho"
+            headers={STOCKTAKE_HEADERS}
+            rows={rows.map((s: any) => [
+              s.code,
+              s.created_by ?? "",
+              s.note ?? "",
+              "Kho thành phẩm",
+              vntime(s.created_at),
+              vntime(s.checked_at),
+              vntime(s.updated_at),
+              STATUS_LABEL[s.status] ?? s.status,
+            ])}
+          />
+          <StocktakeFormDialog
+            pickItems={pickItems}
+            categories={categories}
+            suppliers={suppliers.data ?? []}
+          />
         </div>
       </div>
 
@@ -85,7 +129,10 @@ export default async function Page({
         {TABS.map((t) => (
           <Link
             key={t.slug}
-            href={t.slug === "all" ? "/kho-hang/kiem-kho" : `/kho-hang/kiem-kho?status=${t.slug}`}
+            href={`/kho-hang/kiem-kho?${new URLSearchParams({
+              ...(t.slug === "all" ? {} : { status: t.slug }),
+              ...(q ? { q } : {}),
+            })}`}
             className={cn(
               "shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
               statusFilter === t.slug
@@ -99,17 +146,17 @@ export default async function Page({
       </div>
 
       <DataTable
-        headers={["ID", "Người lập phiếu", "Chú ý", "Kho kiểm hàng", "Tạo lúc", "Kiểm hàng lúc", "Cập nhật trạng thái", "Trạng thái"]}
+        headers={STOCKTAKE_HEADERS}
         rows={rows.map((s: any) => [
           <span key="c" className="font-medium text-primary">
             {s.code}
           </span>,
-          "—",
+          s.created_by ?? "—",
           s.note || "—",
-          "Kho hàng",
-          vndate(s.created_at),
-          s.checked_at ? vndate(s.checked_at) : "—",
-          vndate(s.completed_at ?? s.created_at),
+          "Kho thành phẩm",
+          vntime(s.created_at),
+          vntime(s.checked_at),
+          vntime(s.updated_at),
           <Badge key="s" variant="outline" className={STATUS_CLASS[s.status] ?? "text-muted-foreground"}>
             {STATUS_LABEL[s.status] ?? s.status}
           </Badge>,

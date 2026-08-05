@@ -11,12 +11,14 @@ function TagInput({
   name,
   placeholder,
   className,
+  defaultValue = [],
 }: {
   name: string
   placeholder?: string
   className?: string
+  defaultValue?: string[]
 }) {
-  const [tags, setTags] = React.useState<string[]>([])
+  const [tags, setTags] = React.useState<string[]>(defaultValue)
   const [draft, setDraft] = React.useState("")
 
   function addTag() {

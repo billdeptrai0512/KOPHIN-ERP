@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Field, StaticField } from "@/components/dashboard/Field";
+import { makeSubmitThen } from "@/components/dashboard/submitThen";
 import { num, vnd, vndatetime } from "@/lib/format";
 import { createMaterialIssueDraft, confirmMaterialIssue } from "./actions";
 
@@ -23,7 +24,13 @@ type PickItem = { key: string; material_id: string; material_variant_id: string 
 type Line = { key: string; material_id: string; material_variant_id: string | null; name: string; code: string; unit: string; stock: number; cost: number; quantity: string; note: string };
 
 export function IssueFormDialog({ suppliers, pickItems }: { suppliers: Supplier[]; pickItems: PickItem[] }) {
+  const [open, setOpen] = useState(false);
   const [lines, setLines] = useState<Line[]>([]);
+
+  // Server action chạy xong không tự đóng modal, mà React lại reset các input
+  // không kiểm soát trong khi state `lines` vẫn còn — bấm nhầm lần nữa là ra
+  // phiếu trùng. Đóng và dọn state ngay sau khi action trả về.
+  const submitThen = makeSubmitThen(setOpen, () => setLines([]));
 
   function addLine(pick: PickItem) {
     // Trùng NPL thì cộng dồn vào 1 dòng: 2 dòng cùng lô sẽ trừ kho sai (xem
@@ -60,7 +67,7 @@ export function IssueFormDialog({ suppliers, pickItems }: { suppliers: Supplier[
   }));
 
   return (
-    <Dialog>
+    <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button>+ Tạo phiếu xuất</Button>
       </DialogTrigger>
@@ -199,10 +206,20 @@ export function IssueFormDialog({ suppliers, pickItems }: { suppliers: Supplier[
             </div>
 
             <div className="flex justify-end gap-2 border-t p-3">
-              <Button type="submit" variant="outline" formAction={createMaterialIssueDraft}>
+              <Button
+                type="submit"
+                variant="outline"
+                formAction={(fd) => submitThen(createMaterialIssueDraft, fd)}
+                disabled={lines.length === 0}
+              >
                 Tạo
               </Button>
-              <Button type="submit" variant="secondary" formAction={confirmMaterialIssue}>
+              <Button
+                type="submit"
+                variant="secondary"
+                formAction={(fd) => submitThen(confirmMaterialIssue, fd)}
+                disabled={lines.length === 0}
+              >
                 Hoàn thành
               </Button>
             </div>

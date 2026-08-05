@@ -48,7 +48,7 @@ export async function completeProductionOrder(formData: FormData) {
 
   const { data: po, error: poError } = await supabase
     .from("production_orders")
-    .select("id, product_id, status")
+    .select("id, product_id, product_variant_id, status")
     .eq("id", orderId)
     .single();
   if (poError || !po) throw new Error("Không tìm thấy lệnh sản xuất");
@@ -120,6 +120,9 @@ export async function completeProductionOrder(formData: FormData) {
     .from("product_lots")
     .insert({
       product_id: po.product_id,
+      // Lệnh sản xuất chỉ tới đúng một mẫu mã nên lô ra cũng gắn được mẫu mã —
+      // đây là nguồn duy nhất cho cột tồn kho theo mẫu mã ở /san-pham (0020).
+      product_variant_id: po.product_variant_id ?? null,
       lot_code: lotCode,
       production_order_id: orderId,
       quantity_produced: actualQty,

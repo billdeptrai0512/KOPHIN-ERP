@@ -5,6 +5,7 @@ import { DataTable } from "@/components/dashboard/DataTable";
 import { Badge } from "@/components/ui/badge";
 import { num, vnd, vntime } from "@/lib/format";
 import { buildMaterialPicks } from "@/lib/material-picks";
+import { ExportButton } from "@/components/dashboard/ExportButton";
 import { IssueFormDialog } from "./IssueFormDialog";
 
 const STATUS_LABEL: Record<string, string> = {
@@ -13,6 +14,19 @@ const STATUS_LABEL: Record<string, string> = {
   confirmed: "Hoàn thành",
   cancelled: "Đã huỷ",
 };
+
+const ISSUE_HEADERS = [
+  "Mã phiếu",
+  "Người tạo",
+  "Kho",
+  "Xưởng sản xuất",
+  "Ghi chú",
+  "Lệnh sản xuất",
+  "Số lượng",
+  "Tổng số tiền",
+  "Tạo lúc",
+  "Trạng thái",
+];
 
 // key rỗng = tab "Tất cả"
 const TABS = [
@@ -52,9 +66,9 @@ export default async function Page({
 
   // Lọc trong bộ nhớ: cần đếm cả 5 tab nên dù sao cũng phải tải hết phiếu.
   const allIssues = issues.data ?? [];
-  const countByStatus = (s: string) =>
-    s === "" ? allIssues.length : allIssues.filter((i: any) => i.status === s).length;
-  const issueRows = status === "" ? allIssues : allIssues.filter((i: any) => i.status === status);
+  const counts: Record<string, number> = { "": allIssues.length };
+  for (const i of allIssues) counts[i.status] = (counts[i.status] ?? 0) + 1;
+  const countByStatus = (s: string) => counts[s] ?? 0;
 
   const issueQty = (i: any) =>
     (i.material_issue_lines ?? []).reduce((s: number, l: any) => s + Number(l.quantity), 0);
@@ -64,9 +78,29 @@ export default async function Page({
       0
     ) + Number(i.shipping_fee ?? 0);
 
+  const issueRows = (status === "" ? allIssues : allIssues.filter((i: any) => i.status === status)).map(
+    (i: any) => ({ ...i, qty: issueQty(i), money: issueMoney(i) })
+  );
+
   return (
     <div className="space-y-3">
-      <div className="flex justify-end">
+      <div className="flex justify-end gap-2">
+        <ExportButton
+          filename="phieu-xuat-npl"
+          headers={ISSUE_HEADERS}
+          rows={issueRows.map((i: any) => [
+            i.code,
+            i.created_by ?? "",
+            "Kho nguyên liệu",
+            i.suppliers?.name ?? "",
+            i.note ?? "",
+            i.production_orders?.code ?? "",
+            i.qty,
+            i.money,
+            vntime(i.created_at),
+            STATUS_LABEL[i.status] ?? i.status,
+          ])}
+        />
         <IssueFormDialog suppliers={suppliers.data ?? []} pickItems={pickItems} />
       </div>
 
@@ -87,18 +121,7 @@ export default async function Page({
       </div>
 
       <DataTable
-        headers={[
-          "Mã phiếu",
-          "Người tạo",
-          "Kho",
-          "Xưởng sản xuất",
-          "Ghi chú",
-          "Lệnh sản xuất",
-          "Số lượng",
-          "Tổng số tiền",
-          "Tạo lúc",
-          "Trạng thái",
-        ]}
+        headers={ISSUE_HEADERS}
         rows={issueRows.map((i: any) => [
           <Link key="c" href="/san-xuat/xuat-npl" className="font-medium text-primary hover:underline">
             {i.code}
@@ -108,8 +131,8 @@ export default async function Page({
           i.suppliers?.name ?? "—",
           i.note ?? "—",
           i.production_orders?.code ?? "—",
-          num(issueQty(i)),
-          vnd(issueMoney(i)),
+          num(i.qty),
+          vnd(i.money),
           vntime(i.created_at),
           <Badge key="s" variant="outline" className={i.status === "confirmed" ? "text-secondary" : "text-muted-foreground"}>
             {STATUS_LABEL[i.status] ?? i.status}

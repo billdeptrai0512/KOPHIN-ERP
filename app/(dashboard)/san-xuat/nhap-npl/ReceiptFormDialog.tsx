@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Field, StaticField } from "@/components/dashboard/Field";
+import { makeSubmitThen } from "@/components/dashboard/submitThen";
 import { vnd, num, vndatetime } from "@/lib/format";
 import { createMaterialReceiptDraft, confirmMaterialReceipt } from "./actions";
 
@@ -23,8 +24,14 @@ type PickItem = { key: string; material_id: string; material_variant_id: string 
 type Line = { key: string; material_id: string; material_variant_id: string | null; name: string; code: string; unit: string; unit_cost: string; quantity: string; note: string };
 
 export function ReceiptFormDialog({ suppliers, pickItems }: { suppliers: Supplier[]; pickItems: PickItem[] }) {
+  const [open, setOpen] = useState(false);
   const [lines, setLines] = useState<Line[]>([]);
   const [kind, setKind] = useState<"phieu_chi" | "dieu_chinh">("dieu_chinh");
+
+  // Server action chạy xong không tự đóng modal, mà React lại reset các input
+  // không kiểm soát trong khi state `lines` vẫn còn — bấm nhầm lần nữa là ra
+  // phiếu trùng. Đóng và dọn state ngay sau khi action trả về.
+  const submitThen = makeSubmitThen(setOpen, () => setLines([]));
 
   function addLine(pick: PickItem) {
     setLines((rows) => [
@@ -51,7 +58,7 @@ export function ReceiptFormDialog({ suppliers, pickItems }: { suppliers: Supplie
   const totalAmount = lines.reduce((s, l) => s + (Number(l.quantity) || 0) * (Number(l.unit_cost) || 0), 0);
 
   return (
-    <Dialog>
+    <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button>+ Tạo phiếu nhập</Button>
       </DialogTrigger>
@@ -255,10 +262,19 @@ export function ReceiptFormDialog({ suppliers, pickItems }: { suppliers: Supplie
             </div>
 
             <div className="flex justify-end gap-2 border-t p-3">
-              <Button type="submit" variant="outline" formAction={createMaterialReceiptDraft}>
+              <Button
+                type="submit"
+                variant="outline"
+                formAction={(fd) => submitThen(createMaterialReceiptDraft, fd)}
+                disabled={lines.length === 0}
+              >
                 Tạo
               </Button>
-              <Button type="submit" formAction={confirmMaterialReceipt}>
+              <Button
+                type="submit"
+                formAction={(fd) => submitThen(confirmMaterialReceipt, fd)}
+                disabled={lines.length === 0}
+              >
                 Đã xác nhận
               </Button>
             </div>

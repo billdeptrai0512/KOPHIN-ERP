@@ -16,11 +16,19 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Field } from "@/components/dashboard/Field";
 import { MoneyInput } from "@/components/dashboard/MoneyInput";
+import { Thumb } from "@/components/dashboard/Thumb";
 import { createMaterial, updateMaterial } from "./actions";
 
 type Supplier = { id: string; name: string };
 type AttributeRow = { name: string; value: string };
-type VariantRow = { id?: string; code: string; barcode: string; cost_price: string; sale_price: string };
+type VariantRow = {
+  id?: string;
+  code: string;
+  barcode: string;
+  cost_price: string;
+  sale_price: string;
+  image_url: string;
+};
 
 export type MaterialEdit = {
   id: string;
@@ -31,13 +39,14 @@ export type MaterialEdit = {
   material_type: string | null;
   supplier_id: string | null;
   note: string | null;
+  image_url: string | null;
   low_stock_alert: boolean;
   low_stock_threshold: number;
   attributes: AttributeRow[];
   variants: VariantRow[];
 };
 
-const EMPTY_VARIANT: Omit<VariantRow, "code"> = { barcode: "", cost_price: "", sale_price: "" };
+const EMPTY_VARIANT: Omit<VariantRow, "code"> = { barcode: "", cost_price: "", sale_price: "", image_url: "" };
 
 export function MaterialFormDialog({
   categories,
@@ -188,6 +197,9 @@ export function MaterialFormDialog({
                   </SelectContent>
                 </Select>
               </Field>
+              <Field label="Ảnh (URL)">
+                <Input name="image_url" placeholder="https://..." defaultValue={material?.image_url ?? ""} />
+              </Field>
               <Field label="Ghi chú">
                 <Textarea name="note" placeholder="Ghi chú nguyên phụ liệu" defaultValue={material?.note ?? ""} />
               </Field>
@@ -305,13 +317,15 @@ export function MaterialFormDialog({
                   {variantRows.map((v, i) => (
                     <tr key={i} className="border-b last:border-0">
                       <td className="px-3 py-2">
-                        <button
-                          type="button"
-                          disabled
-                          className="flex size-9 items-center justify-center rounded-lg border border-dashed text-muted-foreground/50"
-                        >
-                          <Plus className="size-4" />
-                        </button>
+                        <div className="flex items-center gap-2">
+                          <Thumb src={v.image_url} />
+                          <Input
+                            className="h-8 w-36"
+                            placeholder="URL ảnh"
+                            value={v.image_url}
+                            onChange={(e) => updateVariant(i, { image_url: e.target.value })}
+                          />
+                        </div>
                       </td>
                       <td className="px-3 py-2">
                         <Input

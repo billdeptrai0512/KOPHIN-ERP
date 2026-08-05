@@ -3,23 +3,72 @@ import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 import { DataTable } from "@/components/dashboard/DataTable";
 import { Badge } from "@/components/ui/badge";
-import { num, vnd, vndate, vntime } from "@/lib/format";
+import { num, vnd, vntime } from "@/lib/format";
 import { buildMaterialPicks } from "@/lib/material-picks";
+import { ExportButton } from "@/components/dashboard/ExportButton";
 import { ReceiptFormDialog } from "./ReceiptFormDialog";
 
-const STATUS_LABEL: Record<string, string> = { draft: "Nháp", confirmed: "Đã xác nhận" };
+// draft = "Mới", confirmed = "Đã nhập hàng" (lúc confirm mới sinh lô + ghi sổ
+// kho); 3 trạng thái còn lại chưa có writer, xem 0018.
+const STATUS_LABEL: Record<string, string> = {
+  draft: "Mới",
+  approved: "Đã xác nhận",
+  partial: "Nhập một phần",
+  confirmed: "Đã nhập hàng",
+  cancelled: "Đã huỷ",
+};
 
 const TABS = [
   { key: "phieu", label: "Theo phiếu nhập" },
   { key: "mau-ma", label: "Theo mẫu mã" },
 ] as const;
 
+const RECEIPT_HEADERS = [
+  "Mã phiếu",
+  "Người tạo",
+  "Kho",
+  "Ghi chú",
+  "Nhà cung cấp",
+  "Hành động",
+  "Tổng số hàng",
+  "Còn trong kho",
+  "Tổng số tiền",
+  "Phí vận chuyển",
+  "Tạo lúc",
+  "Trạng thái công nợ",
+  "Mã công nợ",
+  "Cập nhật cuối",
+  "Trạng thái",
+];
+
+const LINE_HEADERS = [
+  "Phiếu nhập",
+  "Nguyên phụ liệu",
+  "Thông tin chi tiết",
+  "Kho",
+  "Tổng số hàng",
+  "Còn trong kho",
+  "Giá nhập",
+  "Tạo lúc",
+  "Trạng thái",
+];
+
+// key rỗng = tab "Tất cả"
+const STATUS_TABS = [
+  { key: "", label: "Tất cả" },
+  { key: "draft", label: "Mới" },
+  { key: "approved", label: "Đã xác nhận" },
+  { key: "partial", label: "Nhập một phần" },
+  { key: "confirmed", label: "Đã nhập hàng" },
+  { key: "cancelled", label: "Đã huỷ" },
+] as const;
+
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string; status?: string }>;
 }) {
-  const { tab = "phieu" } = await searchParams;
+  const { tab = "phieu", status = "" } = await searchParams;
   const supabase = await createClient();
   const [materials, variants, suppliers, receipts, lines, lots] = await Promise.all([
     supabase.from("materials").select("id, code, name, unit").order("name"),
@@ -27,7 +76,7 @@ export default async function Page({
     supabase.from("suppliers").select("id, name").eq("type", "npl").order("name"),
     supabase
       .from("material_receipts")
-      .select("*, suppliers(name), material_receipt_lines(quantity, unit_cost)")
+      .select("*, suppliers(name), material_receipt_lines(quantity, unit_cost, lot_code)")
       .order("created_at", { ascending: false }),
     supabase
       .from("material_receipt_lines")
@@ -38,7 +87,13 @@ export default async function Page({
   ]);
 
   const pickItems = buildMaterialPicks(materials.data ?? [], variants.data ?? []);
-  const receiptRows = receipts.data ?? [];
+  const allReceipts = receipts.data ?? [];
+
+  // Phiếu nháp chưa sinh lô nên không có dòng nào trong material_lots —
+  // "Còn trong kho" của phiếu đó là 0, không phải thiếu dữ liệu.
+  const remainingByLot = new Map(
+    (lots.data ?? []).map((l: any) => [l.lot_code, Number(l.quantity_remaining)])
+  );
 
   const lineTotal = (r: any) =>
     (r.material_receipt_lines ?? []).reduce(
@@ -47,19 +102,44 @@ export default async function Page({
     );
   const receiptQty = (r: any) =>
     (r.material_receipt_lines ?? []).reduce((s: number, l: any) => s + Number(l.quantity), 0);
+  const receiptRemaining = (r: any) =>
+    (r.material_receipt_lines ?? []).reduce(
+      (s: number, l: any) => s + (remainingByLot.get(l.lot_code) ?? 0),
+      0
+    );
+  const receiptMoney = (r: any) =>
+    lineTotal(r) + Number(r.shipping_fee ?? 0) - Number(r.discount ?? 0);
 
-  const totalQty = receiptRows.reduce((s: number, r: any) => s + receiptQty(r), 0);
-  const totalMoney = receiptRows.reduce(
-    (s: number, r: any) => s + lineTotal(r) + Number(r.shipping_fee ?? 0) - Number(r.discount ?? 0),
+  // Lọc trong bộ nhớ: cần đếm cả 6 tab nên dù sao cũng phải tải hết phiếu.
+  const counts: Record<string, number> = { "": allReceipts.length };
+  for (const r of allReceipts) counts[r.status] = (counts[r.status] ?? 0) + 1;
+  const countByStatus = (s: string) => counts[s] ?? 0;
+  const receiptRows = (status === "" ? allReceipts : allReceipts.filter((r: any) => r.status === status)).map(
+    (r: any) => ({ ...r, qty: receiptQty(r), remaining: receiptRemaining(r), money: receiptMoney(r) })
+  );
+
+  const totalQty = receiptRows.reduce((s: number, r: any) => s + r.qty, 0);
+  const totalRemaining = receiptRows.reduce((s: number, r: any) => s + r.remaining, 0);
+  const totalMoney = receiptRows.reduce((s: number, r: any) => s + r.money, 0);
+  // "Tổng tiền còn lại" = giá trị phần hàng chưa xuất khỏi kho, tính theo đơn
+  // giá nhập của chính dòng đó (không gánh phí vận chuyển / chiết khấu).
+  const totalRemainingMoney = receiptRows.reduce(
+    (s: number, r: any) =>
+      s +
+      (r.material_receipt_lines ?? []).reduce(
+        (t: number, l: any) => t + (remainingByLot.get(l.lot_code) ?? 0) * Number(l.unit_cost ?? 0),
+        0
+      ),
     0
   );
 
-  // Tab "Theo mẫu mã": mỗi dòng phiếu nhập là 1 dòng. Phiếu nháp chưa sinh lô nên
-  // "Còn trong kho" trống — lô chỉ được tạo lúc xác nhận (xem actions.ts).
-  const remainingByLot = new Map((lots.data ?? []).map((l: any) => [l.lot_code, Number(l.quantity_remaining)]));
+  // Tab "Theo mẫu mã": mỗi dòng phiếu nhập là 1 dòng.
   const lineRows = (lines.data ?? [])
     .filter((l: any) => l.material_receipts)
     .sort((a: any, b: any) => (a.material_receipts.created_at < b.material_receipts.created_at ? 1 : -1));
+
+  const statusHref = (s: string) =>
+    s ? `/san-xuat/nhap-npl?tab=phieu&status=${s}` : "/san-xuat/nhap-npl?tab=phieu";
 
   return (
     <div className="space-y-3">
@@ -78,44 +158,120 @@ export default async function Page({
             </Link>
           ))}
         </div>
-        <div className="ml-auto">
+        <div className="ml-auto flex gap-2">
+          {tab === "phieu" ? (
+            <ExportButton
+              filename="phieu-nhap-npl"
+              headers={RECEIPT_HEADERS}
+              rows={receiptRows.map((r: any) => [
+                r.code,
+                r.created_by ?? "",
+                "Kho nguyên liệu",
+                r.note ?? "",
+                r.suppliers?.name ?? "",
+                "",
+                r.qty,
+                r.remaining,
+                r.money,
+                Number(r.shipping_fee ?? 0),
+                vntime(r.created_at),
+                r.debt_status ?? "",
+                r.debt_code ?? "",
+                vntime(r.updated_at),
+                STATUS_LABEL[r.status] ?? r.status,
+              ])}
+            />
+          ) : (
+            <ExportButton
+              filename="nhap-npl-theo-mau-ma"
+              headers={LINE_HEADERS}
+              rows={lineRows.map((l: any) => [
+                l.material_receipts.code,
+                l.materials?.name ?? "",
+                l.material_variants?.code ?? "",
+                "Kho nguyên liệu",
+                Number(l.quantity),
+                remainingByLot.get(l.lot_code) ?? 0,
+                Number(l.unit_cost ?? 0),
+                vntime(l.material_receipts.created_at),
+                STATUS_LABEL[l.material_receipts.status] ?? l.material_receipts.status,
+              ])}
+            />
+          )}
           <ReceiptFormDialog suppliers={suppliers.data ?? []} pickItems={pickItems} />
         </div>
       </div>
 
       {tab === "phieu" && (
-        <DataTable
-          headers={["Mã phiếu", "Nhà cung cấp", "Trạng thái", "Tổng số hàng", "Tổng tiền", "Ngày tạo"]}
-          rows={receiptRows.map((r: any) => [
-            <Link key="c" href="/san-xuat/nhap-npl" className="font-medium text-primary hover:underline">
-              {r.code}
-            </Link>,
-            r.suppliers?.name ?? "—",
-            <Badge key="s" variant="outline" className={r.status === "confirmed" ? "text-secondary" : "text-muted-foreground"}>
-              {STATUS_LABEL[r.status] ?? r.status}
-            </Badge>,
-            num(receiptQty(r)),
-            vnd(lineTotal(r) + Number(r.shipping_fee ?? 0) - Number(r.discount ?? 0)),
-            vndate(r.created_at),
-          ])}
-          footer={["Tổng", "", "", num(totalQty), vnd(totalMoney), ""]}
-          empty="Chưa có phiếu nhập NPL nào"
-        />
+        <>
+          <div className="flex gap-1 overflow-x-auto whitespace-nowrap">
+            {STATUS_TABS.map((t) => (
+              <Link
+                key={t.key}
+                href={statusHref(t.key)}
+                className={cn(
+                  "flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
+                  status === t.key ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                {t.label}
+                <span className="rounded bg-muted-foreground/15 px-1.5 text-xs">{countByStatus(t.key)}</span>
+              </Link>
+            ))}
+          </div>
+
+          <DataTable
+            headers={RECEIPT_HEADERS}
+            rows={receiptRows.map((r: any) => [
+              <span key="c" className="font-medium text-primary">
+                {r.code}
+              </span>,
+              r.created_by ?? "—",
+              "Kho nguyên liệu",
+              r.note || "—",
+              r.suppliers?.name ?? "—",
+              "—",
+              num(r.qty),
+              num(r.remaining),
+              vnd(r.money),
+              vnd(r.shipping_fee),
+              vntime(r.created_at),
+              r.debt_status || "—",
+              r.debt_code || "—",
+              vntime(r.updated_at),
+              <Badge
+                key="s"
+                variant="outline"
+                className={r.status === "confirmed" ? "text-secondary" : "text-muted-foreground"}
+              >
+                {STATUS_LABEL[r.status] ?? r.status}
+              </Badge>,
+            ])}
+            footer={[
+              "Tổng",
+              "",
+              "",
+              "",
+              "",
+              "",
+              num(totalQty),
+              num(totalRemaining),
+              vnd(totalMoney),
+              "",
+              "",
+              "",
+              "",
+              "",
+              "",
+            ]}
+            empty="Chưa có phiếu nhập NPL nào"
+          />
+        </>
       )}
 
       {tab === "mau-ma" && (
         <DataTable
-          headers={[
-            "Phiếu nhập",
-            "Nguyên phụ liệu",
-            "Thông tin chi tiết",
-            "Kho",
-            "Tổng số hàng",
-            "Còn trong kho",
-            "Giá nhập",
-            "Tạo lúc",
-            "Trạng thái",
-          ]}
+          headers={LINE_HEADERS}
           rows={lineRows.map((l: any) => {
             const remaining = remainingByLot.get(l.lot_code);
             return [
@@ -153,9 +309,10 @@ export default async function Page({
         />
       )}
 
-      {/* ponytail: "Tổng tiền còn lại" (công nợ NCC) bỏ qua — payments chưa nối
-          vào phiếu nhập, xem ghi chú trong actions.ts. */}
       <div className="flex flex-wrap gap-x-6 gap-y-1 rounded-xl border bg-card px-4 py-2.5 text-sm">
+        <span>
+          Tổng tiền còn lại: <span className="font-medium text-secondary">{vnd(totalRemainingMoney)}</span>
+        </span>
         <span>
           Tổng số hàng: <span className="font-medium text-secondary">{num(totalQty)}</span>
         </span>

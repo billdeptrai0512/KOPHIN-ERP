@@ -5,6 +5,7 @@ import { DataTable } from "@/components/dashboard/DataTable";
 import { Badge } from "@/components/ui/badge";
 import { vntime } from "@/lib/format";
 import { buildMaterialPicks } from "@/lib/material-picks";
+import { ExportButton } from "@/components/dashboard/ExportButton";
 import { StocktakeFormDialog } from "./StocktakeFormDialog";
 
 const STATUS_LABEL: Record<string, string> = {
@@ -12,6 +13,17 @@ const STATUS_LABEL: Record<string, string> = {
   completed: "Đã kiểm hàng",
   cancelled: "Đã huỷ",
 };
+
+const STOCKTAKE_HEADERS = [
+  "Mã phiếu",
+  "Người lập phiếu",
+  "Ghi chú",
+  "Kho kiểm hàng",
+  "Tạo lúc",
+  "Kiểm hàng lúc",
+  "Cập nhật cuối",
+  "Trạng thái",
+];
 
 // key rỗng = tab "Tất cả"
 const TABS = [
@@ -28,24 +40,51 @@ export default async function Page({
 }) {
   const { status = "" } = await searchParams;
   const supabase = await createClient();
-  const [materials, variants, lots, stocktakes] = await Promise.all([
-    supabase.from("materials").select("id, code, name, unit").order("name"),
-    supabase.from("material_variants").select("id, material_id, code"),
+  const [materials, variants, lots, stocktakes, attributes] = await Promise.all([
+    supabase.from("materials").select("id, code, name, unit, image_url").order("name"),
+    supabase.from("material_variants").select("id, material_id, code, image_url"),
     supabase.from("material_lots").select("material_id, material_variant_id, quantity_remaining"),
     supabase.from("material_stocktakes").select("*").order("created_at", { ascending: false }),
+    supabase.from("material_attributes").select("material_id, name, value"),
   ]);
 
-  const pickItems = buildMaterialPicks(materials.data ?? [], variants.data ?? [], lots.data ?? []);
+  // Thuộc tính gắn ở cấp NPL nên mọi mẫu mã của cùng NPL dùng chung chuỗi này.
+  const attrByMaterial = new Map<string, string[]>();
+  for (const a of attributes.data ?? []) {
+    const arr = attrByMaterial.get(a.material_id) ?? [];
+    arr.push(`${a.name}: ${a.value}`);
+    attrByMaterial.set(a.material_id, arr);
+  }
+
+  const pickItems = buildMaterialPicks(materials.data ?? [], variants.data ?? [], lots.data ?? []).map((p) => ({
+    ...p,
+    attributes: (attrByMaterial.get(p.material_id) ?? []).join(", "),
+  }));
 
   // Lọc trong bộ nhớ: cần đếm cả 4 tab nên dù sao cũng phải tải hết phiếu.
   const allRows = stocktakes.data ?? [];
-  const countByStatus = (s: string) =>
-    s === "" ? allRows.length : allRows.filter((r: any) => r.status === s).length;
+  const counts: Record<string, number> = { "": allRows.length };
+  for (const r of allRows) counts[r.status] = (counts[r.status] ?? 0) + 1;
+  const countByStatus = (s: string) => counts[s] ?? 0;
   const rows = status === "" ? allRows : allRows.filter((r: any) => r.status === status);
 
   return (
     <div className="space-y-3">
-      <div className="flex justify-end">
+      <div className="flex justify-end gap-2">
+        <ExportButton
+          filename="phieu-kiem-npl"
+          headers={STOCKTAKE_HEADERS}
+          rows={rows.map((s: any) => [
+            s.code,
+            s.created_by ?? "",
+            s.note ?? "",
+            "Kho nguyên liệu",
+            vntime(s.created_at),
+            vntime(s.checked_at),
+            vntime(s.updated_at),
+            STATUS_LABEL[s.status] ?? s.status,
+          ])}
+        />
         <StocktakeFormDialog pickItems={pickItems} />
       </div>
 
@@ -66,16 +105,7 @@ export default async function Page({
       </div>
 
       <DataTable
-        headers={[
-          "Mã phiếu",
-          "Người lập phiếu",
-          "Ghi chú",
-          "Kho kiểm hàng",
-          "Tạo lúc",
-          "Kiểm hàng lúc",
-          "Cập nhật cuối",
-          "Trạng thái",
-        ]}
+        headers={STOCKTAKE_HEADERS}
         rows={rows.map((s: any) => [
           <span key="c" className="font-medium text-primary">
             {s.code}

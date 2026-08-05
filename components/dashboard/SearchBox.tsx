@@ -1,0 +1,40 @@
+import { Search } from "lucide-react";
+import { Input } from "@/components/ui/input";
+
+// Ô "Mã / Ghi chú" của Pancake. Form GET thuần nên không cần "use client":
+// submit là điều hướng bình thường, searchParams của trang tự nhận `q`.
+// `hidden` giữ lại các tham số khác (tab/trạng thái) để tìm kiếm không làm
+// văng người dùng về tab mặc định.
+//
+// Icon kính lúp là <button type="submit"> chứ không phải icon trang trí: trước
+// đó form không có nút submit nào nên người dùng chuột không có cách nào tìm
+// kiếm (Enter thì vẫn chạy nhờ implicit submission).
+export function SearchBox({
+  action,
+  hidden = {},
+  defaultValue = "",
+  placeholder = "Mã / Ghi chú",
+}: {
+  action: string;
+  hidden?: Record<string, string>;
+  defaultValue?: string;
+  placeholder?: string;
+}) {
+  return (
+    <form action={action} className="relative w-full max-w-xs">
+      {Object.entries(hidden)
+        .filter(([, v]) => v)
+        .map(([k, v]) => (
+          <input key={k} type="hidden" name={k} value={v} />
+        ))}
+      <button
+        type="submit"
+        aria-label="Tìm kiếm"
+        className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground/50 transition-colors hover:text-foreground"
+      >
+        <Search className="size-4" />
+      </button>
+      <Input name="q" defaultValue={defaultValue} placeholder={placeholder} className="h-9 pl-8" />
+    </form>
+  );
+}

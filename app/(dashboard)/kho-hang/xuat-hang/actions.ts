@@ -43,12 +43,17 @@ async function saveIssue(formData: FormData, confirmNow: boolean) {
     });
   }
 
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
   const { data: issue, error } = await supabase
     .from("product_issues")
     .insert({
       code,
       supplier_id: supplierId,
       status: confirmNow ? "confirmed" : "draft",
+      created_by: user?.email ?? null,
       discount: Number(formData.get("discount")) || 0,
       note: String(formData.get("note") ?? "").trim() || null,
       confirmed_at: confirmNow ? new Date().toISOString() : null,
@@ -69,7 +74,7 @@ async function saveIssue(formData: FormData, confirmNow: boolean) {
   if (linesError) throw new Error(linesError.message);
 
   if (confirmNow) {
-    const ledgerRows: { direction: string; product_lot_id: string; quantity: number; transaction_type: string; ref_table: string; ref_id: string; note: string }[] = [];
+    const ledgerRows: { direction: string; product_lot_id: string; quantity: number; transaction_type: string; ref_table: string; ref_id: string; note: string; created_by_name: string | null }[] = [];
 
     for (const [i, l] of lines.entries()) {
       let required = Number(l.quantity);
@@ -93,6 +98,7 @@ async function saveIssue(formData: FormData, confirmNow: boolean) {
           ref_table: "product_issues",
           ref_id: issue.id,
           note: `Xuất kho theo phiếu ${code}`,
+          created_by_name: user?.email ?? null,
         });
 
         required -= take;
