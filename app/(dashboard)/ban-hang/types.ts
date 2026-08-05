@@ -80,3 +80,57 @@ export function emptyDraft(defaultStaffId: string): Draft {
 export type SaveOrderPayload = Omit<Draft, "key" | "createdAt"> & {
   status: OrderStatusSlug;
 };
+
+// Dựng lại Draft từ đơn đã lưu để mở lại đúng form bán hàng lúc sửa đơn.
+// order_items lưu theo *lô* (1 dòng khách đặt có thể trải nhiều lô do FIFO),
+// nên phải gộp về (sản phẩm, đơn giá) mới ra đúng số dòng như lúc tạo đơn.
+export function draftFromOrder(
+  order: Record<string, any>,
+  items: Record<string, any>[]
+): Draft {
+  const byKey = new Map<string, CartLine>();
+  for (const it of items) {
+    const productId = it.product_lots?.product_id;
+    if (!productId) continue;
+    const key = `${productId}|${it.unit_price}`;
+    const line = byKey.get(key) ?? {
+      product_id: productId,
+      product_name: it.product_lots?.products?.name ?? "—",
+      unit: it.product_lots?.products?.unit ?? "",
+      quantity: 0,
+      unit_price: Number(it.unit_price),
+    };
+    line.quantity += Number(it.quantity);
+    byKey.set(key, line);
+  }
+
+  return {
+    key: order.id,
+    createdAt: order.created_at,
+    lines: [...byKey.values()],
+    freeShipping: order.free_shipping ?? false,
+    chargeReturnFeeOnly: order.charge_return_fee_only ?? false,
+    applyTax: Number(order.tax_amount ?? 0) > 0,
+    discountAmount: Number(order.discount_amount ?? 0),
+    shippingFee: Number(order.shipping_fee ?? 0),
+    surcharge: Number(order.surcharge ?? 0),
+    cashReceived: Number(order.cash_received ?? 0),
+    bankTransferAmount: Number(order.bank_transfer_amount ?? 0),
+    noteInvoice: order.note_invoice ?? "",
+    noteInternal: order.note_internal ?? "",
+    notePrint: order.note_print ?? "",
+    assignedStaffId: order.assigned_staff_id ?? "",
+    careStaffId: order.care_staff_id ?? "",
+    tags: order.tags ?? [],
+    customerName: order.customers?.name ?? "",
+    customerPhone: order.customers?.phone ?? "",
+    customerEmail: order.customers?.email ?? "",
+    recipientName: order.recipient_name ?? "",
+    recipientPhone: order.recipient_phone ?? "",
+    recipientAddress: order.recipient_address ?? "",
+    expectedDeliveryAt: order.expected_delivery_at ?? "",
+    shippingUnit: order.shipping_unit ?? "",
+    trackingCode: order.tracking_code ?? "",
+    carrierFee: Number(order.carrier_fee ?? 0),
+  };
+}

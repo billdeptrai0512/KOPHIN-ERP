@@ -36,6 +36,7 @@ import { ORDER_STATUSES } from "@/lib/orderStatus";
 import { Row } from "@/components/dashboard/Row";
 import type { Draft } from "./types";
 import { saveOrder } from "./actions";
+import { updateOrder } from "../don-hang/actions";
 
 type Product = {
   id: string;
@@ -53,11 +54,20 @@ export function OrderForm({
   onChange,
   products,
   staff,
+  orderId,
+  currentStatus,
+  onSaved,
 }: {
   draft: Draft;
   onChange: (next: Draft) => void;
   products: Product[];
   staff: Staff[];
+  // Có orderId = đang sửa đơn cũ trong modal (/don-hang) chứ không phải tạo
+  // đơn mới ở trang /ban-hang: lưu bằng updateOrder, footer dính đáy modal
+  // thay vì đáy viewport, và nút lưu chính giữ nguyên trạng thái hiện tại.
+  orderId?: string;
+  currentStatus?: string;
+  onSaved?: () => void;
 }) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -114,7 +124,12 @@ export function OrderForm({
     }
     startTransition(async () => {
       try {
-        await saveOrder({ ...draft, status });
+        if (orderId) {
+          await updateOrder(orderId, { ...draft, status });
+          onSaved?.();
+        } else {
+          await saveOrder({ ...draft, status });
+        }
       } catch (e) {
         setError(e instanceof Error ? e.message : "Có lỗi xảy ra");
       }
@@ -147,8 +162,14 @@ export function OrderForm({
         <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>
       )}
 
-      <div className="h-20" />
-      <FooterBar totalDue={totalDue} pending={pending} onSave={save} />
+      {!orderId && <div className="h-20" />}
+      <FooterBar
+        totalDue={totalDue}
+        pending={pending}
+        onSave={save}
+        embedded={!!orderId}
+        primaryStatus={(currentStatus as (typeof ORDER_STATUSES)[number]["slug"]) ?? "confirmed"}
+      />
     </div>
   );
 }
@@ -581,13 +602,22 @@ function FooterBar({
   totalDue,
   pending,
   onSave,
+  embedded,
+  primaryStatus,
 }: {
   totalDue: number;
   pending: boolean;
   onSave: (status: (typeof ORDER_STATUSES)[number]["slug"]) => void;
+  embedded?: boolean;
+  primaryStatus: (typeof ORDER_STATUSES)[number]["slug"];
 }) {
   return (
-    <div className="fixed inset-x-0 bottom-0 z-50 flex items-center justify-between border-t bg-card px-4 py-4 md:left-60">
+    <div
+      className={cn(
+        "z-50 flex items-center justify-between border-t bg-card px-4 py-4",
+        embedded ? "sticky bottom-0" : "fixed inset-x-0 bottom-0 md:left-60"
+      )}
+    >
       <div className="text-sm">
         <p>
           Tiền cần thu: <span className="font-semibold">{vnd(totalDue)}</span>
@@ -617,7 +647,7 @@ function FooterBar({
             type="button"
             disabled={pending}
             className="rounded-r-none"
-            onClick={() => onSave("confirmed")}
+            onClick={() => onSave(primaryStatus)}
           >
             <Save className="mr-1.5 h-4 w-4" />
             {pending ? "Đang lưu..." : "Lưu (F2)"}
@@ -629,7 +659,7 @@ function FooterBar({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              {ORDER_STATUSES.filter((s) => s.slug !== "confirmed").map((s) => (
+              {ORDER_STATUSES.filter((s) => s.slug !== primaryStatus).map((s) => (
                 <DropdownMenuItem key={s.slug} onClick={() => onSave(s.slug)}>
                   {s.label}
                 </DropdownMenuItem>

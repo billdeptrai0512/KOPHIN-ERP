@@ -17,8 +17,11 @@ import { StatusBadge } from "@/components/dashboard/StatusBadge";
 import { ExportButton } from "@/components/dashboard/ExportButton";
 import { SearchBox } from "@/components/dashboard/SearchBox";
 import { ALL_ORDER_STATUSES, SHIPPING_LABEL, countOrdersByStatus } from "@/lib/orderStatus";
+import { buildStockByProduct } from "@/lib/product-picks";
+import { RowLink } from "@/components/dashboard/RowLink";
 import { cn } from "@/lib/utils";
 import { vnd, vndate, vntime } from "@/lib/format";
+import { OrderEditDialog } from "./OrderEditDialog";
 
 const UTILITY_ICONS = [RefreshCw, Calendar, LayoutGrid, List, ArrowUpDown, Filter, Save, Trash2];
 
@@ -44,10 +47,31 @@ export default async function Page({
   const { status: statusFilter = "all", q = "" } = await searchParams;
   const supabase = await createClient();
 
-  const { data: orders } = await supabase
-    .from("orders")
-    .select("*, customers(id, name, phone), order_items(quantity, product_lots(products(name)))")
-    .order("created_at", { ascending: false });
+  // products/lots/staff phục vụ modal sửa đơn (mở lại form bán hàng ngay trên
+  // danh sách), order_items lấy thêm unit_price/product_id để dựng lại các
+  // dòng hàng — xem draftFromOrder.
+  const [{ data: orders }, productRes, lotRes, staffRes] = await Promise.all([
+    supabase
+      .from("orders")
+      .select(
+        "*, customers(id, name, phone, email), order_items(quantity, unit_price, product_lots(product_id, products(name, unit)))"
+      )
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("products")
+      .select("id, code, name, unit, sale_price, allow_negative_stock")
+      .eq("is_active", true)
+      .order("name"),
+    supabase.from("product_lots").select("product_id, quantity_remaining"),
+    supabase.from("v_staff").select("id, email").order("email"),
+  ]);
+
+  const stockByProduct = buildStockByProduct(lotRes.data ?? []);
+  const products = (productRes.data ?? []).map((p) => ({
+    ...p,
+    stock: stockByProduct.get(p.id) ?? 0,
+  }));
+  const staff = staffRes.data ?? [];
 
   // Tìm theo mã đơn / khách hàng / SĐT / ghi chú nội bộ, áp trước khi đếm tab
   // để số trên tab khớp với bảng đang hiển thị (cùng kỹ thuật với kiểm kho).
@@ -107,13 +131,13 @@ export default async function Page({
           <ExportButton
             filename="don-hang"
             headers={ORDER_HEADERS}
-            rows={rowsWithProducts.map(({ o, products }) => [
+            rows={rowsWithProducts.map(({ o, products: lineProducts }) => [
               o.code,
               o.shipping_unit ? (SHIPPING_LABEL[o.shipping_unit] ?? o.shipping_unit) : "",
               o.note_internal ?? "",
               o.customers?.name ?? "",
               o.customers?.phone ?? "",
-              products.map(([name, qty]) => `${name} x ${qty}`).join("; "),
+              lineProducts.map(([name, qty]) => `${name} x ${qty}`).join("; "),
               o.total_amount,
               vndate(o.expected_delivery_at),
               vntime(o.created_at),
@@ -166,11 +190,22 @@ export default async function Page({
       <DataTable
         stickyLastColumn
         headers={ORDER_HEADERS}
-        rows={rowsWithProducts.map(({ o, products }) => {
+        rowWrapper={(row, i) => (
+          <OrderEditDialog
+            key={rowsWithProducts[i].o.id}
+            order={rowsWithProducts[i].o}
+            items={rowsWithProducts[i].o.order_items ?? []}
+            products={products}
+            staff={staff}
+          >
+            {row}
+          </OrderEditDialog>
+        )}
+        rows={rowsWithProducts.map(({ o, products: lineProducts }) => {
           return [
-            <Link key="c" href={`/don-hang/${o.id}`} className="font-medium text-primary hover:underline">
+            <span key="c" className="font-medium text-primary">
               {o.code}
-            </Link>,
+            </span>,
             o.shipping_unit ? (
               <span key="vc" className="rounded bg-muted px-1.5 py-0.5 text-xs font-medium">
                 {SHIPPING_LABEL[o.shipping_unit] ?? o.shipping_unit}
@@ -184,17 +219,18 @@ export default async function Page({
               ""
             ),
             o.customers ? (
-              <Link key="cu" href={`/khach-hang/${o.customers.id}`} className="text-primary hover:underline">
+              <RowLink key="cu" href={`/khach-hang/${o.customers.id}`} className="text-primary hover:underline">
                 {o.customers.name}
-              </Link>
+              </RowLink>
             ) : (
               "—"
             ),
             o.customers?.phone || <span className="text-destructive">Chưa có SĐT</span>,
-            products.length === 0 ? (
+            lineProducts.length === 0 ? (
               <span className="text-destructive">Chưa có sản phẩm</span>
             ) : (
-              `${products[0][0]} x ${products[0][1]}` + (products.length > 1 ? ` +${products.length - 1}` : "")
+              `${lineProducts[0][0]} x ${lineProducts[0][1]}` +
+              (lineProducts.length > 1 ? ` +${lineProducts.length - 1}` : "")
             ),
             vnd(o.total_amount),
             vndate(o.expected_delivery_at),

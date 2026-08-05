@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { ORDER_STATUSES } from "@/lib/orderStatus";
+import type { SaveOrderPayload } from "../ban-hang/types";
 
 // Restocks every lot the order consumed and flips status to 'cancelled' — see cancel_order in
 // 0006_order_atomic_rpc.sql. Previously 'cancelled' was a valid status value with no code path
@@ -41,4 +42,22 @@ export async function updateOrderStatus(orderId: string, status: string) {
 
   revalidatePath(`/don-hang/${orderId}`);
   revalidatePath("/don-hang");
+}
+
+// Sửa đơn (kể cả dòng hàng). Cũng chạy trong 1 transaction như lúc tạo đơn —
+// update_sales_order (0022) hoàn lại tồn của các dòng cũ rồi phân bổ FIFO lại
+// theo dòng mới, nên đơn sửa hụt tồn sẽ rollback chứ không để kho lệch.
+export async function updateOrder(orderId: string, payload: SaveOrderPayload) {
+  const supabase = await createClient();
+
+  const { error } = await supabase.rpc("update_sales_order", {
+    p_order_id: orderId,
+    payload,
+  });
+  if (error) throw new Error(error.message);
+
+  revalidatePath(`/don-hang/${orderId}`);
+  revalidatePath("/don-hang");
+  revalidatePath("/khach-hang");
+  revalidatePath("/kho-hang/xuat-nhap-kho");
 }

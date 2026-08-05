@@ -6,12 +6,17 @@ export function DataTable({
   empty,
   stickyLastColumn,
   footer,
+  rowWrapper,
 }: {
   headers: string[];
   rows: React.ReactNode[][];
   empty: string;
   stickyLastColumn?: boolean;
   footer?: React.ReactNode[];
+  // Bọc <tr> để cả dòng mở được modal (ví dụ sửa đơn ở /don-hang). Nhận sẵn
+  // <tr> đã dựng thay vì tự render lại bảng — trước đó chỗ nào cần dòng bấm
+  // được đều phải chép tay lại thead/tbody.
+  rowWrapper?: (row: React.ReactNode, index: number) => React.ReactNode;
 }) {
   const lastIndex = headers.length - 1;
   const stickyCls = "sticky right-0 z-10 border-l";
@@ -42,21 +47,27 @@ export function DataTable({
               </td>
             </tr>
           )}
-          {rows.map((r, i) => (
-            <tr key={i} className="border-b last:border-0">
-              {r.map((c, j) => (
-                <td
-                  key={j}
-                  className={cn(
-                    "whitespace-nowrap px-4 py-2.5",
-                    stickyLastColumn && j === lastIndex && cn(stickyCls, "bg-card")
-                  )}
-                >
-                  {c}
-                </td>
-              ))}
-            </tr>
-          ))}
+          {rows.map((r, i) => {
+            const tr = (
+              <tr
+                key={i}
+                className={cn("border-b last:border-0", rowWrapper && "cursor-pointer hover:bg-muted/50")}
+              >
+                {r.map((c, j) => (
+                  <td
+                    key={j}
+                    className={cn(
+                      "whitespace-nowrap px-4 py-2.5",
+                      stickyLastColumn && j === lastIndex && cn(stickyCls, "bg-card")
+                    )}
+                  >
+                    {c}
+                  </td>
+                ))}
+              </tr>
+            );
+            return rowWrapper ? rowWrapper(tr, i) : tr;
+          })}
         </tbody>
         {footer && rows.length > 0 && (
           <tfoot>
