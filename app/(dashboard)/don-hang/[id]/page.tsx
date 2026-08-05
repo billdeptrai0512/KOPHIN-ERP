@@ -3,17 +3,12 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { DataTable } from "@/components/dashboard/DataTable";
 import { StatusBadge } from "@/components/dashboard/StatusBadge";
+import { Row } from "@/components/dashboard/Row";
 import { Badge } from "@/components/ui/badge";
 import { num, vnd, vndate } from "@/lib/format";
+import { SHIPPING_LABEL } from "@/lib/orderStatus";
 import { CancelOrderButton } from "./CancelOrderButton";
 import { OrderStatusSelect } from "./OrderStatusSelect";
-
-const SHIPPING_LABEL: Record<string, string> = {
-  ghn: "GHN",
-  ghtk: "GHTK",
-  viettelpost: "Viettel Post",
-  self: "Tự giao",
-};
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -35,8 +30,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     supabase.from("v_staff").select("id, email"),
   ]);
 
-  const staffEmail = (staffId: string | null) =>
-    (staff.data ?? []).find((s) => s.id === staffId)?.email ?? "—";
+  const staffEmailById = new Map((staff.data ?? []).map((s) => [s.id, s.email]));
+  const staffEmail = (staffId: string | null) => staffEmailById.get(staffId ?? "") ?? "—";
 
   const paid = (payments.data ?? [])
     .filter((p) => p.direction === "thu")
@@ -155,15 +150,6 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           </section>
         )}
       </div>
-    </div>
-  );
-}
-
-function Row({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex justify-between gap-3">
-      <span className="text-muted-foreground">{label}</span>
-      <span className="text-right">{value}</span>
     </div>
   );
 }

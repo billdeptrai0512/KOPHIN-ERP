@@ -33,6 +33,7 @@ import {
 import { cn } from "@/lib/utils";
 import { vnd } from "@/lib/format";
 import { ORDER_STATUSES } from "@/lib/orderStatus";
+import { Row } from "@/components/dashboard/Row";
 import type { Draft } from "./types";
 import { saveOrder } from "./actions";
 
@@ -650,11 +651,3 @@ function FieldRow({ label, children, wide }: { label: string; children: React.Re
   );
 }
 
-function Row({ label, value, bold, tone }: { label: string; value: string; bold?: boolean; tone?: "destructive" }) {
-  return (
-    <div className="flex justify-between">
-      <span className="text-muted-foreground">{label}</span>
-      <span className={cn(bold && "font-semibold", tone === "destructive" && "text-destructive")}>{value}</span>
-    </div>
-  );
-}

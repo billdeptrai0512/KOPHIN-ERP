@@ -5,18 +5,9 @@ import { DataTable } from "@/components/dashboard/DataTable";
 import { Badge } from "@/components/ui/badge";
 import { num, vnd, vntime } from "@/lib/format";
 import { buildMaterialPicks } from "@/lib/material-picks";
+import { RECEIPT_STATUS_LABEL as STATUS_LABEL } from "@/lib/receiptStatus";
 import { ExportButton } from "@/components/dashboard/ExportButton";
 import { ReceiptFormDialog } from "./ReceiptFormDialog";
-
-// draft = "Mới", confirmed = "Đã nhập hàng" (lúc confirm mới sinh lô + ghi sổ
-// kho); 3 trạng thái còn lại chưa có writer, xem 0018.
-const STATUS_LABEL: Record<string, string> = {
-  draft: "Mới",
-  approved: "Đã xác nhận",
-  partial: "Nhập một phần",
-  confirmed: "Đã nhập hàng",
-  cancelled: "Đã huỷ",
-};
 
 const TABS = [
   { key: "phieu", label: "Theo phiếu nhập" },

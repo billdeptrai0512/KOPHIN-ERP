@@ -16,16 +16,9 @@ import { DataTable } from "@/components/dashboard/DataTable";
 import { StatusBadge } from "@/components/dashboard/StatusBadge";
 import { ExportButton } from "@/components/dashboard/ExportButton";
 import { SearchBox } from "@/components/dashboard/SearchBox";
-import { ORDER_STATUSES } from "@/lib/orderStatus";
+import { ALL_ORDER_STATUSES, SHIPPING_LABEL, countOrdersByStatus } from "@/lib/orderStatus";
 import { cn } from "@/lib/utils";
 import { vnd, vndate, vntime } from "@/lib/format";
-
-const SHIPPING_LABEL: Record<string, string> = {
-  ghn: "GHN",
-  ghtk: "GHTK",
-  viettelpost: "Viettel Post",
-  self: "Tự giao",
-};
 
 const UTILITY_ICONS = [RefreshCw, Calendar, LayoutGrid, List, ArrowUpDown, Filter, Save, Trash2];
 
@@ -66,15 +59,9 @@ export default async function Page({
       .includes(term);
   const all = (orders ?? []).filter(matchesQuery);
 
-  const pills = [
-    { slug: "all", label: "Tất cả" },
-    ...ORDER_STATUSES.map((s) => ({ slug: s.slug, label: s.label })),
-    { slug: "cancelled", label: "Đã huỷ" },
-  ];
-  const counts: Record<string, number> = {};
-  for (const p of pills) counts[p.slug] = 0;
+  const pills = [{ slug: "all", label: "Tất cả" }, ...ALL_ORDER_STATUSES];
+  const counts = countOrdersByStatus(all);
   counts.all = all.length;
-  for (const o of all) counts[o.status] = (counts[o.status] ?? 0) + 1;
 
   const rows = statusFilter === "all" ? all : all.filter((o: any) => o.status === statusFilter);
 
@@ -86,6 +73,9 @@ export default async function Page({
     }
     return [...byProduct.entries()];
   };
+  // Cả export lẫn bảng đều cần products theo từng dòng — tính 1 lần thay vì
+  // gọi orderProducts(o) riêng trong mỗi rows.map().
+  const rowsWithProducts = rows.map((o: any) => ({ o, products: orderProducts(o) }));
 
   return (
     <div className="space-y-3">
@@ -117,22 +107,19 @@ export default async function Page({
           <ExportButton
             filename="don-hang"
             headers={ORDER_HEADERS}
-            rows={rows.map((o: any) => {
-              const products = orderProducts(o);
-              return [
-                o.code,
-                o.shipping_unit ? (SHIPPING_LABEL[o.shipping_unit] ?? o.shipping_unit) : "",
-                o.note_internal ?? "",
-                o.customers?.name ?? "",
-                o.customers?.phone ?? "",
-                products.map(([name, qty]) => `${name} x ${qty}`).join("; "),
-                o.total_amount,
-                vndate(o.expected_delivery_at),
-                vntime(o.created_at),
-                vntime(o.updated_at),
-                o.status,
-              ];
-            })}
+            rows={rowsWithProducts.map(({ o, products }) => [
+              o.code,
+              o.shipping_unit ? (SHIPPING_LABEL[o.shipping_unit] ?? o.shipping_unit) : "",
+              o.note_internal ?? "",
+              o.customers?.name ?? "",
+              o.customers?.phone ?? "",
+              products.map(([name, qty]) => `${name} x ${qty}`).join("; "),
+              o.total_amount,
+              vndate(o.expected_delivery_at),
+              vntime(o.created_at),
+              vntime(o.updated_at),
+              o.status,
+            ])}
           />
           <Button asChild>
             <Link href="/ban-hang">Tạo đơn</Link>
@@ -179,9 +166,7 @@ export default async function Page({
       <DataTable
         stickyLastColumn
         headers={ORDER_HEADERS}
-        rows={rows.map((o: any) => {
-          const products = orderProducts(o);
-
+        rows={rowsWithProducts.map(({ o, products }) => {
           return [
             <Link key="c" href={`/don-hang/${o.id}`} className="font-medium text-primary hover:underline">
               {o.code}

@@ -8,3 +8,19 @@ export const ORDER_STATUSES = [
 ] as const;
 
 export type OrderStatusSlug = (typeof ORDER_STATUSES)[number]["slug"] | "cancelled";
+
+// Danh sách đầy đủ để render tab/pill lọc — dùng ở /don-hang và Tổng quan.
+export const ALL_ORDER_STATUSES = [...ORDER_STATUSES, { slug: "cancelled", label: "Đã huỷ" }] as const;
+
+export function countOrdersByStatus(orders: { status: string }[]) {
+  const counts: Record<string, number> = {};
+  for (const o of orders) counts[o.status] = (counts[o.status] ?? 0) + 1;
+  return counts;
+}
+
+export const SHIPPING_LABEL: Record<string, string> = {
+  ghn: "GHN",
+  ghtk: "GHTK",
+  viettelpost: "Viettel Post",
+  self: "Tự giao",
+};

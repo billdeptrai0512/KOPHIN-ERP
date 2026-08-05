@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { buildStockByProduct } from "@/lib/product-picks";
 import { OrderBuilder } from "./OrderBuilder";
 
 export default async function Page() {
@@ -15,13 +16,7 @@ export default async function Page() {
     supabase.auth.getUser(),
   ]);
 
-  const stockByProduct = new Map<string, number>();
-  for (const lot of lots.data ?? []) {
-    stockByProduct.set(
-      lot.product_id,
-      (stockByProduct.get(lot.product_id) ?? 0) + Number(lot.quantity_remaining)
-    );
-  }
+  const stockByProduct = buildStockByProduct(lots.data ?? []);
 
   const productsWithStock = (products.data ?? []).map((p) => ({
     ...p,

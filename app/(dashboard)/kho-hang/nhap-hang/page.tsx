@@ -7,19 +7,11 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { vnd, vntime, num } from "@/lib/format";
 import { buildProductPicks } from "@/lib/product-picks";
+import { RECEIPT_STATUS_LABEL as STATUS_LABEL } from "@/lib/receiptStatus";
 import { ExportButton } from "@/components/dashboard/ExportButton";
 import { SearchBox } from "@/components/dashboard/SearchBox";
 import { ReceiptFormDialog } from "./ReceiptFormDialog";
 
-// draft = "Mới", confirmed = "Đã nhập hàng" (lúc confirm mới sinh lô + ghi sổ
-// kho); 'approved'/'partial' chưa có writer, xem 0019.
-const STATUS_LABEL: Record<string, string> = {
-  draft: "Mới",
-  approved: "Đã xác nhận",
-  partial: "Nhập một phần",
-  confirmed: "Đã nhập hàng",
-  cancelled: "Đã huỷ",
-};
 const STATUS_CLASS: Record<string, string> = {
   draft: "text-muted-foreground",
   approved: "text-primary",

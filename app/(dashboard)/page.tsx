@@ -3,7 +3,8 @@ import { AlertTriangle, CheckCircle2, Factory, Package, Wallet } from "lucide-re
 import { createClient } from "@/lib/supabase/server";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { StatusBadge } from "@/components/dashboard/StatusBadge";
-import { ORDER_STATUSES } from "@/lib/orderStatus";
+import { ALL_ORDER_STATUSES } from "@/lib/orderStatus";
+import { buildStockByProduct } from "@/lib/product-picks";
 import { cn } from "@/lib/utils";
 import { vnd, num, vndate } from "@/lib/format";
 
@@ -25,35 +26,43 @@ export default async function DashboardPage() {
   ]);
 
   const allOrders = orders.data ?? [];
-  const activeOrders = allOrders.filter((o) => o.status !== "cancelled");
-  const revenue = activeOrders.reduce((s, o) => s + Number(o.total_amount), 0);
-
   const today = new Date().toISOString().slice(0, 10);
-  const todayOrders = activeOrders.filter((o) => o.order_date === today);
-  const todayRevenue = todayOrders.reduce((s, o) => s + Number(o.total_amount), 0);
 
+  // Một lượt duy nhất qua allOrders cho mọi số liệu đơn hàng (đếm theo trạng
+  // thái, doanh thu hôm nay/tổng) thay vì filter/reduce riêng cho từng số.
   const statusCounts: Record<string, number> = {};
-  for (const o of allOrders) statusCounts[o.status] = (statusCounts[o.status] ?? 0) + 1;
-  const statusPills = [...ORDER_STATUSES, { slug: "cancelled" as const, label: "Đã huỷ" }];
-
-  const stockByProduct = new Map<string, number>();
-  for (const lot of productLots.data ?? []) {
-    stockByProduct.set(
-      lot.product_id,
-      (stockByProduct.get(lot.product_id) ?? 0) + Number(lot.quantity_remaining)
-    );
+  let revenue = 0;
+  let todayOrderCount = 0;
+  let todayRevenue = 0;
+  for (const o of allOrders) {
+    statusCounts[o.status] = (statusCounts[o.status] ?? 0) + 1;
+    if (o.status === "cancelled") continue;
+    revenue += Number(o.total_amount);
+    if (o.order_date === today) {
+      todayOrderCount++;
+      todayRevenue += Number(o.total_amount);
+    }
   }
-  const stockQty = [...stockByProduct.values()].reduce((s, q) => s + q, 0);
-  const stockValue = (products.data ?? []).reduce(
-    (s, p) => s + (stockByProduct.get(p.id) ?? 0) * Number(p.sale_price ?? 0),
-    0
-  );
+  const statusPills = ALL_ORDER_STATUSES;
+
+  const stockByProduct = buildStockByProduct(productLots.data ?? []);
+  const stockQty = (productLots.data ?? []).reduce((s, l) => s + Number(l.quantity_remaining), 0);
+
+  const productsWithStock = (products.data ?? []).map((p) => ({
+    ...p,
+    stock: stockByProduct.get(p.id) ?? 0,
+  }));
+  let stockValue = 0;
   // Ngưỡng = 0 là mặc định của modal Tạo sản phẩm (chưa ai chỉnh), coi như
   // "chưa thiết lập cảnh báo" — không thì sản phẩm mới nào cũng báo thiếu.
-  const lowStock = (products.data ?? [])
-    .map((p) => ({ ...p, stock: stockByProduct.get(p.id) ?? 0 }))
-    .filter((p) => p.low_stock_alert && Number(p.low_stock_threshold) > 0 && p.stock <= Number(p.low_stock_threshold))
-    .sort((a, b) => a.stock - b.stock);
+  const lowStock: typeof productsWithStock = [];
+  for (const p of productsWithStock) {
+    stockValue += p.stock * Number(p.sale_price ?? 0);
+    if (p.low_stock_alert && Number(p.low_stock_threshold) > 0 && p.stock <= Number(p.low_stock_threshold)) {
+      lowStock.push(p);
+    }
+  }
+  lowStock.sort((a, b) => a.stock - b.stock);
 
   const activeProduction = (productionOrders.data ?? []).filter(
     (p) => p.status === "in_progress" || p.status === "draft"
@@ -68,7 +77,7 @@ export default async function DashboardPage() {
         <StatCard
           label="Doanh thu hôm nay"
           value={vnd(todayRevenue)}
-          sub={`${todayOrders.length} đơn hôm nay · ${vnd(revenue)} tổng cộng`}
+          sub={`${todayOrderCount} đơn hôm nay · ${vnd(revenue)} tổng cộng`}
           icon={<CheckCircle2 className="h-5 w-5" />}
           iconClass="bg-secondary/10 text-secondary"
         />

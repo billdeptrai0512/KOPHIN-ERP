@@ -1,23 +1,15 @@
 "use client";
 
-import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
+import { useServerAction } from "@/components/dashboard/useServerAction";
 import { cancelOrder } from "../actions";
 
 export function CancelOrderButton({ orderId }: { orderId: string }) {
-  const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
+  const { pending, error, run } = useServerAction();
 
   function onClick() {
     if (!window.confirm("Huỷ đơn hàng này và hoàn lại tồn kho đã xuất?")) return;
-    setError(null);
-    startTransition(async () => {
-      try {
-        await cancelOrder(orderId);
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "Có lỗi xảy ra");
-      }
-    });
+    run(() => cancelOrder(orderId));
   }
 
   return (

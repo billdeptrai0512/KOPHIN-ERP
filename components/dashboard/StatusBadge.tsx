@@ -18,6 +18,13 @@ const MAP: Record<string, { label: string; cls: string }> = {
   shipped: { label: orderLabel("shipped"), cls: "bg-secondary/15 text-secondary" },
 };
 
+// Dùng lại ở OrderStatusSelect để dropdown chọn trạng thái tô cùng màu với
+// StatusBadge — tránh 1 đơn vừa có badge màu ở /don-hang vừa có dropdown xám
+// đơn sắc ở trang chi tiết.
+export function statusClass(status: string) {
+  return (MAP[status] ?? { cls: "bg-muted text-muted-foreground" }).cls;
+}
+
 export function StatusBadge({ status }: { status: string }) {
   const s = MAP[status] ?? { label: status, cls: "bg-muted text-muted-foreground" };
   return (

@@ -30,18 +30,30 @@ export type ProductPick = {
   lots: string[];
 };
 
+// Tổng tồn kho theo product_id — dùng ở ban-hang (chọn sản phẩm) và Tổng
+// quan (thẻ tồn kho), tách riêng khỏi buildProductPicks() bên dưới vì hai chỗ
+// đó không cần category/supplier/ảnh/lots, chỉ cần đúng con số tồn.
+export function buildStockByProduct(lots: LotRow[]): Map<string, number> {
+  const stockByProduct = new Map<string, number>();
+  for (const l of lots) {
+    stockByProduct.set(l.product_id, (stockByProduct.get(l.product_id) ?? 0) + Number(l.quantity_remaining));
+  }
+  return stockByProduct;
+}
+
 // ponytail: product_lots has no product_variant_id column (unlike
 // material_lots after 0008), so stock is only ever tracked per product —
 // mirrors the aggregation san-pham/page.tsx already does. One row per
 // product; add variant granularity to product_lots if per-mẫu-mã counts
 // become a real requirement.
 export function buildProductPicks(products: ProductRow[], lots: LotRow[] = []): ProductPick[] {
-  const stockByProduct = new Map<string, number>();
+  const stockByProduct = buildStockByProduct(lots);
   const lotsByProduct = new Map<string, string[]>();
   for (const l of lots) {
-    stockByProduct.set(l.product_id, (stockByProduct.get(l.product_id) ?? 0) + Number(l.quantity_remaining));
     if (l.lot_code && Number(l.quantity_remaining) > 0) {
-      lotsByProduct.set(l.product_id, [...(lotsByProduct.get(l.product_id) ?? []), l.lot_code]);
+      const arr = lotsByProduct.get(l.product_id) ?? [];
+      arr.push(l.lot_code);
+      lotsByProduct.set(l.product_id, arr);
     }
   }
 

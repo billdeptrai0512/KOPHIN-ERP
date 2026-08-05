@@ -1,29 +1,26 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { cn } from "@/lib/utils";
 import { ORDER_STATUSES } from "@/lib/orderStatus";
+import { statusClass } from "@/components/dashboard/StatusBadge";
+import { useServerAction } from "@/components/dashboard/useServerAction";
 import { updateOrderStatus } from "../actions";
 
 export function OrderStatusSelect({ orderId, status }: { orderId: string; status: string }) {
-  const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
+  const { pending, error, run } = useServerAction();
 
   function onChange(next: string) {
     if (next === status) return;
-    setError(null);
-    startTransition(async () => {
-      try {
-        await updateOrderStatus(orderId, next);
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "Có lỗi xảy ra");
-      }
-    });
+    run(() => updateOrderStatus(orderId, next));
   }
 
   return (
     <div className="flex items-center gap-2">
       <select
-        className="h-8 rounded-full border bg-muted px-2.5 text-xs font-medium disabled:opacity-60"
+        className={cn(
+          "h-8 rounded-full border-0 px-2.5 text-xs font-medium disabled:opacity-60",
+          statusClass(status)
+        )}
         value={status}
         disabled={pending}
         onChange={(e) => onChange(e.target.value)}

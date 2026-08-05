@@ -97,12 +97,20 @@ export default async function Page({
     ? allProducts.filter((p) => `${p.code} ${p.name}`.toLowerCase().includes(keyword))
     : allProducts;
 
-  const categories = [...new Set(allProducts.map((p) => p.category).filter(Boolean))] as string[];
-  const materialKinds = [...new Set(allProducts.map((p) => p.material).filter(Boolean))] as string[];
+  const categorySet = new Set<string>();
+  const materialSet = new Set<string>();
+  for (const p of allProducts) {
+    if (p.category) categorySet.add(p.category);
+    if (p.material) materialSet.add(p.material);
+  }
+  const categories = [...categorySet];
+  const materialKinds = [...materialSet];
 
   const variantsByProduct = new Map<string, any[]>();
   for (const v of variantRows) {
-    variantsByProduct.set(v.product_id, [...(variantsByProduct.get(v.product_id) ?? []), v]);
+    const rows = variantsByProduct.get(v.product_id) ?? [];
+    rows.push(v);
+    variantsByProduct.set(v.product_id, rows);
   }
 
   const unitsByProduct = new Map<string, { unit_name: string; conversion_factor: string }[]>();
