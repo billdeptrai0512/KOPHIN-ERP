@@ -1,15 +1,66 @@
+import Link from "next/link";
+import { RefreshCw, Calendar, LayoutGrid, Filter } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { MoneyInput } from "@/components/dashboard/MoneyInput";
+import { Badge } from "@/components/ui/badge";
 import { DataTable } from "@/components/dashboard/DataTable";
-import { StatCard } from "@/components/dashboard/StatCard";
-import { vnd, vndate } from "@/lib/format";
-import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
-import { recordPayment } from "./actions";
+import { ExportButton } from "@/components/dashboard/ExportButton";
+import { SearchBox } from "@/components/dashboard/SearchBox";
+import { cn } from "@/lib/utils";
+import { vnd, vntime, vndate } from "@/lib/format";
+import { PaymentFormDialog } from "./PaymentFormDialog";
 
-export default async function Page() {
+const METHOD_LABEL: Record<string, string> = {
+  cash: "Tiền mặt",
+  bank_transfer: "Chuyển khoản",
+};
+
+const STATUS_LABEL: Record<string, string> = {
+  nhap: "Nháp",
+  hoan_thanh: "Hoàn thành",
+  da_huy: "Đã hủy",
+  da_xoa: "Đã xóa",
+};
+
+// "Đã thu"/"Đã chi" không phải trạng thái riêng mà là phiếu đã hoàn thành lọc
+// theo direction — xem 0023.
+const TABS = [
+  { slug: "all", label: "Tất cả" },
+  { slug: "nhap", label: "Nháp" },
+  { slug: "da_thu", label: "Đã thu" },
+  { slug: "da_chi", label: "Đã chi" },
+  { slug: "da_huy", label: "Đã hủy" },
+  { slug: "da_xoa", label: "Đã xóa" },
+] as const;
+
+const UTILITY_ICONS = [RefreshCw, Calendar, LayoutGrid, Filter];
+
+const HEADERS = [
+  "ID",
+  "Mô tả",
+  "Tạo bởi",
+  "Thẻ",
+  "Số tiền",
+  "Hình thức thanh toán",
+  "Tạo lúc",
+  "Hiệu lực lúc",
+  "Trạng thái",
+];
+
+const matchesTab = (p: any, slug: string) =>
+  slug === "all" ||
+  (slug === "da_thu" && p.status === "hoan_thanh" && p.direction === "thu") ||
+  (slug === "da_chi" && p.status === "hoan_thanh" && p.direction === "chi") ||
+  p.status === slug;
+
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ status?: string; q?: string }>;
+}) {
+  const { status: statusFilter = "all", q = "" } = await searchParams;
   const supabase = await createClient();
+
   const [payments, customers, orders] = await Promise.all([
     supabase
       .from("payments")
@@ -19,82 +70,164 @@ export default async function Page() {
     supabase.from("orders").select("id, code").order("created_at", { ascending: false }),
   ]);
 
-  const thu = (payments.data ?? [])
-    .filter((p) => p.direction === "thu")
-    .reduce((s, p) => s + Number(p.amount), 0);
-  const chi = (payments.data ?? [])
-    .filter((p) => p.direction === "chi")
-    .reduce((s, p) => s + Number(p.amount), 0);
+  const term = q.trim().toLowerCase();
+  const all = (payments.data ?? []).filter(
+    (p: any) =>
+      !term ||
+      `${p.code} ${p.note ?? ""} ${p.customers?.name ?? ""} ${p.orders?.code ?? ""}`
+        .toLowerCase()
+        .includes(term)
+  );
 
-  const today = new Date().toISOString().slice(0, 10);
+  const counts: Record<string, number> = {};
+  for (const t of TABS) counts[t.slug] = 0;
+  for (const p of all) for (const t of TABS) if (matchesTab(p, t.slug)) counts[t.slug]++;
+
+  const rows = all.filter((p: any) => matchesTab(p, statusFilter));
+
+  // Chỉ phiếu đã hoàn thành mới vào sổ quỹ — nháp/huỷ/xoá không động tới tiền.
+  let thu = 0;
+  let chi = 0;
+  for (const p of rows) {
+    if (p.status !== "hoan_thanh") continue;
+    if (p.direction === "thu") thu += Number(p.amount);
+    else chi += Number(p.amount);
+  }
+  // ponytail: chưa có sổ quỹ/kỳ kế toán nên số dư đầu kỳ luôn 0 — tồn cuối kỳ
+  // hiện bằng đúng (tổng thu - tổng chi) của các phiếu đang lọc.
+  const openingBalance = 0;
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <StatCard
-          label="Tổng thu"
-          value={vnd(thu)}
-          icon={<ArrowDownLeft className="h-5 w-5" />}
-          iconClass="bg-secondary/10 text-secondary"
-        />
-        <StatCard
-          label="Tổng chi"
-          value={vnd(chi)}
-          icon={<ArrowUpRight className="h-5 w-5" />}
-          iconClass="bg-destructive/10 text-destructive"
-        />
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-3">
+          <h1 className="shrink-0 text-lg font-semibold whitespace-nowrap">Thu chi</h1>
+          <SearchBox
+            action="/tai-chinh/thu-chi"
+            hidden={{ status: statusFilter === "all" ? "" : statusFilter }}
+            defaultValue={q}
+            placeholder="Mã phiếu / Mô tả / Khách hàng"
+          />
+        </div>
+        <div className="flex gap-2">
+          <Button variant="outline" disabled>
+            Nhập
+          </Button>
+          <ExportButton
+            filename="thu-chi"
+            headers={HEADERS}
+            rows={rows.map((p: any) => [
+              p.code,
+              p.note ?? "",
+              p.created_by ?? "",
+              (p.tags ?? []).join("; "),
+              (p.direction === "chi" ? "-" : "") + p.amount,
+              METHOD_LABEL[p.method] ?? p.method ?? "",
+              vntime(p.created_at),
+              vndate(p.paid_at),
+              STATUS_LABEL[p.status] ?? p.status,
+            ])}
+          />
+          <PaymentFormDialog customers={customers.data ?? []} orders={orders.data ?? []} />
+        </div>
       </div>
 
-      <form
-        action={recordPayment}
-        className="grid grid-cols-2 items-end gap-2 rounded-xl border bg-card p-4 md:grid-cols-4 xl:grid-cols-7"
-      >
-        <select name="direction" required className="h-9 rounded-md border bg-transparent px-3 text-sm">
-          <option value="thu">Thu</option>
-          <option value="chi">Chi</option>
-        </select>
-        <select name="customer_id" className="h-9 rounded-md border bg-transparent px-3 text-sm">
-          <option value="">— Khách hàng —</option>
-          {(customers.data ?? []).map((c: any) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
+      <div className="flex items-center justify-between border-b pb-2">
+        <span className="border-b-2 border-primary px-1 pb-2 text-sm font-medium text-primary">
+          Thu chi
+        </span>
+        <div className="flex gap-1 text-muted-foreground/50">
+          {UTILITY_ICONS.map((Icon, i) => (
+            <button key={i} type="button" disabled className="rounded p-1.5">
+              <Icon className="h-4 w-4" />
+            </button>
           ))}
-        </select>
-        <select name="order_id" className="h-9 rounded-md border bg-transparent px-3 text-sm">
-          <option value="">— Đơn hàng —</option>
-          {(orders.data ?? []).map((o: any) => (
-            <option key={o.id} value={o.id}>
-              {o.code}
-            </option>
-          ))}
-        </select>
-        <MoneyInput name="amount" />
-        <select name="method" className="h-9 rounded-md border bg-transparent px-3 text-sm">
-          <option value="cash">Tiền mặt</option>
-          <option value="bank_transfer">Chuyển khoản</option>
-        </select>
-        <Input name="paid_at" type="date" defaultValue={today} />
-        <Button type="submit">Ghi phiếu</Button>
-      </form>
+        </div>
+      </div>
+
+      <div className="flex gap-1 overflow-x-auto rounded-lg bg-muted p-1">
+        {TABS.map((t) => (
+          <Link
+            key={t.slug}
+            href={`/tai-chinh/thu-chi?${new URLSearchParams({
+              ...(t.slug === "all" ? {} : { status: t.slug }),
+              ...(q ? { q } : {}),
+            })}`}
+            className={cn(
+              "shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
+              statusFilter === t.slug
+                ? "bg-card text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            {t.label} <span className="text-xs text-muted-foreground">{counts[t.slug] ?? 0}</span>
+          </Link>
+        ))}
+      </div>
 
       <DataTable
-        headers={["Loại", "Khách hàng", "Đơn", "Số tiền", "Hình thức", "Ngày", "Ghi chú"]}
-        rows={(payments.data ?? []).map((p: any) => [
-          p.direction === "thu" ? (
-            <span key="d" className="font-medium text-secondary">Thu</span>
+        stickyLastColumn
+        headers={HEADERS}
+        rows={rows.map((p: any) => [
+          <span key="c" className="font-medium text-primary">
+            {p.code}
+          </span>,
+          p.note || p.orders?.code || p.customers?.name || "—",
+          p.created_by ?? "—",
+          (p.tags ?? []).length ? (
+            <span key="t" className="flex flex-wrap gap-1">
+              {(p.tags as string[]).map((t) => (
+                <Badge key={t} variant="outline">
+                  {t}
+                </Badge>
+              ))}
+            </span>
           ) : (
-            <span key="d" className="font-medium text-destructive">Chi</span>
+            "—"
           ),
-          p.customers?.name ?? "—",
-          p.orders?.code ?? "—",
-          vnd(p.amount),
-          p.method === "cash" ? "Tiền mặt" : p.method === "bank_transfer" ? "Chuyển khoản" : "—",
+          <span key="a" className={p.direction === "thu" ? "text-secondary" : "text-destructive"}>
+            {p.direction === "chi" ? `-${vnd(p.amount)}` : vnd(p.amount)}
+          </span>,
+          METHOD_LABEL[p.method] ?? p.method ?? "—",
+          vntime(p.created_at),
           vndate(p.paid_at),
-          p.note ?? "—",
+          <Badge
+            key="s"
+            variant="outline"
+            className={
+              p.status === "hoan_thanh"
+                ? p.direction === "thu"
+                  ? "text-secondary"
+                  : "text-amber-600"
+                : p.status === "nhap"
+                  ? "text-muted-foreground"
+                  : "text-destructive"
+            }
+          >
+            {p.status === "hoan_thanh"
+              ? p.direction === "thu"
+                ? "Đã thu"
+                : "Đã chi"
+              : (STATUS_LABEL[p.status] ?? p.status)}
+          </Badge>,
         ])}
         empty="Chưa có phiếu thu chi"
       />
+
+      <div className="flex flex-wrap gap-x-6 gap-y-1 rounded-xl border bg-card px-4 py-2.5 text-sm">
+        <span>
+          Số dư đầu kỳ: <span className="font-medium">{vnd(openingBalance)}</span>
+        </span>
+        <span>
+          Tổng thu: <span className="font-medium text-secondary">{vnd(thu)}</span>
+        </span>
+        <span>
+          Tổng chi: <span className="font-medium text-destructive">{vnd(chi)}</span>
+        </span>
+        <span>
+          Tồn cuối kỳ: <span className="font-medium">{vnd(openingBalance + thu - chi)}</span>
+        </span>
+      </div>
     </div>
   );
 }

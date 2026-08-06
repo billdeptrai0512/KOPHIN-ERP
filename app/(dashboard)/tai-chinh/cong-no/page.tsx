@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { DataTable } from "@/components/dashboard/DataTable";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ExportButton } from "@/components/dashboard/ExportButton";
 import { cn } from "@/lib/utils";
 import { vnd, vndate } from "@/lib/format";
 import { DebtFormDialog } from "./DebtFormDialog";
@@ -17,6 +18,23 @@ const STATUSES = [
 const STATUS_LABEL: Record<string, string> = Object.fromEntries(STATUSES.map((s) => [s.slug, s.label]));
 const STATUS_CLASS: Record<string, string> = Object.fromEntries(STATUSES.map((s) => [s.slug, s.cls]));
 const TABS = [{ slug: "all", label: "Tất cả" }, ...STATUSES] as const;
+
+const HEADERS = [
+  "ID",
+  "Tên",
+  "Mô tả",
+  "Mã đơn hàng / Mã phiếu nhập",
+  "Loại công nợ",
+  "Link public",
+  "Ngày đến hạn",
+  "Tổng công nợ",
+  "Đã trả / thu",
+  "Nhà cung cấp",
+  "Số điện thoại",
+  "Khách hàng",
+  "Người tạo",
+  "Trạng thái",
+];
 
 export default async function Page({
   searchParams,
@@ -41,6 +59,17 @@ export default async function Page({
   for (const d of all) counts[d.status] = (counts[d.status] ?? 0) + 1;
   const rows = statusFilter === "all" ? all : all.filter((d: any) => d.status === statusFilter);
 
+  // Công nợ đã huỷ không còn là nghĩa vụ nên không cộng vào tổng; còn lại tính
+  // phần chưa tất toán (tổng - đã trả/thu), khớp 2 số ở chân bảng Pancake.
+  let receivable = 0;
+  let payable = 0;
+  for (const d of rows) {
+    if (d.status === "da_huy") continue;
+    const outstanding = Number(d.total_amount) - Number(d.paid_amount);
+    if (d.kind === "phai_thu") receivable += outstanding;
+    else payable += outstanding;
+  }
+
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
@@ -49,9 +78,26 @@ export default async function Page({
           <Button variant="outline" disabled>
             Nhập
           </Button>
-          <Button variant="outline" disabled>
-            Xuất
-          </Button>
+          <ExportButton
+            filename="cong-no"
+            headers={HEADERS}
+            rows={rows.map((d: any) => [
+              d.code,
+              d.name,
+              d.description ?? "",
+              d.ref_code ?? "",
+              KIND_LABEL[d.kind] ?? d.kind,
+              "",
+              vndate(d.due_date),
+              d.total_amount,
+              d.paid_amount,
+              d.suppliers?.name ?? "",
+              d.suppliers?.phone ?? d.customers?.phone ?? "",
+              d.customers?.name ?? "",
+              d.created_by ?? "",
+              STATUS_LABEL[d.status] ?? d.status,
+            ])}
+          />
           <DebtFormDialog suppliers={suppliers.data ?? []} customers={customers.data ?? []} />
         </div>
       </div>
@@ -72,22 +118,7 @@ export default async function Page({
       </div>
 
       <DataTable
-        headers={[
-          "ID",
-          "Tên",
-          "Mô tả",
-          "Mã đơn hàng / Mã phiếu nhập",
-          "Loại công nợ",
-          "Link public",
-          "Ngày đến hạn",
-          "Tổng công nợ",
-          "Đã trả / thu",
-          "Nhà cung cấp",
-          "Số điện thoại",
-          "Khách hàng",
-          "Người tạo",
-          "Trạng thái",
-        ]}
+        headers={HEADERS}
         rows={rows.map((d: any) => [
           <span key="c" className="font-medium text-primary">
             {d.code}
@@ -110,6 +141,15 @@ export default async function Page({
         ])}
         empty="Trống"
       />
+
+      <div className="flex flex-wrap gap-x-6 gap-y-1 rounded-xl border bg-card px-4 py-2.5 text-sm">
+        <span>
+          Tổng công nợ phải thu: <span className="font-medium text-secondary">{vnd(receivable)}</span>
+        </span>
+        <span>
+          Tổng công nợ phải trả: <span className="font-medium text-destructive">{vnd(payable)}</span>
+        </span>
+      </div>
     </div>
   );
 }
