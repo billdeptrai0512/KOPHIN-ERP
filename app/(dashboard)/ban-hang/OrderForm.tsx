@@ -34,6 +34,7 @@ import { cn } from "@/lib/utils";
 import { vnd } from "@/lib/format";
 import { ORDER_STATUSES } from "@/lib/orderStatus";
 import { Row } from "@/components/dashboard/Row";
+import type { CustomerPick } from "@/lib/customer-picks";
 import type { Draft } from "./types";
 import { saveOrder } from "./actions";
 import { updateOrder } from "../don-hang/actions";
@@ -54,6 +55,7 @@ export function OrderForm({
   onChange,
   products,
   staff,
+  customers,
   orderId,
   currentStatus,
   onSaved,
@@ -62,6 +64,7 @@ export function OrderForm({
   onChange: (next: Draft) => void;
   products: Product[];
   staff: Staff[];
+  customers: CustomerPick[];
   // Có orderId = đang sửa đơn cũ trong modal (/don-hang) chứ không phải tạo
   // đơn mới ở trang /ban-hang: lưu bằng updateOrder, footer dính đáy modal
   // thay vì đáy viewport, và nút lưu chính giữ nguyên trạng thái hiện tại.
@@ -152,8 +155,8 @@ export function OrderForm({
 
         <div className="space-y-4">
           <InfoPanel draft={draft} patch={patch} staff={staff} />
-          <CustomerPanel draft={draft} patch={patch} />
-          <ReceivingPanel draft={draft} patch={patch} />
+          <CustomerPanel draft={draft} patch={patch} customers={customers} />
+          <ReceivingPanel draft={draft} patch={patch} customers={customers} />
           <ShippingPanel draft={draft} patch={patch} />
         </div>
       </div>
@@ -537,33 +540,168 @@ function StaffSelect({
   );
 }
 
-function CustomerPanel({ draft, patch }: { draft: Draft; patch: (p: Partial<Draft>) => void }) {
+function CustomerPanel({
+  draft,
+  patch,
+  customers,
+}: {
+  draft: Draft;
+  patch: (p: Partial<Draft>) => void;
+  customers: CustomerPick[];
+}) {
+  const [query, setQuery] = useState<string | null>(null);
+  const selected = customers.find((c) => c.id === draft.customerId);
+
+  // Gõ vào ô tên/SĐT là tìm khách có sẵn; chỉ khi bấm chọn mới gắn customerId.
+  // Gõ tay tiếp thì bỏ liên kết — nếu không, sửa tên khách A sẽ âm thầm ghi đè
+  // hồ sơ khách A trong khi người dùng tưởng đang nhập khách mới.
+  const matches =
+    query === null || query.trim() === ""
+      ? []
+      : customers
+          .filter((c) => `${c.name} ${c.phone}`.toLowerCase().includes(query.trim().toLowerCase()))
+          .slice(0, 6);
+
+  function pick(c: CustomerPick) {
+    patch({
+      customerId: c.id,
+      customerName: c.name,
+      customerPhone: c.phone,
+      customerEmail: c.email,
+    });
+    setQuery(null);
+  }
+
+  function typeName(value: string) {
+    setQuery(value);
+    patch({ customerName: value, customerId: "" });
+  }
+
   return (
-    <Panel title="Khách hàng">
+    <Panel
+      title="Khách hàng"
+      action={
+        selected ? (
+          <button
+            type="button"
+            onClick={() => patch({ customerId: "", customerName: "", customerPhone: "", customerEmail: "" })}
+            className="text-xs text-muted-foreground hover:text-destructive"
+          >
+            Bỏ chọn
+          </button>
+        ) : undefined
+      }
+    >
       <div className="space-y-2">
         <div className="grid grid-cols-2 gap-2">
-          <Input placeholder="Tên khách hàng *" value={draft.customerName} onChange={(e) => patch({ customerName: e.target.value })} />
-          <Input placeholder="SĐT" value={draft.customerPhone} onChange={(e) => patch({ customerPhone: e.target.value })} />
+          <div className="relative">
+            <Input
+              placeholder="Tên khách hàng *"
+              value={draft.customerName}
+              onChange={(e) => typeName(e.target.value)}
+              onBlur={() => setTimeout(() => setQuery(null), 150)}
+            />
+            {matches.length > 0 && (
+              <div className="absolute z-20 mt-1 w-full divide-y overflow-hidden rounded-lg border bg-card shadow-lg">
+                {matches.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => pick(c)}
+                    className="block w-full px-3 py-2 text-left text-sm hover:bg-muted"
+                  >
+                    <span className="block font-medium">{c.name}</span>
+                    <span className="block text-xs text-muted-foreground">
+                      {c.phone || "Chưa có SĐT"}
+                      {c.addresses.length > 0 && ` · ${c.addresses.length} địa chỉ`}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          <Input
+            placeholder="SĐT"
+            value={draft.customerPhone}
+            onChange={(e) => patch({ customerPhone: e.target.value })}
+          />
         </div>
-        <Input placeholder="Địa chỉ email" value={draft.customerEmail} onChange={(e) => patch({ customerEmail: e.target.value })} />
+        <Input
+          placeholder="Địa chỉ email"
+          value={draft.customerEmail}
+          onChange={(e) => patch({ customerEmail: e.target.value })}
+        />
+        {selected && (
+          <p className="text-xs text-secondary">
+            Đã liên kết khách có sẵn — đơn này cộng vào lịch sử mua và công nợ của họ.
+          </p>
+        )}
       </div>
     </Panel>
   );
 }
 
-function ReceivingPanel({ draft, patch }: { draft: Draft; patch: (p: Partial<Draft>) => void }) {
+function ReceivingPanel({
+  draft,
+  patch,
+  customers,
+}: {
+  draft: Draft;
+  patch: (p: Partial<Draft>) => void;
+  customers: CustomerPick[];
+}) {
+  const selected = customers.find((c) => c.id === draft.customerId);
+  const saved = selected?.addresses ?? [];
+
   return (
-    <Panel title="Nhận hàng">
+    <Panel
+      title="Nhận hàng"
+      action={
+        saved.length > 0 ? (
+          <select
+            className="h-8 w-32 truncate rounded-lg border border-input bg-muted px-2 text-sm"
+            value=""
+            onChange={(e) => {
+              const a = saved[Number(e.target.value)];
+              if (!a) return;
+              patch({
+                recipientAddress: a.address,
+                recipientName: a.name || draft.recipientName,
+                recipientPhone: a.phone || draft.recipientPhone,
+              });
+            }}
+          >
+            <option value="">Địa chỉ cũ</option>
+            {saved.map((a, i) => (
+              <option key={a.address} value={i}>
+                {a.address}
+              </option>
+            ))}
+          </select>
+        ) : undefined
+      }
+    >
       <div className="space-y-2">
         <FieldRow label="Dự kiến nhận hàng" wide>
           <Input type="date" value={draft.expectedDeliveryAt} onChange={(e) => patch({ expectedDeliveryAt: e.target.value })} />
         </FieldRow>
+        {/* Bỏ trống thì giao cho chính khách hàng — placeholder cho thấy giá trị
+            sẽ dùng, khỏi bắt nhập lại tên/SĐT vừa gõ ở panel Khách hàng. */}
         <div className="grid grid-cols-2 gap-2">
-          <Input placeholder="Tên người nhận" value={draft.recipientName} onChange={(e) => patch({ recipientName: e.target.value })} />
-          <Input placeholder="Số điện thoại" value={draft.recipientPhone} onChange={(e) => patch({ recipientPhone: e.target.value })} />
+          <Input
+            placeholder={draft.customerName || "Tên người nhận"}
+            value={draft.recipientName}
+            onChange={(e) => patch({ recipientName: e.target.value })}
+          />
+          <Input
+            placeholder={draft.customerPhone || "Số điện thoại"}
+            value={draft.recipientPhone}
+            onChange={(e) => patch({ recipientPhone: e.target.value })}
+          />
         </div>
         <Input
-          placeholder="Địa chỉ chi tiết"
+          placeholder={selected?.address || "Địa chỉ chi tiết"}
           value={draft.recipientAddress}
           onChange={(e) => patch({ recipientAddress: e.target.value })}
         />

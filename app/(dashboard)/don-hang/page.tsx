@@ -18,6 +18,7 @@ import { ExportButton } from "@/components/dashboard/ExportButton";
 import { SearchBox } from "@/components/dashboard/SearchBox";
 import { ALL_ORDER_STATUSES, SHIPPING_LABEL, countOrdersByStatus } from "@/lib/orderStatus";
 import { buildStockByProduct } from "@/lib/product-picks";
+import { buildCustomerPicks } from "@/lib/customer-picks";
 import { RowLink } from "@/components/dashboard/RowLink";
 import { cn } from "@/lib/utils";
 import { vnd, vndate, vntime } from "@/lib/format";
@@ -50,7 +51,7 @@ export default async function Page({
   // products/lots/staff phục vụ modal sửa đơn (mở lại form bán hàng ngay trên
   // danh sách), order_items lấy thêm unit_price/product_id để dựng lại các
   // dòng hàng — xem draftFromOrder.
-  const [{ data: orders }, productRes, lotRes, staffRes] = await Promise.all([
+  const [{ data: orders }, productRes, lotRes, staffRes, customerRes] = await Promise.all([
     supabase
       .from("orders")
       .select(
@@ -64,6 +65,7 @@ export default async function Page({
       .order("name"),
     supabase.from("product_lots").select("product_id, quantity_remaining"),
     supabase.from("v_staff").select("id, email").order("email"),
+    supabase.from("customers").select("id, name, phone, email, address").order("name"),
   ]);
 
   const stockByProduct = buildStockByProduct(lotRes.data ?? []);
@@ -72,6 +74,7 @@ export default async function Page({
     stock: stockByProduct.get(p.id) ?? 0,
   }));
   const staff = staffRes.data ?? [];
+  const customerPicks = buildCustomerPicks(customerRes.data ?? [], orders ?? []);
 
   // Tìm theo mã đơn / khách hàng / SĐT / ghi chú nội bộ, áp trước khi đếm tab
   // để số trên tab khớp với bảng đang hiển thị (cùng kỹ thuật với kiểm kho).
@@ -197,6 +200,7 @@ export default async function Page({
             items={rowsWithProducts[i].o.order_items ?? []}
             products={products}
             staff={staff}
+            customers={customerPicks}
           >
             {row}
           </OrderEditDialog>

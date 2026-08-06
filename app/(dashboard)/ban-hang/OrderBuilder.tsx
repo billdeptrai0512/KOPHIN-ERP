@@ -5,6 +5,7 @@ import { Plus, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { emptyDraft, type Draft } from "./types";
 import { OrderForm } from "./OrderForm";
+import type { CustomerPick } from "@/lib/customer-picks";
 
 type Product = {
   id: string;
@@ -20,10 +21,12 @@ type Staff = { id: string; email: string | null };
 export function OrderBuilder({
   products,
   staff,
+  customers,
   currentUserId,
 }: {
   products: Product[];
   staff: Staff[];
+  customers: CustomerPick[];
   currentUserId: string;
 }) {
   const [drafts, setDrafts] = useState<Draft[]>([emptyDraft(currentUserId)]);
@@ -86,6 +89,7 @@ export function OrderBuilder({
         onChange={(next) => updateDraft(activeIndex, next)}
         products={products}
         staff={staff}
+        customers={customers}
       />
     </div>
   );

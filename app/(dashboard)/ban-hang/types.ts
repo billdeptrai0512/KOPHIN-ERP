@@ -31,6 +31,9 @@ export type Draft = {
   careStaffId: string;
   tags: string[];
 
+  // customerId != "" nghĩa là đã chọn khách có sẵn (không phải gõ tay tên
+  // trùng) — RPC ưu tiên id này thay vì dò theo SĐT, xem 0024.
+  customerId: string;
   customerName: string;
   customerPhone: string;
   customerEmail: string;
@@ -64,6 +67,7 @@ export function emptyDraft(defaultStaffId: string): Draft {
     assignedStaffId: defaultStaffId,
     careStaffId: "",
     tags: [],
+    customerId: "",
     customerName: "",
     customerPhone: "",
     customerEmail: "",
@@ -122,6 +126,7 @@ export function draftFromOrder(
     assignedStaffId: order.assigned_staff_id ?? "",
     careStaffId: order.care_staff_id ?? "",
     tags: order.tags ?? [],
+    customerId: order.customer_id ?? "",
     customerName: order.customers?.name ?? "",
     customerPhone: order.customers?.phone ?? "",
     customerEmail: order.customers?.email ?? "",

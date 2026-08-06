@@ -11,6 +11,7 @@ import {
 import { StatusBadge } from "@/components/dashboard/StatusBadge";
 import { OrderForm } from "../ban-hang/OrderForm";
 import { draftFromOrder, type Draft } from "../ban-hang/types";
+import type { CustomerPick } from "@/lib/customer-picks";
 
 type Product = {
   id: string;
@@ -31,12 +32,14 @@ export function OrderEditDialog({
   items,
   products,
   staff,
+  customers,
   children,
 }: {
   order: Record<string, any>;
   items: Record<string, any>[];
   products: Product[];
   staff: Staff[];
+  customers: CustomerPick[];
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -66,6 +69,7 @@ export function OrderEditDialog({
               onChange={setDraft}
               products={products}
               staff={staff}
+              customers={customers}
               orderId={order.id}
               currentStatus={order.status}
               onSaved={() => setOpen(false)}
