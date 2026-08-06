@@ -35,20 +35,18 @@ import { vnd } from "@/lib/format";
 import { ORDER_STATUSES } from "@/lib/orderStatus";
 import { Row } from "@/components/dashboard/Row";
 import type { CustomerPick } from "@/lib/customer-picks";
-import type { Draft } from "./types";
+import type { CartLine, Draft, OrderProduct, StaffOption } from "./types";
 import { saveOrder } from "./actions";
 import { updateOrder } from "../don-hang/actions";
 
-type Product = {
-  id: string;
-  code: string;
-  name: string;
-  unit: string;
-  sale_price: number | null;
-  allow_negative_stock: boolean;
-  stock: number;
-};
-type Staff = { id: string; email: string | null };
+// Luật chặn lưu của 1 dòng hàng. Cảnh báo đỏ dưới từng dòng và lỗi lúc bấm Lưu
+// phải dùng chung luật này, nếu không sẽ có dòng đỏ mà vẫn lưu được (hoặc
+// ngược lại).
+function lineIssue(l: CartLine, product?: OrderProduct): "qty" | "stock" | null {
+  if (!(l.quantity > 0)) return "qty";
+  if (product && !product.allow_negative_stock && l.quantity > product.stock) return "stock";
+  return null;
+}
 
 export function OrderForm({
   draft,
@@ -62,8 +60,8 @@ export function OrderForm({
 }: {
   draft: Draft;
   onChange: (next: Draft) => void;
-  products: Product[];
-  staff: Staff[];
+  products: OrderProduct[];
+  staff: StaffOption[];
   customers: CustomerPick[];
   // Có orderId = đang sửa đơn cũ trong modal (/don-hang) chứ không phải tạo
   // đơn mới ở trang /ban-hang: lưu bằng updateOrder, footer dính đáy modal
@@ -86,13 +84,11 @@ export function OrderForm({
   const remaining = totalDue - (draft.cashReceived + draft.bankTransferAmount);
 
   const productById = new Map(products.map((p) => [p.id, p]));
-  const blockingLine = draft.lines.find((l) => {
-    if (!(l.quantity > 0)) return true;
-    const product = productById.get(l.product_id);
-    return !!product && !product.allow_negative_stock && l.quantity > product.stock;
-  });
+  const blocking = draft.lines
+    .map((l) => ({ line: l, issue: lineIssue(l, productById.get(l.product_id)) }))
+    .find((x) => x.issue);
 
-  function addProduct(p: Product) {
+  function addProduct(p: OrderProduct) {
     patch({
       lines: [
         ...draft.lines,
@@ -117,11 +113,11 @@ export function OrderForm({
 
   function save(status: (typeof ORDER_STATUSES)[number]["slug"]) {
     setError(null);
-    if (blockingLine) {
+    if (blocking) {
       setError(
-        !(blockingLine.quantity > 0)
-          ? `Số lượng "${blockingLine.product_name}" phải lớn hơn 0`
-          : `"${blockingLine.product_name}" vượt tồn kho hiện có`
+        blocking.issue === "qty"
+          ? `Số lượng "${blocking.line.product_name}" phải lớn hơn 0`
+          : `"${blocking.line.product_name}" vượt tồn kho hiện có`
       );
       return;
     }
@@ -211,9 +207,9 @@ function ProductPanel({
   onUpdateLine,
   onRemoveLine,
 }: {
-  products: Product[];
+  products: OrderProduct[];
   lines: Draft["lines"];
-  onAdd: (p: Product) => void;
+  onAdd: (p: OrderProduct) => void;
   onUpdateLine: (i: number, p: Partial<Draft["lines"][number]>) => void;
   onRemoveLine: (i: number) => void;
 }) {
@@ -270,8 +266,7 @@ function ProductPanel({
         )}
         {lines.map((l, i) => {
           const product = byId.get(l.product_id);
-          const overStock = !!product && !product.allow_negative_stock && l.quantity > product.stock;
-          const invalidQty = !(l.quantity > 0);
+          const issue = lineIssue(l, product);
           return (
             <div key={i} className="rounded-lg border p-2">
               <div className="flex items-center gap-2">
@@ -281,7 +276,7 @@ function ProductPanel({
                   onChange={(v) => onUpdateLine(i, { quantity: v })}
                   suffix={l.unit}
                   min={0.001}
-                  invalid={overStock || invalidQty}
+                  invalid={!!issue}
                   className="w-32"
                 />
                 <span className="text-sm text-muted-foreground">x</span>
@@ -296,10 +291,10 @@ function ProductPanel({
                   <Trash2 className="h-4 w-4" />
                 </button>
               </div>
-              {invalidQty && (
+              {issue === "qty" && (
                 <p className="mt-1 text-xs text-destructive">Số lượng phải lớn hơn 0</p>
               )}
-              {!invalidQty && overStock && (
+              {issue === "stock" && (
                 <p className="mt-1 text-xs text-destructive">
                   Vượt tồn kho (còn {product!.stock} {l.unit})
                 </p>
@@ -471,7 +466,7 @@ function InfoPanel({
 }: {
   draft: Draft;
   patch: (p: Partial<Draft>) => void;
-  staff: Staff[];
+  staff: StaffOption[];
 }) {
   return (
     <Panel title="Thông tin">
@@ -519,7 +514,7 @@ function StaffSelect({
   placeholder,
   onChange,
 }: {
-  staff: Staff[];
+  staff: StaffOption[];
   value: string;
   placeholder: string;
   onChange: (v: string) => void;

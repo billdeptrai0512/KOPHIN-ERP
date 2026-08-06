@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -6,7 +5,7 @@ import { DataTable } from "@/components/dashboard/DataTable";
 import { ExportButton } from "@/components/dashboard/ExportButton";
 import { SearchBox } from "@/components/dashboard/SearchBox";
 import { RowLink } from "@/components/dashboard/RowLink";
-import { cn } from "@/lib/utils";
+import { FilterPills, pillHref } from "@/components/dashboard/FilterPills";
 import { num, vnd, vndate, vntime } from "@/lib/format";
 import { CustomerFormDialog } from "./CustomerFormDialog";
 
@@ -15,6 +14,8 @@ const TYPES = [
   { slug: "ban_si", label: "Bán sỉ" },
   { slug: "ban_le", label: "Bán lẻ" },
 ] as const;
+
+const statusLabel = (s: string) => (s === "active" ? "Đang hoạt động" : "Ngừng hoạt động");
 
 const HEADERS = [
   "Tên khách hàng",
@@ -79,25 +80,13 @@ export default async function Page({
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-3">
-          <div className="flex w-fit shrink-0 gap-1 rounded-lg bg-muted p-1 whitespace-nowrap">
-            {TYPES.map((t) => (
-              <Link
-                key={t.slug}
-                href={`/khach-hang?${new URLSearchParams({
-                  ...(t.slug === "all" ? {} : { type: t.slug }),
-                  ...(q ? { q } : {}),
-                })}`}
-                className={cn(
-                  "rounded-md px-4 py-1.5 text-sm font-medium transition-colors",
-                  typeFilter === t.slug
-                    ? "bg-card text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                {t.label} <span className="text-xs text-muted-foreground">{counts[t.slug] ?? 0}</span>
-              </Link>
-            ))}
-          </div>
+          <FilterPills
+            variant="segmented"
+            pills={TYPES}
+            active={typeFilter}
+            href={(slug) => pillHref("/khach-hang", "type", slug, q ? { q } : {})}
+            count={(slug) => counts[slug] ?? 0}
+          />
           <SearchBox
             action="/khach-hang"
             hidden={{ type: typeFilter === "all" ? "" : typeFilter }}
@@ -114,7 +103,7 @@ export default async function Page({
             headers={HEADERS}
             rows={rows.map((c: any) => [
               c.name,
-              c.status === "active" ? "Đang hoạt động" : "Ngừng hoạt động",
+              statusLabel(c.status),
               c.level ?? "",
               staffEmail.get(c.assigned_staff_id ?? "") ?? "",
               vndate(c.birthday),
@@ -150,7 +139,7 @@ export default async function Page({
             variant="outline"
             className={c.status === "active" ? "text-secondary" : "text-muted-foreground"}
           >
-            {c.status === "active" ? "Đang hoạt động" : "Ngừng hoạt động"}
+            {statusLabel(c.status)}
           </Badge>,
           c.level || "—",
           staffEmail.get(c.assigned_staff_id ?? "") ?? "—",

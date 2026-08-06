@@ -20,7 +20,7 @@ import { ALL_ORDER_STATUSES, SHIPPING_LABEL, countOrdersByStatus } from "@/lib/o
 import { buildStockByProduct } from "@/lib/product-picks";
 import { buildCustomerPicks } from "@/lib/customer-picks";
 import { RowLink } from "@/components/dashboard/RowLink";
-import { cn } from "@/lib/utils";
+import { FilterPills, pillHref } from "@/components/dashboard/FilterPills";
 import { vnd, vndate, vntime } from "@/lib/format";
 import { OrderEditDialog } from "./OrderEditDialog";
 
@@ -170,25 +170,12 @@ export default async function Page({
         </div>
       </div>
 
-      <div className="flex gap-1 overflow-x-auto rounded-lg bg-muted p-1">
-        {pills.map((p) => (
-          <Link
-            key={p.slug}
-            href={`/don-hang?${new URLSearchParams({
-              ...(p.slug === "all" ? {} : { status: p.slug }),
-              ...(q ? { q } : {}),
-            })}`}
-            className={cn(
-              "shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
-              statusFilter === p.slug
-                ? "bg-card text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            {p.label} <span className="text-xs text-muted-foreground">{counts[p.slug] ?? 0}</span>
-          </Link>
-        ))}
-      </div>
+      <FilterPills
+        pills={pills}
+        active={statusFilter}
+        href={(slug) => pillHref("/don-hang", "status", slug, q ? { q } : {})}
+        count={(slug) => counts[slug] ?? 0}
+      />
 
       <DataTable
         stickyLastColumn

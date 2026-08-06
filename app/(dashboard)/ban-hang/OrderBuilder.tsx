@@ -3,20 +3,9 @@
 import { useState } from "react";
 import { Plus, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { emptyDraft, type Draft } from "./types";
+import { emptyDraft, type Draft, type OrderProduct, type StaffOption } from "./types";
 import { OrderForm } from "./OrderForm";
 import type { CustomerPick } from "@/lib/customer-picks";
-
-type Product = {
-  id: string;
-  code: string;
-  name: string;
-  unit: string;
-  sale_price: number | null;
-  allow_negative_stock: boolean;
-  stock: number;
-};
-type Staff = { id: string; email: string | null };
 
 export function OrderBuilder({
   products,
@@ -24,8 +13,8 @@ export function OrderBuilder({
   customers,
   currentUserId,
 }: {
-  products: Product[];
-  staff: Staff[];
+  products: OrderProduct[];
+  staff: StaffOption[];
   customers: CustomerPick[];
   currentUserId: string;
 }) {

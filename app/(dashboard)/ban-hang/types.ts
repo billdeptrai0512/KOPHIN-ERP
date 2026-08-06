@@ -1,5 +1,20 @@
 import type { OrderStatusSlug } from "@/lib/orderStatus";
 
+// Sản phẩm/nhân viên đúng shape mà form bán hàng cần — dùng chung cho
+// OrderBuilder (tạo đơn), OrderForm và OrderEditDialog (sửa đơn) để 3 chỗ khỏi
+// khai báo lệch nhau.
+export type OrderProduct = {
+  id: string;
+  code: string;
+  name: string;
+  unit: string;
+  sale_price: number | null;
+  allow_negative_stock: boolean;
+  stock: number;
+};
+
+export type StaffOption = { id: string; email: string | null };
+
 export type CartLine = {
   product_id: string;
   product_name: string;

@@ -10,19 +10,13 @@ import {
 } from "@/components/ui/dialog";
 import { StatusBadge } from "@/components/dashboard/StatusBadge";
 import { OrderForm } from "../ban-hang/OrderForm";
-import { draftFromOrder, type Draft } from "../ban-hang/types";
+import {
+  draftFromOrder,
+  type Draft,
+  type OrderProduct,
+  type StaffOption,
+} from "../ban-hang/types";
 import type { CustomerPick } from "@/lib/customer-picks";
-
-type Product = {
-  id: string;
-  code: string;
-  name: string;
-  unit: string;
-  sale_price: number | null;
-  allow_negative_stock: boolean;
-  stock: number;
-};
-type Staff = { id: string; email: string | null };
 
 // Bấm vào dòng đơn là mở lại đúng form bán hàng với dữ liệu đơn đó (giống
 // Pancake) thay vì sang một trang chi tiết chỉ để xem. Dialog của Radix chỉ
@@ -37,8 +31,8 @@ export function OrderEditDialog({
 }: {
   order: Record<string, any>;
   items: Record<string, any>[];
-  products: Product[];
-  staff: Staff[];
+  products: OrderProduct[];
+  staff: StaffOption[];
   customers: CustomerPick[];
   children: React.ReactNode;
 }) {

@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { RefreshCw, Calendar, LayoutGrid, Filter } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { Button } from "@/components/ui/button";
@@ -6,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { DataTable } from "@/components/dashboard/DataTable";
 import { ExportButton } from "@/components/dashboard/ExportButton";
 import { SearchBox } from "@/components/dashboard/SearchBox";
-import { cn } from "@/lib/utils";
+import { FilterPills, pillHref } from "@/components/dashboard/FilterPills";
 import { vnd, vntime, vndate } from "@/lib/format";
 import { PaymentFormDialog } from "./PaymentFormDialog";
 
@@ -46,6 +45,19 @@ const HEADERS = [
   "Hiệu lực lúc",
   "Trạng thái",
 ];
+
+// Phiếu hoàn thành hiện thẳng "Đã thu"/"Đã chi" theo direction thay vì
+// "Hoàn thành" chung chung, giống cột Trạng thái của Pancake.
+const statusBadge = (p: any): { label: string; cls: string } => {
+  if (p.status === "hoan_thanh")
+    return p.direction === "thu"
+      ? { label: "Đã thu", cls: "text-secondary" }
+      : { label: "Đã chi", cls: "text-amber-600" };
+  return {
+    label: STATUS_LABEL[p.status] ?? p.status,
+    cls: p.status === "nhap" ? "text-muted-foreground" : "text-destructive",
+  };
+};
 
 const matchesTab = (p: any, slug: string) =>
   slug === "all" ||
@@ -145,25 +157,12 @@ export default async function Page({
         </div>
       </div>
 
-      <div className="flex gap-1 overflow-x-auto rounded-lg bg-muted p-1">
-        {TABS.map((t) => (
-          <Link
-            key={t.slug}
-            href={`/tai-chinh/thu-chi?${new URLSearchParams({
-              ...(t.slug === "all" ? {} : { status: t.slug }),
-              ...(q ? { q } : {}),
-            })}`}
-            className={cn(
-              "shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
-              statusFilter === t.slug
-                ? "bg-card text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            {t.label} <span className="text-xs text-muted-foreground">{counts[t.slug] ?? 0}</span>
-          </Link>
-        ))}
-      </div>
+      <FilterPills
+        pills={TABS}
+        active={statusFilter}
+        href={(slug) => pillHref("/tai-chinh/thu-chi", "status", slug, q ? { q } : {})}
+        count={(slug) => counts[slug] ?? 0}
+      />
 
       <DataTable
         stickyLastColumn
@@ -191,24 +190,8 @@ export default async function Page({
           METHOD_LABEL[p.method] ?? p.method ?? "—",
           vntime(p.created_at),
           vndate(p.paid_at),
-          <Badge
-            key="s"
-            variant="outline"
-            className={
-              p.status === "hoan_thanh"
-                ? p.direction === "thu"
-                  ? "text-secondary"
-                  : "text-amber-600"
-                : p.status === "nhap"
-                  ? "text-muted-foreground"
-                  : "text-destructive"
-            }
-          >
-            {p.status === "hoan_thanh"
-              ? p.direction === "thu"
-                ? "Đã thu"
-                : "Đã chi"
-              : (STATUS_LABEL[p.status] ?? p.status)}
+          <Badge key="s" variant="outline" className={statusBadge(p).cls}>
+            {statusBadge(p).label}
           </Badge>,
         ])}
         empty="Chưa có phiếu thu chi"

@@ -1,9 +1,8 @@
-import Link from "next/link";
 import { RefreshCw, Tag, Filter } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { DataTable } from "@/components/dashboard/DataTable";
 import { Badge } from "@/components/ui/badge";
-import { cn } from "@/lib/utils";
+import { FilterPills, pillHref } from "@/components/dashboard/FilterPills";
 import { vnd, vntime, num } from "@/lib/format";
 import { buildProductPicks } from "@/lib/product-picks";
 import { ExportButton } from "@/components/dashboard/ExportButton";
@@ -139,25 +138,12 @@ export default async function Page({
         </div>
       </div>
 
-      <div className="flex gap-1 overflow-x-auto rounded-lg bg-muted p-1">
-        {TABS.map((t) => (
-          <Link
-            key={t.slug}
-            href={`/kho-hang/xuat-hang?${new URLSearchParams({
-              ...(t.slug ? { status: t.slug } : {}),
-              ...(q ? { q } : {}),
-            })}`}
-            className={cn(
-              "shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
-              statusFilter === t.slug
-                ? "bg-card text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            {t.label} <span className="text-xs text-muted-foreground">{countByStatus(t.slug)}</span>
-          </Link>
-        ))}
-      </div>
+      <FilterPills
+        pills={TABS}
+        active={statusFilter}
+        href={(slug) => pillHref("/kho-hang/xuat-hang", "status", slug, q ? { q } : {})}
+        count={countByStatus}
+      />
 
       <DataTable
         headers={ISSUE_HEADERS}

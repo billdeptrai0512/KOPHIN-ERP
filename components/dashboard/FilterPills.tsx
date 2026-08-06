@@ -1,0 +1,64 @@
+import Link from "next/link";
+import { cn } from "@/lib/utils";
+
+export type Pill = { slug: string; label: string };
+
+// Hàng tab lọc dùng chung cho các màn danh sách. Hai kiểu:
+// - "scroll": hàng tab trạng thái, cuộn ngang khi nhiều tab (Đơn hàng, Kho
+//   hàng, Thu chi, Công nợ).
+// - "segmented": nhóm nút gọn trong 1 hàng, đứng cạnh ô tìm kiếm (Khách hàng).
+export function FilterPills({
+  pills,
+  active,
+  href,
+  count,
+  variant = "scroll",
+}: {
+  pills: readonly Pill[];
+  active: string;
+  href: (slug: string) => string;
+  // Bỏ trống thì không hiện số bên cạnh nhãn.
+  count?: (slug: string) => number;
+  variant?: "scroll" | "segmented";
+}) {
+  return (
+    <div
+      className={cn(
+        "flex gap-1 rounded-lg bg-muted p-1",
+        variant === "scroll" ? "overflow-x-auto" : "w-fit shrink-0 whitespace-nowrap"
+      )}
+    >
+      {pills.map((p) => (
+        <Link
+          key={p.slug}
+          href={href(p.slug)}
+          className={cn(
+            "rounded-md py-1.5 text-sm font-medium transition-colors",
+            variant === "scroll" ? "shrink-0 whitespace-nowrap px-3" : "px-4",
+            active === p.slug
+              ? "bg-card text-foreground shadow-sm"
+              : "text-muted-foreground hover:text-foreground"
+          )}
+        >
+          {p.label}
+          {count && <span className="text-xs text-muted-foreground"> {count(p.slug)}</span>}
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+// Link tab giữ nguyên các tham số khác (ô tìm kiếm, view đang xem). Tab "tất
+// cả" — slug rỗng hoặc "all" — bỏ hẳn param cho URL sạch.
+export function pillHref(
+  path: string,
+  param: string,
+  slug: string,
+  extra: Record<string, string> = {}
+) {
+  const qs = new URLSearchParams({
+    ...extra,
+    ...(slug && slug !== "all" ? { [param]: slug } : {}),
+  }).toString();
+  return qs ? `${path}?${qs}` : path;
+}

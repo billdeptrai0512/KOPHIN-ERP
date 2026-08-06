@@ -5,6 +5,7 @@ import { DataTable } from "@/components/dashboard/DataTable";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { FilterPills, pillHref } from "@/components/dashboard/FilterPills";
 import { vnd, vntime, num } from "@/lib/format";
 import { buildProductPicks } from "@/lib/product-picks";
 import { RECEIPT_STATUS_LABEL as STATUS_LABEL } from "@/lib/receiptStatus";
@@ -160,11 +161,7 @@ export default async function Page({
     .sort((a: any, b: any) => (a.product_receipts.created_at < b.product_receipts.created_at ? 1 : -1));
 
   const statusHref = (s: string) =>
-    `/kho-hang/nhap-hang?${new URLSearchParams({
-      view: "phieu",
-      ...(s ? { status: s } : {}),
-      ...(q ? { q } : {}),
-    })}`;
+    pillHref("/kho-hang/nhap-hang", "status", s, { view: "phieu", ...(q ? { q } : {}) });
 
   return (
     <div className="space-y-3">
@@ -254,22 +251,12 @@ export default async function Page({
 
       {view === "phieu" && (
         <>
-          <div className="flex gap-1 overflow-x-auto rounded-lg bg-muted p-1">
-            {TABS.map((t) => (
-              <Link
-                key={t.slug}
-                href={statusHref(t.slug)}
-                className={cn(
-                  "shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
-                  statusFilter === t.slug
-                    ? "bg-card text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                {t.label} <span className="text-xs text-muted-foreground">{countByStatus(t.slug)}</span>
-              </Link>
-            ))}
-          </div>
+          <FilterPills
+            pills={TABS}
+            active={statusFilter}
+            href={statusHref}
+            count={countByStatus}
+          />
 
           <DataTable
             headers={RECEIPT_HEADERS}
