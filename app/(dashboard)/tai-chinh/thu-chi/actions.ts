@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { genDocCode } from "@/lib/utils";
+import { genDocCode, parseJsonArray } from "@/lib/utils";
 
 export async function recordPayment(formData: FormData) {
   const supabase = await createClient();
@@ -24,7 +24,9 @@ export async function recordPayment(formData: FormData) {
     note: String(formData.get("note") ?? "").trim() || null,
     // Nút "Lưu nháp" không set status nên rơi về 'nhap'; "Hoàn thành" set sẵn.
     status: String(formData.get("status") || "nhap"),
-    tags: formData.getAll("tags").map(String).filter(Boolean),
+    // TagInput gửi 1 hidden input chứa JSON, không phải nhiều field trùng tên —
+    // getAll() ở đây sẽ ra mảng 1 phần tử là chuỗi "[]".
+    tags: parseJsonArray(formData.get("tags")),
     created_by: user?.email ?? null,
   });
   if (error) throw new Error(error.message);
