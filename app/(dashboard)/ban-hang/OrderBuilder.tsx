@@ -12,13 +12,16 @@ export function OrderBuilder({
   staff,
   customers,
   currentUserId,
+  initialCustomer,
 }: {
   products: OrderProduct[];
   staff: StaffOption[];
   customers: CustomerPick[];
   currentUserId: string;
+  // Chỉ điền cho tab đơn đầu tiên — tab mở thêm sau đó vẫn là đơn trắng.
+  initialCustomer?: CustomerPick;
 }) {
-  const [drafts, setDrafts] = useState<Draft[]>([emptyDraft(currentUserId)]);
+  const [drafts, setDrafts] = useState<Draft[]>([emptyDraft(currentUserId, initialCustomer)]);
   const [activeIndex, setActiveIndex] = useState(0);
 
   function addTab() {

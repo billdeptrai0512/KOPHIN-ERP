@@ -31,10 +31,13 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import { vnd } from "@/lib/format";
+import { vnd, vndate } from "@/lib/format";
 import { ORDER_STATUSES } from "@/lib/orderStatus";
 import { Row } from "@/components/dashboard/Row";
-import type { CustomerPick } from "@/lib/customer-picks";
+import { Panel } from "@/components/dashboard/Panel";
+import { Avatar } from "@/components/dashboard/Avatar";
+import { customerLevels, type CustomerPick } from "@/lib/customer-picks";
+import { CustomerDetailDialog } from "../khach-hang/CustomerDetailDialog";
 import type { CartLine, Draft, OrderProduct, StaffOption } from "./types";
 import { saveOrder } from "./actions";
 import { updateOrder } from "../don-hang/actions";
@@ -151,7 +154,7 @@ export function OrderForm({
 
         <div className="space-y-4">
           <InfoPanel draft={draft} patch={patch} staff={staff} />
-          <CustomerPanel draft={draft} patch={patch} customers={customers} />
+          <CustomerPanel draft={draft} patch={patch} customers={customers} staff={staff} />
           <ReceivingPanel draft={draft} patch={patch} customers={customers} />
           <ShippingPanel draft={draft} patch={patch} />
         </div>
@@ -173,32 +176,6 @@ export function OrderForm({
   );
 }
 
-function Panel({
-  title,
-  children,
-  action,
-  divider,
-}: {
-  title: string;
-  children: React.ReactNode;
-  action?: React.ReactNode;
-  divider?: boolean;
-}) {
-  return (
-    <section className="rounded-xl border bg-card p-4">
-      <div className={cn("mb-3 flex items-center justify-between", divider && "border-b pb-3")}>
-        <h3 className="font-semibold">{title}</h3>
-        {/* ponytail: inert kebab menu for visual parity with Pancake; wire up per-panel actions when there's something to put in it */}
-        {action ?? (
-          <button type="button" disabled className="rounded p-1 text-muted-foreground/50">
-            <MoreVertical className="h-4 w-4" />
-          </button>
-        )}
-      </div>
-      {children}
-    </section>
-  );
-}
 
 function ProductPanel({
   products,
@@ -325,7 +302,7 @@ function OrderValuePanel({
   const setShippingFee = (v: number) => patch({ shippingFee: v, freeShipping: v > 0 ? false : draft.freeShipping });
 
   return (
-    <Panel title="Giá trị đơn hàng" divider>
+    <Panel title="Giá trị đơn hàng" divider="body">
       <div className="space-y-4">
         <div className="flex flex-col gap-2 text-sm">
           <label className="flex items-center gap-2">
@@ -397,7 +374,7 @@ function PaymentPanel({
           };
 
   return (
-    <Panel title="Thanh toán" divider>
+    <Panel title="Thanh toán" divider="body">
       <div className="space-y-4">
         <FieldRow label="Tiền khách đưa">
           <MoneyInput value={draft.cashReceived} onChange={(v) => patch({ cashReceived: v })} />
@@ -535,14 +512,73 @@ function StaffSelect({
   );
 }
 
+// Thẻ khách hàng của Pancake: chọn được khách có sẵn rồi thì thay vì một dòng
+// chữ "đã liên kết", hiện hẳn avatar + tên + số liệu mua hàng, bấm vào là mở
+// modal hồ sơ. Đây là lối duy nhất vào hồ sơ khách từ phía đơn hàng — danh
+// sách Đơn hàng để tên khách trơn vì cả dòng đã là nút mở modal sửa đơn.
+function CustomerCard({
+  pick,
+  customers,
+  staff,
+  onUnlink,
+}: {
+  pick: CustomerPick;
+  customers: CustomerPick[];
+  staff: StaffOption[];
+  onUnlink: () => void;
+}) {
+  const { spentShipped, success, orders, lastOrderDate } = pick.stats;
+  // Tính ở đây chứ không ở CustomerPanel: panel render lại theo từng phím gõ ô
+  // tên, còn thẻ này chỉ dựng khi đã chọn được khách.
+  const levels = customerLevels(customers.map((c) => c.record));
+
+  return (
+    <div className="relative rounded-lg border border-primary/40 bg-primary/5 p-3">
+      <button
+        type="button"
+        onClick={onUnlink}
+        aria-label="Bỏ liên kết khách hàng"
+        className="absolute -top-2 -right-2 rounded-full bg-card text-destructive hover:text-destructive/80"
+      >
+        <XCircle className="h-5 w-5" />
+      </button>
+
+      <CustomerDetailDialog customer={pick.record} staff={staff} levels={levels}>
+        <button type="button" className="w-full text-left">
+          <span className="flex items-center gap-3 border-b pb-2.5">
+            <Avatar name={pick.name} />
+            <span className="font-medium hover:underline">{pick.name}</span>
+          </span>
+          <span className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
+            <span className="text-muted-foreground">
+              Tổng: <span className="font-medium text-foreground">{vnd(spentShipped)}</span>
+            </span>
+            <span className="text-muted-foreground">
+              Thành công: <span className="font-medium text-secondary">{success}</span>/{orders} đơn
+            </span>
+            <span className="col-span-2 text-muted-foreground">
+              Lần mua cuối:{" "}
+              <span className="font-medium text-foreground">
+                {lastOrderDate ? vndate(lastOrderDate) : "Chưa có lịch sử mua hàng"}
+              </span>
+            </span>
+          </span>
+        </button>
+      </CustomerDetailDialog>
+    </div>
+  );
+}
+
 function CustomerPanel({
   draft,
   patch,
   customers,
+  staff,
 }: {
   draft: Draft;
   patch: (p: Partial<Draft>) => void;
   customers: CustomerPick[];
+  staff: StaffOption[];
 }) {
   const [query, setQuery] = useState<string | null>(null);
   const selected = customers.find((c) => c.id === draft.customerId);
@@ -572,21 +608,12 @@ function CustomerPanel({
     patch({ customerName: value, customerId: "" });
   }
 
+  function unlink() {
+    patch({ customerId: "", customerName: "", customerPhone: "", customerEmail: "" });
+  }
+
   return (
-    <Panel
-      title="Khách hàng"
-      action={
-        selected ? (
-          <button
-            type="button"
-            onClick={() => patch({ customerId: "", customerName: "", customerPhone: "", customerEmail: "" })}
-            className="text-xs text-muted-foreground hover:text-destructive"
-          >
-            Bỏ chọn
-          </button>
-        ) : undefined
-      }
-    >
+    <Panel title="Khách hàng">
       <div className="space-y-2">
         <div className="grid grid-cols-2 gap-2">
           <div className="relative">
@@ -628,9 +655,7 @@ function CustomerPanel({
           onChange={(e) => patch({ customerEmail: e.target.value })}
         />
         {selected && (
-          <p className="text-xs text-secondary">
-            Đã liên kết khách có sẵn — đơn này cộng vào lịch sử mua và công nợ của họ.
-          </p>
+          <CustomerCard pick={selected} customers={customers} staff={staff} onUnlink={unlink} />
         )}
       </div>
     </Panel>

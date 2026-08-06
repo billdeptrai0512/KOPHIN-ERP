@@ -1,5 +1,9 @@
 import { Label } from "@/components/ui/label";
 
+// Chưa có <Select> dùng chung nên các form vẫn xài <select> thường; giữ class
+// ở một chỗ để mọi ô chọn cao bằng <Input>.
+export const selectCls = "h-9 w-full rounded-md border bg-transparent px-3 text-sm";
+
 export function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="space-y-1.5">

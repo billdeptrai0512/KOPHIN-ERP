@@ -2,19 +2,55 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { parseJsonArray } from "@/lib/utils";
+import { buildCustomerPicks } from "@/lib/customer-picks";
+import { orderProductSummary } from "@/lib/order-lines";
 
+// Dialog "Tạo khách hàng" và modal hồ sơ không có cùng bộ ô: modal có CCCD /
+// giới tính / thẻ / nguồn khách, dialog tạo thì không. Chỉ ghi những cột form
+// thực sự gửi lên — nếu ghi cả bộ thì lưu từ form ngắn sẽ xoá trắng các cột
+// chỉ có trong form kia.
 function customerValues(formData: FormData) {
-  return {
-    name: String(formData.get("name")).trim(),
-    phone: String(formData.get("phone") ?? "").trim() || null,
-    email: String(formData.get("email") ?? "").trim() || null,
-    address: String(formData.get("address") ?? "").trim() || null,
-    customer_type: String(formData.get("customer_type") || "ban_le"),
-    status: String(formData.get("status") || "active"),
-    level: String(formData.get("level") ?? "").trim() || null,
-    assigned_staff_id: String(formData.get("assigned_staff_id") ?? "") || null,
-    birthday: String(formData.get("birthday") ?? "") || null,
+  const values: Record<string, unknown> = {};
+  const trimmed = (key: string) => String(formData.get(key) ?? "").trim() || null;
+  const set = (key: string, value: unknown) => {
+    if (formData.has(key)) values[key] = value;
   };
+
+  set("name", String(formData.get("name") ?? "").trim());
+  for (const key of ["phone", "email", "address", "cccd", "level", "gender"]) {
+    set(key, trimmed(key));
+  }
+  set("customer_type", String(formData.get("customer_type") || "ban_le"));
+  set("status", String(formData.get("status") || "active"));
+  set("assigned_staff_id", String(formData.get("assigned_staff_id") ?? "") || null);
+  set("birthday", String(formData.get("birthday") ?? "") || null);
+  for (const key of ["tags", "sources"]) {
+    set(key, parseJsonArray(formData.get(key)));
+  }
+  // Switch tắt thì trình duyệt không gửi field nào cả, nên "tắt" và "form này
+  // không có ô đó" trông giống hệt nhau. Ô hidden đi kèm để phân biệt.
+  if (formData.has("has_level_discount")) {
+    values.level_discount = formData.get("level_discount") === "on";
+  }
+  return values;
+}
+
+// Ô "Mã giới thiệu" nhập mã của *người giới thiệu*, không phải mã của khách
+// đang sửa — đổi mã thành id ở đây, mã sai thì báo lỗi chứ không lặng lẽ bỏ.
+async function resolveReferrer(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  formData: FormData,
+  selfId?: string
+) {
+  if (!formData.has("referrer_code")) return {};
+  const code = String(formData.get("referrer_code") ?? "").trim();
+  if (!code) return { referred_by: null };
+
+  const { data } = await supabase.from("customers").select("id").eq("referral_code", code).maybeSingle();
+  if (!data) throw new Error(`Không tìm thấy khách hàng có mã giới thiệu "${code}"`);
+  if (data.id === selfId) throw new Error("Khách hàng không thể tự giới thiệu chính mình");
+  return { referred_by: data.id };
 }
 
 export async function createCustomer(formData: FormData) {
@@ -23,19 +59,169 @@ export async function createCustomer(formData: FormData) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const { error } = await supabase
-    .from("customers")
-    .insert({ ...customerValues(formData), created_by: user?.email ?? null });
+  const { error } = await supabase.from("customers").insert({
+    ...customerValues(formData),
+    ...(await resolveReferrer(supabase, formData)),
+    created_by: user?.email ?? null,
+  });
   if (error) throw new Error(error.message);
   revalidatePath("/khach-hang");
 }
 
 export async function updateCustomer(formData: FormData) {
   const supabase = await createClient();
+  const id = String(formData.get("id"));
+
   const { error } = await supabase
     .from("customers")
-    .update(customerValues(formData))
-    .eq("id", String(formData.get("id")));
+    .update({ ...customerValues(formData), ...(await resolveReferrer(supabase, formData, id)) })
+    .eq("id", id);
   if (error) throw new Error(error.message);
   revalidatePath("/khach-hang");
+}
+
+// Trả về đúng dòng vừa ghi để modal ghép thẳng vào danh sách ghi chú — thêm
+// một dòng chữ mà tải lại cả hồ sơ (đơn hàng, công nợ, thu chi) thì phí. Cũng
+// không revalidate /khach-hang: danh sách không có cột nào hiện ghi chú.
+export async function addCustomerNote(formData: FormData): Promise<CustomerNote | null> {
+  const content = String(formData.get("content") ?? "").trim();
+  if (!content) return null;
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  const { data, error } = await supabase
+    .from("customer_notes")
+    .insert({
+      customer_id: String(formData.get("customer_id")),
+      content,
+      created_by: user?.email ?? null,
+    })
+    .select()
+    .single();
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+export type CustomerNote = {
+  id: string;
+  content: string;
+  created_by: string | null;
+  created_at: string;
+};
+
+export type CustomerDetail = {
+  orders: {
+    id: string;
+    code: string;
+    status: string;
+    order_date: string | null;
+    total_amount: number;
+    tags: string[];
+    products: string;
+  }[];
+  debts: { code: string; name: string; kind: string; total: number; paid: number; due_date: string | null }[];
+  debtSummary: { ordered: number; paid: number; balance: number };
+  payments: {
+    id: string;
+    code: string;
+    paid_at: string;
+    direction: string;
+    amount: number;
+    note: string | null;
+    orderCode: string | null;
+  }[];
+  notes: CustomerNote[];
+  addresses: { address: string; name: string; phone: string }[];
+  referralCount: number;
+  referrerCode: string | null;
+};
+
+// Modal hồ sơ tải dữ liệu lúc mở thay vì nhận sẵn từ trang danh sách: danh
+// sách có bao nhiêu khách thì bấy nhiêu modal, nhồi đơn hàng + công nợ + thu
+// chi của từng khách vào payload trang là tự phình lên vô ích khi người dùng
+// chỉ mở một hồ sơ.
+export async function getCustomerDetail(id: string): Promise<CustomerDetail> {
+  const supabase = await createClient();
+
+  const [customerRes, orderRes, debtRes, paymentRes, noteRes, referralRes] = await Promise.all([
+    supabase.from("customers").select("*").eq("id", id).single(),
+    supabase
+      .from("orders")
+      .select(
+        "id, code, status, order_date, total_amount, tags, recipient_name, recipient_phone, recipient_address, customer_id, order_items(quantity, product_lots(products(name)))"
+      )
+      .eq("customer_id", id)
+      .order("order_date", { ascending: false }),
+    supabase.from("debts").select("*").eq("customer_id", id).order("created_at", { ascending: false }),
+    supabase
+      .from("payments")
+      .select("id, code, paid_at, direction, amount, note, orders(code)")
+      .eq("customer_id", id)
+      .order("paid_at", { ascending: false }),
+    supabase
+      .from("customer_notes")
+      .select("*")
+      .eq("customer_id", id)
+      .order("created_at", { ascending: false }),
+    supabase.from("customers").select("id", { count: "exact", head: true }).eq("referred_by", id),
+  ]);
+
+  const customer = customerRes.data;
+  const orders = orderRes.data ?? [];
+
+  const confirmed = orders
+    .filter((o: any) => o.status === "confirmed")
+    .reduce((s: number, o: any) => s + Number(o.total_amount), 0);
+  const paid = (paymentRes.data ?? [])
+    .filter((p: any) => p.direction === "thu")
+    .reduce((s: number, p: any) => s + Number(p.amount), 0);
+
+  let referrerCode: string | null = null;
+  if (customer?.referred_by) {
+    const { data } = await supabase
+      .from("customers")
+      .select("referral_code")
+      .eq("id", customer.referred_by)
+      .maybeSingle();
+    referrerCode = data?.referral_code ?? null;
+  }
+
+  return {
+    orders: orders.map((o: any) => ({
+      id: o.id,
+      code: o.code,
+      status: o.status,
+      order_date: o.order_date,
+      total_amount: Number(o.total_amount),
+      tags: o.tags ?? [],
+      products: orderProductSummary(o) || "—",
+    })),
+    debts: (debtRes.data ?? []).map((d: any) => ({
+      code: d.code,
+      name: d.name,
+      kind: d.kind,
+      total: Number(d.total_amount),
+      paid: Number(d.paid_amount),
+      due_date: d.due_date,
+    })),
+    debtSummary: { ordered: confirmed, paid, balance: confirmed - paid },
+    payments: (paymentRes.data ?? []).map((p: any) => ({
+      id: p.id,
+      code: p.code,
+      paid_at: p.paid_at,
+      direction: p.direction,
+      amount: Number(p.amount),
+      note: p.note,
+      orderCode: p.orders?.code ?? null,
+    })),
+    notes: noteRes.data ?? [],
+    // "Địa chỉ" trong modal cũng là sổ địa chỉ mà form bán hàng đang dùng —
+    // địa chỉ mặc định của khách cộng các địa chỉ đã từng nhận hàng.
+    addresses: customer ? buildCustomerPicks([customer], orders)[0].addresses : [],
+    referralCount: referralRes.count ?? 0,
+    referrerCode,
+  };
 }

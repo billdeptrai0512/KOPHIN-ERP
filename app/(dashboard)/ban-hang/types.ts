@@ -1,4 +1,5 @@
 import type { OrderStatusSlug } from "@/lib/orderStatus";
+import type { CustomerPick } from "@/lib/customer-picks";
 
 // Sản phẩm/nhân viên đúng shape mà form bán hàng cần — dùng chung cho
 // OrderBuilder (tạo đơn), OrderForm và OrderEditDialog (sửa đơn) để 3 chỗ khỏi
@@ -63,7 +64,12 @@ export type Draft = {
   carrierFee: number;
 };
 
-export function emptyDraft(defaultStaffId: string): Draft {
+// customer: nút "Tạo đơn" trong modal hồ sơ khách mở /ban-hang?customer=<id>,
+// tab đơn đầu tiên điền sẵn khách đó thay vì bắt gõ lại tên.
+export function emptyDraft(
+  defaultStaffId: string,
+  customer?: Pick<CustomerPick, "id" | "name" | "phone" | "email" | "address">
+): Draft {
   return {
     key: crypto.randomUUID(),
     createdAt: new Date().toISOString(),
@@ -82,13 +88,13 @@ export function emptyDraft(defaultStaffId: string): Draft {
     assignedStaffId: defaultStaffId,
     careStaffId: "",
     tags: [],
-    customerId: "",
-    customerName: "",
-    customerPhone: "",
-    customerEmail: "",
-    recipientName: "",
-    recipientPhone: "",
-    recipientAddress: "",
+    customerId: customer?.id ?? "",
+    customerName: customer?.name ?? "",
+    customerPhone: customer?.phone ?? "",
+    customerEmail: customer?.email ?? "",
+    recipientName: customer?.name ?? "",
+    recipientPhone: customer?.phone ?? "",
+    recipientAddress: customer?.address ?? "",
     expectedDeliveryAt: "",
     shippingUnit: "",
     trackingCode: "",

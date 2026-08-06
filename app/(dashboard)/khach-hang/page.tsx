@@ -4,10 +4,11 @@ import { Badge } from "@/components/ui/badge";
 import { DataTable } from "@/components/dashboard/DataTable";
 import { ExportButton } from "@/components/dashboard/ExportButton";
 import { SearchBox } from "@/components/dashboard/SearchBox";
-import { RowLink } from "@/components/dashboard/RowLink";
 import { FilterPills, pillHref } from "@/components/dashboard/FilterPills";
+import { buildCustomerPicks, customerLevels } from "@/lib/customer-picks";
 import { num, vnd, vndate, vntime } from "@/lib/format";
 import { CustomerFormDialog } from "./CustomerFormDialog";
+import { CustomerDetailDialog } from "./CustomerDetailDialog";
 
 const TYPES = [
   { slug: "all", label: "Tất cả" },
@@ -35,9 +36,9 @@ const HEADERS = [
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ type?: string; q?: string }>;
+  searchParams: Promise<{ type?: string; q?: string; customer?: string }>;
 }) {
-  const { type: typeFilter = "all", q = "" } = await searchParams;
+  const { type: typeFilter = "all", q = "", customer: openId = "" } = await searchParams;
   const supabase = await createClient();
 
   const [customers, orders, staffRes] = await Promise.all([
@@ -49,18 +50,11 @@ export default async function Page({
   const staff = staffRes.data ?? [];
   const staffEmail = new Map(staff.map((s) => [s.id, s.email]));
 
-  // Gộp đơn theo khách 1 lượt: số đơn, đơn đã giao, tổng đã chi, lần mua cuối.
-  type Agg = { orders: number; received: number; spent: number; last: string | null };
-  const byCustomer = new Map<string, Agg>();
-  for (const o of orders.data ?? []) {
-    if (o.status === "cancelled") continue;
-    const a = byCustomer.get(o.customer_id) ?? { orders: 0, received: 0, spent: 0, last: null };
-    a.orders++;
-    if (o.status === "shipped") a.received++;
-    a.spent += Number(o.total_amount);
-    if (!a.last || o.order_date > a.last) a.last = o.order_date;
-    byCustomer.set(o.customer_id, a);
-  }
+  // Gộp đơn theo khách: dùng chung bộ đếm với thẻ khách trong form bán hàng
+  // (buildCustomerPicks) để hai màn không đếm lệch nhau.
+  const statsById = new Map(
+    buildCustomerPicks(customers.data ?? [], orders.data ?? []).map((p) => [p.id, p.stats])
+  );
 
   const term = q.trim().toLowerCase();
   const all = (customers.data ?? []).filter(
@@ -71,10 +65,10 @@ export default async function Page({
   for (const c of all) counts[c.customer_type] = (counts[c.customer_type] ?? 0) + 1;
 
   const rows = (typeFilter === "all" ? all : all.filter((c: any) => c.customer_type === typeFilter)).map(
-    (c: any) => ({ ...c, agg: byCustomer.get(c.id) ?? { orders: 0, received: 0, spent: 0, last: null } })
+    (c: any) => ({ ...c, agg: statsById.get(c.id)! })
   );
 
-  const levels = [...new Set((customers.data ?? []).map((c: any) => c.level).filter(Boolean))] as string[];
+  const levels = customerLevels(customers.data ?? []);
 
   return (
     <div className="space-y-3">
@@ -108,9 +102,9 @@ export default async function Page({
               staffEmail.get(c.assigned_staff_id ?? "") ?? "",
               vndate(c.birthday),
               c.agg.orders,
-              c.agg.received,
-              c.agg.spent,
-              vndate(c.agg.last),
+              c.agg.success,
+              c.agg.spentAll,
+              vndate(c.agg.lastOrderDate),
               c.created_by ?? "",
               "",
               vntime(c.created_at),
@@ -126,14 +120,20 @@ export default async function Page({
         stickyLastColumn
         headers={HEADERS}
         rowWrapper={(row, i) => (
-          <CustomerFormDialog key={rows[i].id} customer={rows[i]} staff={staff} levels={levels}>
+          <CustomerDetailDialog
+            key={rows[i].id}
+            customer={rows[i]}
+            staff={staff}
+            levels={levels}
+            defaultOpen={rows[i].id === openId}
+          >
             {row}
-          </CustomerFormDialog>
+          </CustomerDetailDialog>
         )}
         rows={rows.map((c: any) => [
-          <RowLink key="n" href={`/khach-hang/${c.id}`} className="font-medium text-primary hover:underline">
+          <span key="n" className="font-medium text-primary">
             {c.name}
-          </RowLink>,
+          </span>,
           <Badge
             key="s"
             variant="outline"
@@ -145,9 +145,9 @@ export default async function Page({
           staffEmail.get(c.assigned_staff_id ?? "") ?? "—",
           vndate(c.birthday),
           num(c.agg.orders),
-          num(c.agg.received),
-          vnd(c.agg.spent),
-          vndate(c.agg.last),
+          num(c.agg.success),
+          vnd(c.agg.spentAll),
+          vndate(c.agg.lastOrderDate),
           c.created_by ?? "—",
           "—",
           vntime(c.created_at),

@@ -19,7 +19,7 @@ import { SearchBox } from "@/components/dashboard/SearchBox";
 import { ALL_ORDER_STATUSES, SHIPPING_LABEL, countOrdersByStatus } from "@/lib/orderStatus";
 import { buildStockByProduct } from "@/lib/product-picks";
 import { buildCustomerPicks } from "@/lib/customer-picks";
-import { RowLink } from "@/components/dashboard/RowLink";
+import { orderProductLines } from "@/lib/order-lines";
 import { FilterPills, pillHref } from "@/components/dashboard/FilterPills";
 import { vnd, vndate, vntime } from "@/lib/format";
 import { OrderEditDialog } from "./OrderEditDialog";
@@ -65,7 +65,8 @@ export default async function Page({
       .order("name"),
     supabase.from("product_lots").select("product_id, quantity_remaining"),
     supabase.from("v_staff").select("id, email").order("email"),
-    supabase.from("customers").select("id, name, phone, email, address").order("name"),
+    // select("*"): thẻ khách trong modal sửa đơn cần cả bộ cột để mở modal hồ sơ.
+    supabase.from("customers").select("*").order("name"),
   ]);
 
   const stockByProduct = buildStockByProduct(lotRes.data ?? []);
@@ -92,17 +93,9 @@ export default async function Page({
 
   const rows = statusFilter === "all" ? all : all.filter((o: any) => o.status === statusFilter);
 
-  const orderProducts = (o: any) => {
-    const byProduct = new Map<string, number>();
-    for (const it of o.order_items ?? []) {
-      const name = it.product_lots?.products?.name ?? "—";
-      byProduct.set(name, (byProduct.get(name) ?? 0) + Number(it.quantity));
-    }
-    return [...byProduct.entries()];
-  };
   // Cả export lẫn bảng đều cần products theo từng dòng — tính 1 lần thay vì
-  // gọi orderProducts(o) riêng trong mỗi rows.map().
-  const rowsWithProducts = rows.map((o: any) => ({ o, products: orderProducts(o) }));
+  // gọi orderProductLines(o) riêng trong mỗi rows.map().
+  const rowsWithProducts = rows.map((o: any) => ({ o, products: orderProductLines(o) }));
 
   return (
     <div className="space-y-3">
@@ -209,13 +202,16 @@ export default async function Page({
             ) : (
               ""
             ),
-            o.customers ? (
-              <RowLink key="cu" href={`/khach-hang/${o.customers.id}`} className="text-primary hover:underline">
-                {o.customers.name}
-              </RowLink>
-            ) : (
-              "—"
-            ),
+            // Tên khách để trơn: cả dòng đã là nút mở modal sửa đơn, hồ sơ
+            // khách mở từ thẻ khách *bên trong* modal đó.
+            //
+            // Bọc <span> chứ đừng trả về chuỗi trần. Đã thử: để chuỗi ở đúng ô
+            // này thì render phía server ném "Primitive.button failed to slot
+            // onto its children" từ DialogTrigger của dòng (GET 500, client
+            // render lại nên trang vẫn hiện) — bọc lại là hết. Chưa truy ra cơ
+            // chế; các ô chuỗi trần khác trong cùng bảng lại không sao, nên
+            // đừng suy ra luật chung từ dòng này.
+            <span key="cu">{o.customers?.name ?? "—"}</span>,
             o.customers?.phone || <span className="text-destructive">Chưa có SĐT</span>,
             lineProducts.length === 0 ? (
               <span className="text-destructive">Chưa có sản phẩm</span>

@@ -54,13 +54,9 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             <OrderStatusSelect orderId={order.id} status={order.status} />
           )}
           <span className="text-sm text-muted-foreground">
-            {order.customers ? (
-              <Link href={`/khach-hang/${order.customers.id}`} className="text-primary hover:underline">
-                {order.customers.name}
-              </Link>
-            ) : (
-              "—"
-            )}{" "}
+            {/* Hồ sơ khách mở từ thẻ khách trong form bán hàng, không phải từ
+                đây — ở đây chỉ là tên. */}
+            {order.customers?.name ?? "—"}{" "}
             · {vndate(order.order_date)}
           </span>
           {(order.tags ?? []).length > 0 && (
