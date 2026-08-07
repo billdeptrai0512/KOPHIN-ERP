@@ -49,8 +49,8 @@ export function OrderEditDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent className="max-h-[92vh] max-w-[min(1400px,95vw)] overflow-y-auto p-0 sm:max-w-[min(1400px,95vw)]">
-        <DialogHeader className="border-b px-4 py-3">
+      <DialogContent className="max-h-[92vh] max-w-[min(1400px,95vw)] overflow-y-auto bg-muted gap-0 p-0 sm:max-w-[min(1400px,95vw)]">
+        <DialogHeader className="border-b bg-card px-4 py-3">
           <DialogTitle className="flex items-center gap-3">
             {order.code}
             <StatusBadge status={order.status} />

@@ -44,8 +44,8 @@ export function PaymentFormDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{children ?? <Button>Tạo thu chi</Button>}</DialogTrigger>
-      <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto p-0 sm:max-w-3xl">
-        <DialogHeader className="border-b px-4 py-3">
+      <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto bg-muted gap-0 p-0 sm:max-w-3xl">
+        <DialogHeader className="border-b bg-card px-4 py-3">
           <DialogTitle>
             {payment?.id ? `Thay đổi thông tin phiếu #${payment.code}` : "Tạo mới"}
           </DialogTitle>
@@ -63,8 +63,8 @@ export function PaymentFormDialog({
               debts.paid_amount tính lại được. */}
           <input type="hidden" name="debt_id" value={payment?.debt_id ?? ""} />
 
-          {/* Cả phần nhập nằm trong một thẻ nền xám như Pancake, hai cột. */}
-          <div className="m-4 space-y-4 rounded-xl bg-muted/40 p-4">
+          {/* Nền modal xám, phần nhập nằm trong một thẻ trắng như Pancake. */}
+          <div className="m-4 space-y-4 rounded-xl border bg-card p-4">
             <div className="grid gap-4 border-b pb-4 sm:grid-cols-2">
               <Field label="Mô tả:">
                 <Input name="note" defaultValue={payment?.note ?? ""} placeholder="Nhập tên" />
@@ -197,7 +197,7 @@ export function PaymentFormDialog({
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2 border-t px-4 py-3">
+          <div className="flex items-center justify-end gap-2 border-t bg-card px-4 py-3">
             {/* ponytail: hai ô này Pancake dùng cho sổ kế toán và khoá phiếu —
                 chưa có cột nào để ghi, để đúng chỗ chờ khách chốt. */}
             <div className="mr-auto flex gap-4 text-sm text-muted-foreground/50">

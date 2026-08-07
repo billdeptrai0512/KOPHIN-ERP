@@ -63,7 +63,7 @@ export function ProductionOrderFormDialog({
       <DialogTrigger asChild>
         <Button>+ Tạo lệnh sản xuất</Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[90vh] max-w-6xl overflow-hidden p-0 sm:max-w-6xl">
+      <DialogContent className="max-h-[90vh] max-w-6xl overflow-hidden gap-0 p-0 sm:max-w-6xl">
         <DialogHeader className="border-b p-4">
           <DialogTitle>Lệnh sản xuất</DialogTitle>
         </DialogHeader>

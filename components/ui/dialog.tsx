@@ -13,10 +13,35 @@ function Dialog({
   return <DialogPrimitive.Root data-slot="dialog" {...props} />
 }
 
+const REACT_LAZY = Symbol.for("react.lazy")
+type LazyNode = {
+  $$typeof?: symbol
+  _init?: (payload: unknown) => React.ReactNode
+  _payload?: unknown
+}
+
 function DialogTrigger({
+  children,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Trigger>) {
-  return <DialogPrimitive.Trigger data-slot="dialog-trigger" {...props} />
+  // Nhiều chỗ dựng sẵn <tr> ở server component rồi truyền xuống làm trigger.
+  // Qua ranh giới RSC, React có thể gửi phần tử đó dưới dạng "lazy reference"
+  // thay vì element thật (tuỳ cách chia chunk — nên chỗ chạy được chỗ không),
+  // mà `asChild` (Radix Slot) chỉ nhận đúng một element hợp lệ, gặp lazy là ném
+  // "Primitive.button failed to slot onto its children". _init(_payload) chính
+  // là cách React tự tháo lazy khi render, gọi sớm ở đây để Slot nhận element
+  // thật — làm một lần tại đây thay vì bắt từng call site nhớ.
+  const lazy = children as LazyNode | null | undefined
+  const child =
+    lazy && typeof lazy === "object" && lazy.$$typeof === REACT_LAZY && typeof lazy._init === "function"
+      ? lazy._init(lazy._payload)
+      : children
+
+  return (
+    <DialogPrimitive.Trigger data-slot="dialog-trigger" {...props}>
+      {child}
+    </DialogPrimitive.Trigger>
+  )
 }
 
 function DialogPortal({
@@ -61,7 +86,10 @@ function DialogContent({
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          // *:min-w-0: modal là grid, ô grid mặc định không co dưới min-content
+          // nên một bảng rộng (nhất là header whitespace-nowrap) sẽ kéo phình cả
+          // modal ra ngoài màn hình thay vì để bảng tự cuộn ngang.
+          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none *:min-w-0 sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
           className
         )}
         {...props}

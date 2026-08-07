@@ -5,7 +5,10 @@ import { DataTable } from "@/components/dashboard/DataTable";
 import { Badge } from "@/components/ui/badge";
 import { num, vntime } from "@/lib/format";
 import { ExportButton } from "@/components/dashboard/ExportButton";
+import { DocDetailDialog } from "@/components/dashboard/DocDetailDialog";
 import { ProductionOrderFormDialog } from "./ProductionOrderFormDialog";
+
+const ORDER_BOM_HEADERS = ["Nguyên phụ liệu", "Đơn vị", "Định mức / SP", "Tổng SL cần"];
 
 const STATUS_LABEL: Record<string, string> = {
   draft: "Mới",
@@ -215,10 +218,60 @@ export default async function Page({
               trống cho tới khi có luồng ghi. */}
           <DataTable
             headers={ORDER_HEADERS}
+            rowWrapper={(row, i) => {
+              const o: any = orders[i];
+              const bomLines = bomsByProduct[o.product_id] ?? [];
+              const planned = Number(o.planned_qty ?? 0);
+              return (
+                <DocDetailDialog
+                  key={o.id}
+                  title="Lệnh sản xuất"
+                  code={o.code}
+                  status={
+                    <Badge variant="outline" className={o.status === "completed" ? "text-secondary" : "text-muted-foreground"}>
+                      {STATUS_LABEL[o.status] ?? o.status}
+                    </Badge>
+                  }
+                  info={[
+                    ["Kho chứa hàng:", "Kho thành phẩm"],
+                    ["Kho NPL:", "Kho nguyên liệu"],
+                    ["Sản phẩm:", o.products?.name],
+                    ["Mã sản phẩm:", o.products?.code],
+                    ["Mã mẫu / Thuộc tính:", o.product_variants?.code ?? o.products?.code],
+                    ["Người tạo:", o.created_by],
+                    ["SL sản xuất:", `${num(o.actual_qty ?? 0)} / ${num(planned)}`],
+                    ["Thời gian tạo:", vntime(o.created_at)],
+                    ["Ghi chú sản xuất:", o.note],
+                  ]}
+                  headers={ORDER_BOM_HEADERS}
+                  alignRight={[2, 3]}
+                  rows={bomLines.map((b) => [
+                    b.material_name,
+                    <span key="u" className="text-muted-foreground">
+                      {b.unit}
+                    </span>,
+                    num(b.qty_per_unit),
+                    <span key="t" className="font-medium">
+                      {num(b.qty_per_unit * planned)}
+                    </span>,
+                  ])}
+                  summary={
+                    <>
+                      <span className="text-muted-foreground">Số NPL: {bomLines.length}</span>
+                      <span className="font-medium">
+                        SL sản xuất: {num(o.actual_qty ?? 0)} / {num(planned)}
+                      </span>
+                    </>
+                  }
+                >
+                  {row}
+                </DocDetailDialog>
+              );
+            }}
             rows={orders.map((o: any) => [
-              <Link key="c" href={`/san-xuat/${o.id}`} className="font-medium text-primary hover:underline">
+              <span key="c" className="font-medium text-primary">
                 {o.code}
-              </Link>,
+              </span>,
               <span key="p">
                 {o.products?.name ?? "—"}{" "}
                 <span className="text-muted-foreground">x {num(o.planned_qty)}</span>

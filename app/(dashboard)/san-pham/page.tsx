@@ -474,7 +474,7 @@ export default async function Page({
           <div className="overflow-x-auto rounded-xl border bg-card">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b bg-muted/50 text-left">
+                <tr className="border-b bg-muted/50 text-left whitespace-nowrap">
                   <th className="w-8" />
                   <th className="w-12" />
                   {PRODUCT_HEADERS.map((h) => (

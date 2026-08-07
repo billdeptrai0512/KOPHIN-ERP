@@ -3,8 +3,12 @@ import { createClient } from "@/lib/supabase/server";
 import { DataTable } from "@/components/dashboard/DataTable";
 import { num, vnd } from "@/lib/format";
 import { ExportButton } from "@/components/dashboard/ExportButton";
+import { DocDetailDialog } from "@/components/dashboard/DocDetailDialog";
+import { StopClick } from "@/components/dashboard/StopClick";
 import { deleteBomForProduct } from "./actions";
 import { BomFormDialog } from "./BomFormDialog";
+
+const BOM_LINE_HEADERS = ["Mã NPL", "Nguyên phụ liệu", "Đơn vị", "Định mức / SP", "Giá vốn NPL", "Thành tiền"];
 
 // Cột cuối là nút xoá, không có tiêu đề — nên bản xuất cắt bớt cột đó.
 const BOM_HEADERS = ["Mã sản phẩm", "Tên sản phẩm", "Mã mẫu mã", "Giá vốn", "Số NPL", "Tổng số lượng NPL", ""];
@@ -65,6 +69,8 @@ export default async function Page() {
   }
   const materialCost = (id: string) => costByMaterial.get(id) ?? lastCostByMaterial.get(id) ?? 0;
 
+  const materialById = new Map((materials.data ?? []).map((m: any) => [m.id, m]));
+
   const bomsByProduct = new Map<string, any[]>();
   for (const b of boms.data ?? []) {
     const arr = bomsByProduct.get(b.product_id) ?? [];
@@ -102,6 +108,53 @@ export default async function Page() {
 
       <DataTable
         headers={BOM_HEADERS}
+        rowWrapper={(row, i) => {
+          const r = rows[i];
+          return (
+            <DocDetailDialog
+              key={`${r.product.id}-${r.variantCode}`}
+              title="Định mức nguyên phụ liệu"
+              code={`${r.product.code} / ${r.variantCode}`}
+              info={[
+                ["Sản phẩm:", r.product.name],
+                ["Mã sản phẩm:", r.product.code],
+                ["Mã mẫu mã:", r.variantCode],
+                ["Đơn vị:", r.product.unit],
+                ["Số NPL:", num(r.lines.length)],
+                ["Tổng số lượng NPL:", num(r.totalQty)],
+                ["Giá vốn / SP:", vnd(r.cost)],
+              ]}
+              headers={BOM_LINE_HEADERS}
+              alignRight={[3, 4, 5]}
+              rows={r.lines.map((b: any) => {
+                const m: any = materialById.get(b.material_id);
+                const cost = materialCost(b.material_id);
+                return [
+                  <span key="c" className="font-medium text-primary">
+                    {m?.code ?? "—"}
+                  </span>,
+                  m?.name ?? "—",
+                  <span key="u" className="text-muted-foreground">
+                    {m?.unit ?? "—"}
+                  </span>,
+                  num(b.qty_per_unit),
+                  vnd(cost),
+                  <span key="t" className="font-medium">
+                    {vnd(Number(b.qty_per_unit) * cost)}
+                  </span>,
+                ];
+              })}
+              summary={
+                <>
+                  <span className="text-muted-foreground">Số NPL: {num(r.lines.length)}</span>
+                  <span className="font-medium">Giá vốn / SP: {vnd(r.cost)}</span>
+                </>
+              }
+            >
+              {row}
+            </DocDetailDialog>
+          );
+        }}
         rows={rows.map((r) => [
           <span key="c" className="font-medium text-secondary">
             {r.product.code}
@@ -113,12 +166,14 @@ export default async function Page() {
           vnd(r.cost),
           num(r.lines.length),
           num(r.totalQty),
-          <form key="d" action={deleteBomForProduct}>
-            <input type="hidden" name="product_id" value={r.product.id} />
-            <button className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-destructive">
-              <Trash2 className="size-4" />
-            </button>
-          </form>,
+          <StopClick key="d">
+            <form action={deleteBomForProduct}>
+              <input type="hidden" name="product_id" value={r.product.id} />
+              <button className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-destructive">
+                <Trash2 className="size-4" />
+              </button>
+            </form>
+          </StopClick>,
         ])}
         empty="Chưa có định mức"
       />

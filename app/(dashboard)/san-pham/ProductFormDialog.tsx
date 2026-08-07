@@ -236,7 +236,7 @@ export function ProductFormDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger ?? <Button>Tạo sản phẩm</Button>}</DialogTrigger>
-      <DialogContent className="max-h-[85vh] max-w-6xl overflow-y-auto sm:max-w-6xl">
+      <DialogContent className="max-h-[85vh] max-w-6xl overflow-y-auto bg-muted sm:max-w-6xl">
         <DialogHeader>
           <DialogTitle>Thiết lập Sản phẩm</DialogTitle>
         </DialogHeader>
@@ -253,7 +253,7 @@ export function ProductFormDialog({
           <input type="hidden" name="variants" value={JSON.stringify(variantRows)} />
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div className="space-y-4">
+            <div className="h-fit space-y-4 rounded-xl border bg-card p-4">
               <div className="grid grid-cols-2 gap-3">
                 <Field label="Mã sản phẩm *">
                   <Input name="code" placeholder="Mã sản phẩm" required value={code} onChange={(e) => setCode(e.target.value)} />
@@ -294,7 +294,7 @@ export function ProductFormDialog({
               </Field>
             </div>
 
-            <div className="space-y-4">
+            <div className="h-fit space-y-4 rounded-xl border bg-card p-4">
               <Field label="Danh mục">
                 <Input name="category" placeholder="Danh mục sản phẩm" defaultValue={product?.category} list="product-categories" />
               </Field>
@@ -353,7 +353,7 @@ export function ProductFormDialog({
             </div>
           </div>
 
-          <div className="space-y-3 rounded-xl border p-4">
+          <div className="space-y-3 rounded-xl border bg-card p-4">
             <div className="flex items-center justify-between">
               <h4 className="text-sm font-semibold">Đơn vị tính - quy đổi</h4>
               <Button
@@ -403,7 +403,7 @@ export function ProductFormDialog({
             )}
           </div>
 
-          <div className="space-y-3 rounded-xl border p-4">
+          <div className="space-y-3 rounded-xl border bg-card p-4">
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               <ToggleRow name="charge_by_weight" label="Tính tiền theo cân nặng" defaultChecked={product?.charge_by_weight} />
               <ToggleRow
@@ -433,7 +433,7 @@ export function ProductFormDialog({
             </div>
           </div>
 
-          <div className="space-y-3 rounded-xl border p-4">
+          <div className="space-y-3 rounded-xl border bg-card p-4">
             <div className="flex items-center justify-between">
               <h4 className="text-sm font-semibold">Thuộc tính sản phẩm</h4>
               <Button
@@ -477,7 +477,7 @@ export function ProductFormDialog({
             )}
           </div>
 
-          <div className="space-y-3">
+          <div className="space-y-3 rounded-xl border bg-card p-4">
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative min-w-48 flex-1">
                 <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/50" />
@@ -488,7 +488,7 @@ export function ProductFormDialog({
               <span className="text-sm text-muted-foreground">Mã mẫu sinh tự động từ thuộc tính</span>
             </div>
 
-            <div className="overflow-x-auto rounded-xl border bg-card">
+            <div className="overflow-x-auto rounded-lg border">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b bg-muted/50 text-left">

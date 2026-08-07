@@ -7,7 +7,24 @@ import { num, vnd, vntime } from "@/lib/format";
 import { buildMaterialPicks } from "@/lib/material-picks";
 import { RECEIPT_STATUS_LABEL as STATUS_LABEL } from "@/lib/receiptStatus";
 import { ExportButton } from "@/components/dashboard/ExportButton";
+import { DocDetailDialog } from "@/components/dashboard/DocDetailDialog";
 import { ReceiptFormDialog } from "./ReceiptFormDialog";
+
+const RECEIPT_KIND_LABEL: Record<string, string> = {
+  phieu_chi: "Tạo phiếu chi",
+  dieu_chinh: "Nhập điều chỉnh",
+};
+
+const RECEIPT_LINE_HEADERS = [
+  "Mã mẫu / Thuộc tính",
+  "Nguyên phụ liệu",
+  "Đơn vị",
+  "Ghi chú",
+  "Giá nhập",
+  "Số lượng",
+  "Còn trong kho",
+  "Thành tiền",
+];
 
 const TABS = [
   { key: "phieu", label: "Theo phiếu nhập" },
@@ -72,7 +89,7 @@ export default async function Page({
     supabase
       .from("material_receipt_lines")
       .select(
-        "id, lot_code, quantity, unit_cost, materials(code, name, unit), material_variants(code), material_receipts(code, status, created_at)"
+        "id, receipt_id, lot_code, quantity, unit_cost, note, materials(code, name, unit), material_variants(code), material_receipts(code, status, created_at)"
       ),
     supabase.from("material_lots").select("lot_code, quantity_remaining"),
   ]);
@@ -123,6 +140,14 @@ export default async function Page({
       ),
     0
   );
+
+  // Bấm vào dòng để mở modal chi tiết — gom sẵn dòng hàng theo từng phiếu.
+  const linesByReceipt = new Map<string, any[]>();
+  for (const l of lines.data ?? []) {
+    const arr = linesByReceipt.get(l.receipt_id) ?? [];
+    arr.push(l);
+    linesByReceipt.set(l.receipt_id, arr);
+  }
 
   // Tab "Theo mẫu mã": mỗi dòng phiếu nhập là 1 dòng.
   const lineRows = (lines.data ?? [])
@@ -238,6 +263,63 @@ export default async function Page({
                 {STATUS_LABEL[r.status] ?? r.status}
               </Badge>,
             ])}
+            rowWrapper={(row, i) => {
+              const r: any = receiptRows[i];
+              const docLines = linesByReceipt.get(r.id) ?? [];
+              return (
+                <DocDetailDialog
+                  key={r.id}
+                  title="Thông tin chi tiết phiếu nhập"
+                  code={r.code}
+                  status={
+                    <Badge variant="outline" className={r.status === "confirmed" ? "text-secondary" : "text-muted-foreground"}>
+                      {STATUS_LABEL[r.status] ?? r.status}
+                    </Badge>
+                  }
+                  info={[
+                    ["Kho chứa hàng:", "Kho nguyên liệu"],
+                    ["Nhà cung cấp:", r.suppliers?.name],
+                    ["Loại phiếu:", RECEIPT_KIND_LABEL[r.kind] ?? r.kind],
+                    ["Người tạo:", r.created_by],
+                    ["Ngày tạo phiếu:", vntime(r.created_at)],
+                    ["Ngày về dự kiến:", r.expected_at ? vntime(r.expected_at) : null],
+                    ["Phí vận chuyển:", vnd(r.shipping_fee)],
+                    ["Chiết khấu:", vnd(r.discount)],
+                    ["Công nợ:", r.debt_code],
+                    ["Ghi chú:", r.note],
+                  ]}
+                  headers={RECEIPT_LINE_HEADERS}
+                  alignRight={[4, 5, 6, 7]}
+                  rows={docLines.map((l: any) => [
+                    <span key="c" className="font-medium text-primary">
+                      {l.material_variants?.code ?? l.materials?.code ?? "—"}
+                    </span>,
+                    l.materials?.name ?? "—",
+                    <span key="u" className="text-muted-foreground">
+                      {l.materials?.unit ?? "—"}
+                    </span>,
+                    l.note || "—",
+                    vnd(l.unit_cost),
+                    num(l.quantity),
+                    num(remainingByLot.get(l.lot_code) ?? 0),
+                    <span key="t" className="font-medium">
+                      {vnd(Number(l.quantity) * Number(l.unit_cost ?? 0))}
+                    </span>,
+                  ])}
+                  summary={
+                    <>
+                      <span className="flex gap-4 text-muted-foreground">
+                        <span>SL sản phẩm: {docLines.length}</span>
+                        <span>Tổng số lượng: {num(r.qty)}</span>
+                      </span>
+                      <span className="font-medium">Tổng tiền nhập: {vnd(r.money)}</span>
+                    </>
+                  }
+                >
+                  {row}
+                </DocDetailDialog>
+              );
+            }}
             footer={[
               "Tổng",
               "",

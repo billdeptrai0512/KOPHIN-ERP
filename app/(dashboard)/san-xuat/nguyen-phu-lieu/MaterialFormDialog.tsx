@@ -98,7 +98,7 @@ export function MaterialFormDialog({
       <DialogTrigger asChild>
         {trigger ?? <Button>+ Tạo nguyên phụ liệu</Button>}
       </DialogTrigger>
-      <DialogContent className="max-h-[85vh] max-w-5xl overflow-y-auto sm:max-w-5xl">
+      <DialogContent className="max-h-[85vh] max-w-5xl overflow-y-auto bg-muted sm:max-w-5xl">
         <DialogHeader>
           <div className="flex items-center justify-between pr-10">
             <DialogTitle>Thiết lập nguyên phụ liệu</DialogTitle>
@@ -117,11 +117,14 @@ export function MaterialFormDialog({
           className="space-y-4"
         >
           {material && <input type="hidden" name="id" value={material.id} />}
+          {/* Bỏ ô nhập ảnh NPL (Pancake không có) nhưng vẫn gửi lại giá trị cũ,
+              không thì mỗi lần Lưu là xoá mất ảnh đang có. */}
+          <input type="hidden" name="image_url" value={material?.image_url ?? ""} />
           <input type="hidden" name="attributes" value={JSON.stringify(attributes)} />
           <input type="hidden" name="variants" value={JSON.stringify(variantRows)} />
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div className="space-y-4">
+            <div className="h-fit space-y-4 rounded-xl border bg-card p-4">
               <Field label="Mã nguyên phụ liệu">
                 <Input name="code" placeholder="Nhập mã" required value={code} onChange={(e) => setCode(e.target.value)} />
               </Field>
@@ -154,7 +157,7 @@ export function MaterialFormDialog({
               </Field>
             </div>
 
-            <div className="space-y-4">
+            <div className="h-fit space-y-4 rounded-xl border bg-card p-4">
               <Field label="Danh mục">
                 <Select name="category" defaultValue={material?.category ?? undefined}>
                   <SelectTrigger className="w-full">
@@ -197,16 +200,13 @@ export function MaterialFormDialog({
                   </SelectContent>
                 </Select>
               </Field>
-              <Field label="Ảnh (URL)">
-                <Input name="image_url" placeholder="https://..." defaultValue={material?.image_url ?? ""} />
-              </Field>
               <Field label="Ghi chú">
                 <Textarea name="note" placeholder="Ghi chú nguyên phụ liệu" defaultValue={material?.note ?? ""} />
               </Field>
             </div>
           </div>
 
-          <div className="space-y-3 rounded-xl border p-4">
+          <div className="space-y-3 rounded-xl border bg-card p-4">
             <div className="flex items-center justify-between">
               <h4 className="text-sm font-semibold">Thuộc tính</h4>
               <Button
@@ -227,7 +227,7 @@ export function MaterialFormDialog({
               <div className="overflow-x-auto rounded-lg border">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="border-b bg-muted/50 text-left">
+                    <tr className="border-b bg-muted/50 text-left whitespace-nowrap">
                       <th className="px-3 py-2 font-medium">Thuộc tính</th>
                       <th className="px-3 py-2 font-medium">Giá trị</th>
                       <th className="w-10" />
@@ -273,7 +273,7 @@ export function MaterialFormDialog({
             )}
           </div>
 
-          <div className="space-y-3">
+          <div className="space-y-3 rounded-xl border bg-card p-4">
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative flex-1 min-w-48">
                 <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/50" />
@@ -291,10 +291,10 @@ export function MaterialFormDialog({
               </Button>
             </div>
 
-            <div className="overflow-x-auto rounded-xl border bg-card">
+            <div className="overflow-x-auto rounded-lg border">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b bg-muted/50 text-left">
+                  <tr className="border-b bg-muted/50 text-left whitespace-nowrap">
                     <th className="px-3 py-2 font-medium">Hình ảnh</th>
                     <th className="px-3 py-2 font-medium">Mã mẫu</th>
                     <th className="px-3 py-2 font-medium">Mã vạch</th>

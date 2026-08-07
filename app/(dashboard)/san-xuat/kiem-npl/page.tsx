@@ -3,10 +3,21 @@ import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 import { DataTable } from "@/components/dashboard/DataTable";
 import { Badge } from "@/components/ui/badge";
-import { vntime } from "@/lib/format";
+import { num, vntime } from "@/lib/format";
 import { buildMaterialPicks } from "@/lib/material-picks";
 import { ExportButton } from "@/components/dashboard/ExportButton";
+import { DocDetailDialog } from "@/components/dashboard/DocDetailDialog";
 import { StocktakeFormDialog } from "./StocktakeFormDialog";
+
+const STOCKTAKE_LINE_HEADERS = [
+  "Mã mẫu / Thuộc tính",
+  "Nguyên phụ liệu",
+  "Đơn vị",
+  "Tồn hệ thống",
+  "Số lượng thực tế",
+  "Lệch",
+  "Ghi chú",
+];
 
 const STATUS_LABEL: Record<string, string> = {
   in_progress: "Đang kiểm hàng",
@@ -44,7 +55,13 @@ export default async function Page({
     supabase.from("materials").select("id, code, name, unit, image_url").order("name"),
     supabase.from("material_variants").select("id, material_id, code, image_url"),
     supabase.from("material_lots").select("material_id, material_variant_id, quantity_remaining"),
-    supabase.from("material_stocktakes").select("*").order("created_at", { ascending: false }),
+    // Kèm luôn dòng kiểm cho modal chi tiết, khỏi thêm một query riêng.
+    supabase
+      .from("material_stocktakes")
+      .select(
+        "*, material_stocktake_lines(system_qty, counted_qty, note, materials(code, name, unit), material_variants(code))"
+      )
+      .order("created_at", { ascending: false }),
     supabase.from("material_attributes").select("material_id, name, value"),
   ]);
 
@@ -106,6 +123,63 @@ export default async function Page({
 
       <DataTable
         headers={STOCKTAKE_HEADERS}
+        rowWrapper={(row, i) => {
+          const s: any = rows[i];
+          const docLines = s.material_stocktake_lines ?? [];
+          return (
+            <DocDetailDialog
+              key={s.id}
+              title="Thông tin chi tiết phiếu kiểm"
+              code={s.code}
+              status={
+                <Badge variant="outline" className={s.status === "completed" ? "text-secondary" : "text-muted-foreground"}>
+                  {STATUS_LABEL[s.status] ?? s.status}
+                </Badge>
+              }
+              info={[
+                ["Kho kiểm hàng:", "Kho nguyên liệu"],
+                ["Người lập phiếu:", s.created_by],
+                ["Tạo lúc:", vntime(s.created_at)],
+                ["Kiểm hàng lúc:", s.checked_at ? vntime(s.checked_at) : null],
+                ["Cập nhật cuối:", vntime(s.updated_at)],
+                ["Ghi chú:", s.note],
+              ]}
+              headers={STOCKTAKE_LINE_HEADERS}
+              alignRight={[3, 4, 5]}
+              rows={docLines.map((l: any) => {
+                // Dòng chưa kiểm (counted_qty null) thì chưa có lệch, không
+                // phải lệch âm bằng cả tồn kho.
+                const diff = l.counted_qty == null ? null : Number(l.counted_qty) - Number(l.system_qty ?? 0);
+                return [
+                  <span key="c" className="font-medium text-primary">
+                    {l.material_variants?.code ?? l.materials?.code ?? "—"}
+                  </span>,
+                  l.materials?.name ?? "—",
+                  <span key="u" className="text-muted-foreground">
+                    {l.materials?.unit ?? "—"}
+                  </span>,
+                  num(l.system_qty),
+                  l.counted_qty == null ? "—" : num(l.counted_qty),
+                  diff == null ? (
+                    "—"
+                  ) : (
+                    <span
+                      key="d"
+                      className={diff === 0 ? "text-muted-foreground" : diff > 0 ? "text-secondary" : "text-destructive"}
+                    >
+                      {diff > 0 ? "+" : ""}
+                      {num(diff)}
+                    </span>
+                  ),
+                  l.note || "—",
+                ];
+              })}
+              summary={<span className="text-muted-foreground">SL sản phẩm: {docLines.length}</span>}
+            >
+              {row}
+            </DocDetailDialog>
+          );
+        }}
         rows={rows.map((s: any) => [
           <span key="c" className="font-medium text-primary">
             {s.code}

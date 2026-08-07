@@ -55,7 +55,7 @@ export function ReceiptFormDialog({ suppliers, pickItems }: { suppliers: Supplie
       <DialogTrigger asChild>
         <Button>+ Tạo phiếu nhập</Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[90vh] max-w-6xl overflow-hidden p-0 sm:max-w-6xl">
+      <DialogContent className="max-h-[90vh] max-w-6xl overflow-hidden gap-0 p-0 sm:max-w-6xl">
         <DialogHeader className="border-b p-4">
           <DialogTitle>Thông tin chi tiết phiếu nhập</DialogTitle>
         </DialogHeader>

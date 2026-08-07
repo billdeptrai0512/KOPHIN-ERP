@@ -6,7 +6,18 @@ import { Badge } from "@/components/ui/badge";
 import { num, vnd, vntime } from "@/lib/format";
 import { buildMaterialPicks } from "@/lib/material-picks";
 import { ExportButton } from "@/components/dashboard/ExportButton";
+import { DocDetailDialog } from "@/components/dashboard/DocDetailDialog";
 import { IssueFormDialog } from "./IssueFormDialog";
+
+const ISSUE_LINE_HEADERS = [
+  "Mã mẫu / Thuộc tính",
+  "Nguyên phụ liệu",
+  "Đơn vị",
+  "Ghi chú",
+  "Giá",
+  "Số lượng xuất",
+  "Thành tiền",
+];
 
 const STATUS_LABEL: Record<string, string> = {
   draft: "Mới",
@@ -57,7 +68,7 @@ export default async function Page({
     supabase
       .from("material_issues")
       .select(
-        "*, suppliers(name), production_orders(code), material_issue_lines(quantity, unit_cost)"
+        "*, suppliers(name), production_orders(code), material_issue_lines(quantity, unit_cost, note, materials(code, name, unit), material_variants(code))"
       )
       .order("created_at", { ascending: false }),
   ]);
@@ -122,10 +133,63 @@ export default async function Page({
 
       <DataTable
         headers={ISSUE_HEADERS}
+        rowWrapper={(row, idx) => {
+          const i: any = issueRows[idx];
+          const docLines = i.material_issue_lines ?? [];
+          return (
+            <DocDetailDialog
+              key={i.id}
+              title="Thông tin chi tiết phiếu xuất"
+              code={i.code}
+              status={
+                <Badge variant="outline" className={i.status === "confirmed" ? "text-secondary" : "text-muted-foreground"}>
+                  {STATUS_LABEL[i.status] ?? i.status}
+                </Badge>
+              }
+              info={[
+                ["Kho chứa hàng:", "Kho nguyên liệu"],
+                ["Xưởng sản xuất:", i.suppliers?.name],
+                ["Lệnh sản xuất:", i.production_orders?.code],
+                ["Người tạo:", i.created_by],
+                ["Ngày xuất kho:", vntime(i.created_at)],
+                ["Phí vận chuyển:", vnd(i.shipping_fee)],
+                ["Ghi chú:", i.note],
+              ]}
+              headers={ISSUE_LINE_HEADERS}
+              alignRight={[4, 5, 6]}
+              rows={docLines.map((l: any) => [
+                <span key="c" className="font-medium text-primary">
+                  {l.material_variants?.code ?? l.materials?.code ?? "—"}
+                </span>,
+                l.materials?.name ?? "—",
+                <span key="u" className="text-muted-foreground">
+                  {l.materials?.unit ?? "—"}
+                </span>,
+                l.note || "—",
+                vnd(l.unit_cost),
+                num(l.quantity),
+                <span key="t" className="font-medium">
+                  {vnd(Number(l.quantity) * Number(l.unit_cost ?? 0))}
+                </span>,
+              ])}
+              summary={
+                <>
+                  <span className="flex gap-4 text-muted-foreground">
+                    <span>SL sản phẩm: {docLines.length}</span>
+                    <span>Tổng số lượng xuất: {num(i.qty)}</span>
+                  </span>
+                  <span className="font-medium">Tổng tiền xuất: {vnd(i.money)}</span>
+                </>
+              }
+            >
+              {row}
+            </DocDetailDialog>
+          );
+        }}
         rows={issueRows.map((i: any) => [
-          <Link key="c" href="/san-xuat/xuat-npl" className="font-medium text-primary hover:underline">
+          <span key="c" className="font-medium text-primary">
             {i.code}
-          </Link>,
+          </span>,
           i.created_by ?? "—",
           "Kho nguyên liệu",
           i.suppliers?.name ?? "—",

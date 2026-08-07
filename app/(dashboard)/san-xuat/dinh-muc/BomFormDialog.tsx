@@ -64,7 +64,7 @@ export function BomFormDialog({
       <DialogTrigger asChild>
         <Button>+ Tạo định mức NPL</Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[90vh] max-w-5xl overflow-y-auto sm:max-w-5xl">
+      <DialogContent className="max-h-[90vh] max-w-5xl overflow-y-auto bg-muted sm:max-w-5xl">
         <DialogHeader>
           <DialogTitle>Thêm định mức nguyên phụ liệu - BOM</DialogTitle>
         </DialogHeader>
@@ -105,12 +105,12 @@ export function BomFormDialog({
             </Select>
           </div>
 
-          <div className="space-y-2 rounded-xl border">
+          <div className="space-y-2 rounded-xl border bg-card">
             <h4 className="px-4 pt-3 text-sm font-semibold">Danh sách sản phẩm</h4>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b bg-muted/50 text-left">
+                  <tr className="border-b bg-muted/50 text-left whitespace-nowrap">
                     <th className="px-4 py-2 font-medium">Tên sản phẩm</th>
                     <th className="px-4 py-2 font-medium">Mã mẫu mã</th>
                     <th className="px-4 py-2 font-medium">Chi phí gia công/SP</th>
@@ -168,7 +168,7 @@ export function BomFormDialog({
             </div>
           </div>
 
-          <div className="space-y-2 rounded-xl border">
+          <div className="space-y-2 rounded-xl border bg-card">
             <div className="flex items-center justify-between px-4 pt-3">
               <h4 className="text-sm font-semibold">Nguyên phụ liệu</h4>
               <Select onValueChange={(key) => { const m = materialPicks.find((x) => x.key === key); if (m) addMaterial(m); }}>
@@ -187,7 +187,7 @@ export function BomFormDialog({
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b bg-muted/50 text-left">
+                  <tr className="border-b bg-muted/50 text-left whitespace-nowrap">
                     <th className="px-4 py-2 font-medium">Nguyên phụ liệu</th>
                     <th className="px-4 py-2 font-medium">SL / 1 đơn vị SP</th>
                     <th className="w-10" />

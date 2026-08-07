@@ -42,7 +42,7 @@ export function VariantDetailDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className="max-h-[85vh] max-w-4xl overflow-y-auto sm:max-w-4xl">
+      <DialogContent className="max-h-[85vh] max-w-4xl overflow-y-auto bg-muted sm:max-w-4xl">
         <DialogHeader>
           <DialogTitle>Chi tiết mẫu mã NPL</DialogTitle>
         </DialogHeader>
@@ -59,7 +59,7 @@ export function VariantDetailDialog({
           <input type="hidden" name="material_id" value={variant.materialId} />
 
           <div className="grid gap-4 md:grid-cols-2">
-            <div className="space-y-4 rounded-xl border p-4">
+            <div className="space-y-4 rounded-xl border bg-card p-4">
               <div className="flex items-center gap-3">
                 <div className="flex size-10 items-center justify-center rounded-lg bg-muted text-muted-foreground">
                   <ImageIcon className="size-4" />
@@ -89,11 +89,11 @@ export function VariantDetailDialog({
               </div>
             </div>
 
-            <div className="space-y-3 rounded-xl border p-4">
+            <div className="space-y-3 rounded-xl border bg-card p-4">
               <h4 className="text-sm font-semibold">Tồn kho</h4>
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b bg-muted/50 text-left">
+                  <tr className="border-b bg-muted/50 text-left whitespace-nowrap">
                     <th className="px-3 py-2 font-medium">Chi tiết</th>
                     <th className="px-3 py-2 text-right font-medium">Tồn kho</th>
                     <th className="px-3 py-2 text-right font-medium">Tổng số lượng</th>
@@ -112,11 +112,11 @@ export function VariantDetailDialog({
             </div>
           </div>
 
-          <div className="space-y-3 rounded-xl border p-4">
+          <div className="space-y-3 rounded-xl border bg-card p-4">
             <h4 className="text-sm font-semibold">Lịch sử điều chỉnh</h4>
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b bg-muted/50 text-left">
+                <tr className="border-b bg-muted/50 text-left whitespace-nowrap">
                   <th className="px-3 py-2 font-medium">Hành động</th>
                   <th className="px-3 py-2 font-medium">Kho</th>
                   <th className="px-3 py-2 text-right font-medium">Thay đổi</th>
