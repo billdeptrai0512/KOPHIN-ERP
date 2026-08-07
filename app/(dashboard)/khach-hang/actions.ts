@@ -105,18 +105,13 @@ export async function addCustomerNote(formData: FormData): Promise<CustomerNote 
   return data;
 }
 
-// Sổ địa chỉ là mảng jsonb trên customers (0026) nên thêm một dòng là đọc rồi
-// ghi lại cả mảng — khách có vài địa chỉ, không đáng một bảng riêng.
-export async function addCustomerAddress(formData: FormData): Promise<CustomerAddress | null> {
-  const field = (key: string) => String(formData.get(key) ?? "").trim();
-  // Mockup tách "Địa chỉ" (tỉnh/quận/phường) và "Số nhà / Tên đường" nhưng nơi
-  // dùng (form bán hàng, đơn hàng) chỉ có một ô địa chỉ — ghép lại khi lưu.
-  const address = [field("street"), field("area")].filter(Boolean).join(", ");
-  if (!address) return null;
-  const entry = { address, name: field("name"), phone: field("phone") };
-
+// Sổ địa chỉ là mảng jsonb trên customers (0026) nên mọi thay đổi đều là đọc
+// cả mảng rồi ghi lại — khách có vài địa chỉ, không đáng một bảng riêng.
+async function saveAddresses(
+  id: string,
+  change: (list: CustomerAddress[]) => CustomerAddress[]
+) {
   const supabase = await createClient();
-  const id = String(formData.get("customer_id"));
   const { data, error: readError } = await supabase
     .from("customers")
     .select("addresses")
@@ -126,11 +121,31 @@ export async function addCustomerAddress(formData: FormData): Promise<CustomerAd
 
   const { error } = await supabase
     .from("customers")
-    .update({ addresses: [...(data?.addresses ?? []), entry] })
+    .update({ addresses: change(data?.addresses ?? []) })
     .eq("id", id);
   if (error) throw new Error(error.message);
   revalidatePath("/khach-hang");
+}
+
+// Sửa và xoá khớp theo chính chuỗi địa chỉ chứ không theo vị trí trong mảng:
+// modal có thể đang xem danh sách cũ hơn dữ liệu thật.
+export async function saveCustomerAddress(formData: FormData): Promise<CustomerAddress | null> {
+  const field = (key: string) => String(formData.get(key) ?? "").trim();
+  // Mockup tách "Địa chỉ" (tỉnh/quận/phường) và "Số nhà / Tên đường" nhưng nơi
+  // dùng (form bán hàng, đơn hàng) chỉ có một ô địa chỉ — ghép lại khi lưu.
+  const address = [field("street"), field("area")].filter(Boolean).join(", ");
+  if (!address) return null;
+  const entry = { address, name: field("name"), phone: field("phone") };
+
+  const replacing = field("old_address");
+  await saveAddresses(String(formData.get("customer_id")), (list) =>
+    replacing ? list.map((a) => (a.address === replacing ? entry : a)) : [...list, entry]
+  );
   return entry;
+}
+
+export async function deleteCustomerAddress(customerId: string, address: string) {
+  await saveAddresses(customerId, (list) => list.filter((a) => a.address !== address));
 }
 
 export async function updateCustomerNote(id: string, content: string) {

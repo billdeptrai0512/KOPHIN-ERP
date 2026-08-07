@@ -30,9 +30,10 @@ import { cn } from "@/lib/utils";
 import type { CustomerAddress, CustomerRecord } from "@/lib/customer-picks";
 import { num, vnd, vndate, vntime } from "@/lib/format";
 import {
-  addCustomerAddress,
   addCustomerNote,
+  deleteCustomerAddress,
   deleteCustomerNote,
+  saveCustomerAddress,
   getCustomerDetail,
   updateCustomer,
   updateCustomerNote,
@@ -53,14 +54,19 @@ const ORDER_HEADERS = ["Mã", "Sản phẩm", "Thẻ", "Ngày", "Tổng tiền",
 const orderStatusLabel = (slug: string) =>
   ALL_ORDER_STATUSES.find((s) => s.slug === slug)?.label ?? slug;
 
-// Nút + ở thẻ "Địa chỉ". Radix render qua portal nên <form> này không lồng
-// trong form hồ sơ dù nút bấm nằm bên trong.
-function AddAddressDialog({
+// Dùng cho cả nút + lẫn nút sửa của từng dòng. Radix render qua portal nên
+// <form> này không lồng trong form hồ sơ dù nút bấm nằm bên trong.
+function AddressDialog({
   customerId,
-  onAdded,
+  edit,
+  onSaved,
+  children,
 }: {
   customerId: string;
-  onAdded: (address: CustomerAddress) => void;
+  // Có edit là đang sửa dòng đó, không thì là thêm mới.
+  edit?: CustomerAddress;
+  onSaved: (address: CustomerAddress) => void;
+  children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const { pending, error, run } = useServerAction();
@@ -68,38 +74,44 @@ function AddAddressDialog({
   function submit(formData: FormData) {
     formData.set("customer_id", customerId);
     run(async () => {
-      const saved = await addCustomerAddress(formData);
-      if (saved) onAdded(saved);
+      const saved = await saveCustomerAddress(formData);
+      if (saved) onSaved(saved);
       setOpen(false);
     });
   }
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button type="button" variant="ghost" size="icon-sm" aria-label="Thêm địa chỉ">
-          <Plus className="h-4 w-4 text-muted-foreground" />
-        </Button>
-      </DialogTrigger>
+      <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Thêm địa chỉ khách hàng</DialogTitle>
+          <DialogTitle>{edit ? "Sửa địa chỉ khách hàng" : "Thêm địa chỉ khách hàng"}</DialogTitle>
         </DialogHeader>
         <form className="space-y-3">
+          <input type="hidden" name="old_address" value={edit?.address ?? ""} />
           <Field label="Tên người nhận">
-            <Input name="name" placeholder="Nhập tên người nhận" />
+            <Input name="name" defaultValue={edit?.name} placeholder="Nhập tên người nhận" />
           </Field>
           <Field label="Số điện thoại">
-            <Input name="phone" placeholder="Nhập số điện thoại" />
+            <Input name="phone" defaultValue={edit?.phone} placeholder="Nhập số điện thoại" />
           </Field>
           {/* ponytail: chưa có dữ liệu tỉnh/quận/phường nên là ô nhập, không
-              phải ô chọn như mockup. */}
-          <Field label="Địa chỉ">
-            <Input name="area" placeholder="Tỉnh / Quận / Phường" />
-          </Field>
-          <Field label="Số nhà / Tên đường">
-            <Input name="street" placeholder="Nhập số nhà / tên đường" />
-          </Field>
+              phải ô chọn như mockup. Lúc sửa gộp lại một ô: chuỗi đã lưu là
+              hai phần ghép sẵn, tách ngược ra dễ sai hơn là để nguyên. */}
+          {edit ? (
+            <Field label="Địa chỉ">
+              <Input name="street" defaultValue={edit.address} />
+            </Field>
+          ) : (
+            <>
+              <Field label="Địa chỉ">
+                <Input name="area" placeholder="Tỉnh / Quận / Phường" />
+              </Field>
+              <Field label="Số nhà / Tên đường">
+                <Input name="street" placeholder="Nhập số nhà / tên đường" />
+              </Field>
+            </>
+          )}
           <div className="flex items-center justify-end gap-2 pt-1">
             {error && <span className="mr-auto text-sm text-destructive">{error}</span>}
             <DialogClose asChild>
@@ -117,9 +129,56 @@ function AddAddressDialog({
   );
 }
 
-// Nhãn và ô nhập là ô của *cùng một* lưới (display: contents) chứ mỗi dòng một
-// lưới riêng: cột nhãn tự rộng bằng nhãn dài nhất, khỏi đặt cứng 110px làm
-// "Giảm giá theo level" xuống dòng, mà các ô nhập vẫn thẳng hàng và full width.
+// Một dòng trong thẻ "Địa chỉ". Chỉ địa chỉ tự thêm mới có nút sửa/xoá: địa
+// chỉ mặc định và địa chỉ suy từ đơn cũ không nằm trong customers.addresses.
+function AddressRow({
+  address,
+  customerId,
+  fallbackName,
+  onChange,
+}: {
+  address: CustomerAddress;
+  customerId: string;
+  fallbackName: string;
+  onChange: (next: CustomerAddress | null) => void;
+}) {
+  const { pending, run } = useServerAction();
+
+  return (
+    <div className="group flex items-start gap-2 rounded-lg border px-3 py-2 text-sm">
+      <div className="min-w-0 flex-1">
+        <p className="font-medium">
+          {address.name || fallbackName}
+          {address.phone && <span className="text-muted-foreground"> · {address.phone}</span>}
+        </p>
+        <p className="text-muted-foreground">{address.address}</p>
+      </div>
+      {address.saved && (
+        <div className="flex shrink-0 items-center gap-2 text-muted-foreground opacity-0 group-hover:opacity-100 focus-within:opacity-100">
+          <AddressDialog customerId={customerId} edit={address} onSaved={onChange}>
+            <button type="button" aria-label="Sửa địa chỉ" disabled={pending}>
+              <Pencil className="h-3.5 w-3.5" />
+            </button>
+          </AddressDialog>
+          <ConfirmDialog
+            message="Bạn có đồng ý xóa địa chỉ này"
+            onConfirm={() =>
+              run(async () => {
+                await deleteCustomerAddress(customerId, address.address);
+                onChange(null);
+              })
+            }
+          >
+            <button type="button" aria-label="Xoá địa chỉ" disabled={pending}>
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          </ConfirmDialog>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // Một dòng "Trao đổi". onChange(null) là đã xoá, ngược lại là nội dung mới —
 // modal chỉ vá lại state chứ không tải lại cả hồ sơ vì một dòng chữ.
 function NoteRow({
@@ -197,6 +256,9 @@ function NoteRow({
   );
 }
 
+// Nhãn và ô nhập là ô của *cùng một* lưới (display: contents) chứ mỗi dòng một
+// lưới riêng: cột nhãn tự rộng bằng nhãn dài nhất, khỏi đặt cứng 110px làm
+// "Giảm giá theo level" xuống dòng, mà các ô nhập vẫn thẳng hàng và full width.
 function InfoGrid({ children }: { children: React.ReactNode }) {
   return (
     // Ô nhập full width nên tự chạm mép phải; chữ và công tắc thì không, phải
@@ -606,25 +668,44 @@ export function CustomerDetailDialog({
                 title="Địa chỉ"
                 divider="header"
                 action={
-                  <AddAddressDialog
+                  <AddressDialog
                     customerId={customer.id}
-                    onAdded={(a) =>
-                      setDetail((d) => (d ? { ...d, addresses: [...d.addresses, a] } : d))
+                    onSaved={(a) =>
+                      setDetail((d) =>
+                        d ? { ...d, addresses: [...d.addresses, { ...a, saved: true }] } : d
+                      )
                     }
-                  />
+                  >
+                    <Button type="button" variant="ghost" size="icon-sm" aria-label="Thêm địa chỉ">
+                      <Plus className="h-4 w-4 text-muted-foreground" />
+                    </Button>
+                  </AddressDialog>
                 }
               >
                 {detail?.addresses.length === 0 && (
                   <p className="text-sm text-muted-foreground">Trống</p>
                 )}
                 {detail?.addresses.map((a) => (
-                  <div key={a.address} className="rounded-lg border px-3 py-2 text-sm">
-                    <p className="font-medium">
-                      {a.name || customer.name}
-                      {a.phone && <span className="text-muted-foreground"> · {a.phone}</span>}
-                    </p>
-                    <p className="text-muted-foreground">{a.address}</p>
-                  </div>
+                  <AddressRow
+                    key={a.address}
+                    address={a}
+                    customerId={customer.id}
+                    fallbackName={customer.name}
+                    onChange={(next) =>
+                      setDetail((d) =>
+                        d
+                          ? {
+                              ...d,
+                              addresses: next
+                                ? d.addresses.map((x) =>
+                                    x.address === a.address ? { ...next, saved: true } : x
+                                  )
+                                : d.addresses.filter((x) => x.address !== a.address),
+                            }
+                          : d
+                      )
+                    }
+                  />
                 ))}
               </Panel>
             </div>

@@ -4,6 +4,40 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { genDocCode, parseJsonArray } from "@/lib/utils";
 
+// Tính lại số đã trả của một công nợ từ các phiếu đã hoàn thành trỏ vào nó.
+// Cộng dồn thì lệch ngay khi phiếu bị sửa số tiền hoặc chuyển về nháp/huỷ —
+// cộng lại từ đầu vẫn rẻ vì mỗi công nợ chỉ vài phiếu.
+async function syncDebtPaid(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  debtId: string | null
+) {
+  if (!debtId) return;
+
+  const [{ data: paidRows }, { data: debt }] = await Promise.all([
+    supabase.from("payments").select("amount").eq("debt_id", debtId).eq("status", "hoan_thanh"),
+    supabase.from("debts").select("total_amount, status").eq("id", debtId).single(),
+  ]);
+  if (!debt) return;
+
+  const paid = (paidRows ?? []).reduce((s: number, p: any) => s + Number(p.amount), 0);
+  // Công nợ đã huỷ thì để yên, không tự hồi sinh vì có phiếu trỏ vào.
+  const status =
+    debt.status === "da_huy"
+      ? debt.status
+      : paid <= 0
+        ? "chua_giao_dich"
+        : paid < Number(debt.total_amount)
+          ? "thanh_toan_1_phan"
+          : "da_giao_dich";
+
+  const { error } = await supabase
+    .from("debts")
+    .update({ paid_amount: paid, status })
+    .eq("id", debtId);
+  if (error) throw new Error(error.message);
+  revalidatePath("/tai-chinh/cong-no");
+}
+
 // Dùng chung cho tạo mới và sửa — có `id` (bấm vào dòng ở bảng) thì update.
 export async function recordPayment(formData: FormData) {
   const supabase = await createClient();
@@ -18,6 +52,7 @@ export async function recordPayment(formData: FormData) {
   const row = {
     customer_id: String(formData.get("customer_id")) || null,
     order_id: String(formData.get("order_id")) || null,
+    debt_id: String(formData.get("debt_id") ?? "") || null,
     direction: String(formData.get("direction")),
     amount,
     method: String(formData.get("method")) || null,
@@ -37,14 +72,24 @@ export async function recordPayment(formData: FormData) {
         .insert({ ...row, code: genDocCode("PTC"), created_by: user?.email ?? null });
   if (error) throw new Error(error.message);
 
+  await syncDebtPaid(supabase, row.debt_id);
+
   revalidatePath("/tai-chinh/thu-chi");
   revalidatePath("/khach-hang");
 }
 
 export async function setPaymentStatus(id: string, status: string) {
   const supabase = await createClient();
-  const { error } = await supabase.from("payments").update({ status }).eq("id", id);
+  const { data, error } = await supabase
+    .from("payments")
+    .update({ status })
+    .eq("id", id)
+    .select("debt_id")
+    .single();
   if (error) throw new Error(error.message);
+
+  // Chuyển phiếu về nháp/huỷ là trừ lại số đã trả của công nợ.
+  await syncDebtPaid(supabase, data?.debt_id ?? null);
 
   revalidatePath("/tai-chinh/thu-chi");
   revalidatePath("/khach-hang");

@@ -74,6 +74,8 @@ Tài chính / Thu chi → Kho hàng / **Truy vết lô**.
 - 1 kho duy nhất cho NPL (`Kho nguyên liệu`) và 1 kho cho thành phẩm (`Kho hàng`/`Kho thành phẩm`);
   multi-kho thêm sau khi có nhu cầu thật.
 - Các module Quảng cáo, Thống kê, Cấu hình là placeholder.
+- Giao diện bám Pancake nên nhiều ô/nút/cột được giữ đúng vị trí nhưng chưa nối dữ liệu —
+  danh sách đầy đủ ở [PLACEHOLDERS.md](PLACEHOLDERS.md). Khách chốt bỏ ô nào thì xoá hẳn ô đó.
 - Tồn kho trừ trực tiếp trên `quantity_remaining` của lô (`material_lots`/`product_lots`);
   sổ kho `warehouse_transactions` ghi mọi biến động (nhập/xuất/điều chỉnh) và là nguồn cho
   trang **Kho hàng / Xuất - nhập kho** (ledger có tồn chạy theo từng sản phẩm) và **Truy vết lô**.

@@ -1,6 +1,13 @@
 // Một dòng đầy đủ của bảng customers. Khai báo ở lib chứ không ở component để
 // modal hồ sơ (client) và các trang server cùng dùng một kiểu.
-export type CustomerAddress = { address: string; name: string; phone: string };
+export type CustomerAddress = {
+  address: string;
+  name: string;
+  phone: string;
+  // Dòng do người dùng tự thêm (nằm trong customers.addresses) — chỉ những dòng
+  // này mới sửa/xoá được, còn địa chỉ mặc định và địa chỉ suy từ đơn cũ thì không.
+  saved?: boolean;
+};
 
 export type CustomerRecord = {
   id: string;
@@ -115,7 +122,7 @@ export function buildCustomerPicks(
     const own = c.address?.trim();
     const all = [
       ...(own ? [{ address: own, name: c.name, phone: c.phone ?? "" }] : []),
-      ...(c.addresses ?? []),
+      ...(c.addresses ?? []).map((a) => ({ ...a, saved: true })),
       ...fromOrders,
     ];
     // Cùng một địa chỉ có thể tới từ cả ba nguồn — giữ lần xuất hiện đầu.

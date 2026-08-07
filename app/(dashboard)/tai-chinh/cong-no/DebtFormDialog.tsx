@@ -16,6 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Field } from "@/components/dashboard/Field";
 import { makeSubmitThen } from "@/components/dashboard/submitThen";
 import { cn } from "@/lib/utils";
+import { PaymentFormDialog } from "../thu-chi/PaymentFormDialog";
 import { createDebt } from "./actions";
 
 type Party = { id: string; name: string };
@@ -157,7 +158,30 @@ export function DebtFormDialog({
             <Textarea name="description" defaultValue={debt?.description ?? ""} placeholder="Mô tả về công nợ" />
           </Field>
 
-          <div className="flex justify-end">
+          <div className="flex justify-end gap-2">
+            {/* Phải thu thì lập phiếu thu, phải trả thì lập phiếu chi, số tiền
+                điền sẵn phần còn nợ. */}
+            {debt && (
+              <PaymentFormDialog
+                // Modal thu chi chốt loại phiếu lúc dựng, nên đổi nút gạt thì
+                // dựng lại.
+                key={kind}
+                customers={customers}
+                payment={{
+                  // Theo nút gạt đang chọn, không theo giá trị đã lưu — đổi
+                  // loại công nợ rồi bấm Thanh toán vẫn ra đúng loại phiếu.
+                  direction: kind === "phai_thu" ? "thu" : "chi",
+                  debt_id: debt.id,
+                  amount: Number(debt.total_amount) - Number(debt.paid_amount),
+                  customer_id: debt.customer_id,
+                  note: `Thanh toán công nợ ${debt.code}`,
+                }}
+              >
+                <Button type="button" variant="secondary">
+                  Thanh toán
+                </Button>
+              </PaymentFormDialog>
+            )}
             <Button type="submit">{debt ? "Lưu" : "Tạo"}</Button>
           </div>
         </form>
