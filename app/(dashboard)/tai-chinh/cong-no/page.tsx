@@ -3,7 +3,7 @@ import { DataTable } from "@/components/dashboard/DataTable";
 import { Button } from "@/components/ui/button";
 import { ExportButton } from "@/components/dashboard/ExportButton";
 import { FilterPills, pillHref } from "@/components/dashboard/FilterPills";
-import { StatusSelect, type StatusOption } from "@/components/dashboard/StatusSelect";
+import { StatusSelect } from "@/components/dashboard/StatusSelect";
 import { vnd, vndate } from "@/lib/format";
 import { DebtFormDialog } from "./DebtFormDialog";
 import { setDebtStatus } from "./actions";
@@ -16,7 +16,6 @@ const STATUSES = [
   { slug: "da_huy", label: "Đã huỷ", cls: "bg-destructive" },
 ] as const;
 const STATUS_LABEL: Record<string, string> = Object.fromEntries(STATUSES.map((s) => [s.slug, s.label]));
-const STATUS_OPTIONS: StatusOption[] = STATUSES.map((s) => ({ value: s.slug, label: s.label, cls: s.cls }));
 const TABS = [{ slug: "all", label: "Tất cả" }, ...STATUSES] as const;
 
 const HEADERS = [
@@ -140,7 +139,7 @@ export default async function Page({
           <StatusSelect
             key="s"
             value={d.status}
-            options={STATUS_OPTIONS}
+            options={STATUSES}
             action={setDebtStatus.bind(null, d.id)}
           />,
         ])}

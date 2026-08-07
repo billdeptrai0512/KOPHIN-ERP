@@ -4,7 +4,9 @@ import { useTransition } from "react";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export type StatusOption = { value: string; label: string; cls: string };
+// slug trùng tên với Pill của FilterPills nên danh sách trạng thái của một
+// trang dùng thẳng được cho cả hai, khỏi map lại.
+export type StatusOption = { slug: string; label: string; cls: string };
 
 // Ô trạng thái trong bảng, theo Pancake: nút đặc màu theo trạng thái, chữ căn
 // trái, mũi tên bên phải, đổi được ngay tại dòng.
@@ -16,11 +18,11 @@ export function StatusSelect({
   action,
 }: {
   value: string;
-  options: StatusOption[];
+  options: readonly StatusOption[];
   action: (status: string) => Promise<void>;
 }) {
   const [pending, startTransition] = useTransition();
-  const current = options.find((o) => o.value === value);
+  const current = options.find((o) => o.slug === value);
 
   return (
     // Cả <tr> là trigger mở modal nên phải chặn click nổi lên.
@@ -28,7 +30,7 @@ export function StatusSelect({
       onClick={(e) => e.stopPropagation()}
       className={cn(
         "relative inline-flex w-[150px] rounded-md text-xs font-medium text-white",
-        current?.cls ?? "bg-muted-foreground",
+        current?.cls,
         pending && "opacity-60"
       )}
     >
@@ -42,7 +44,7 @@ export function StatusSelect({
         className="w-full cursor-pointer appearance-none rounded-md bg-transparent py-1 pl-2 pr-6 outline-none"
       >
         {options.map((o) => (
-          <option key={o.value} value={o.value} className="bg-card text-foreground">
+          <option key={o.slug} value={o.slug} className="bg-card text-foreground">
             {o.label}
           </option>
         ))}

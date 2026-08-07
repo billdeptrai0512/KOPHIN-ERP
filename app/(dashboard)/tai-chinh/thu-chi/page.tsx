@@ -51,14 +51,14 @@ const HEADERS = [
 // Phiếu hoàn thành hiện thẳng "Đã thu"/"Đã chi" theo direction thay vì
 // "Hoàn thành" chung chung, giống cột Trạng thái của Pancake.
 const statusOptions = (direction: string): StatusOption[] => [
-  { value: "nhap", label: "Nháp", cls: "bg-muted-foreground" },
+  { slug: "nhap", label: "Nháp", cls: "bg-muted-foreground" },
   {
-    value: "hoan_thanh",
+    slug: "hoan_thanh",
     label: direction === "thu" ? "Đã thu" : "Đã chi",
     cls: direction === "thu" ? "bg-secondary" : "bg-amber-500",
   },
-  { value: "da_huy", label: "Đã hủy", cls: "bg-destructive" },
-  { value: "da_xoa", label: "Đã xóa", cls: "bg-muted-foreground" },
+  { slug: "da_huy", label: "Đã hủy", cls: "bg-destructive" },
+  { slug: "da_xoa", label: "Đã xóa", cls: "bg-muted-foreground" },
 ];
 
 const matchesTab = (p: any, slug: string) =>
