@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { genDocCode, parseJsonArray } from "@/lib/utils";
 
+// Dùng chung cho tạo mới và sửa — có `id` (bấm vào dòng ở bảng) thì update.
 export async function recordPayment(formData: FormData) {
   const supabase = await createClient();
   const amount = Number(formData.get("amount"));
@@ -13,8 +14,8 @@ export async function recordPayment(formData: FormData) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const { error } = await supabase.from("payments").insert({
-    code: genDocCode("PTC"),
+  const id = String(formData.get("id") ?? "").trim();
+  const row = {
     customer_id: String(formData.get("customer_id")) || null,
     order_id: String(formData.get("order_id")) || null,
     direction: String(formData.get("direction")),
@@ -27,8 +28,22 @@ export async function recordPayment(formData: FormData) {
     // TagInput gửi 1 hidden input chứa JSON, không phải nhiều field trùng tên —
     // getAll() ở đây sẽ ra mảng 1 phần tử là chuỗi "[]".
     tags: parseJsonArray(formData.get("tags")),
-    created_by: user?.email ?? null,
-  });
+  };
+
+  const { error } = id
+    ? await supabase.from("payments").update(row).eq("id", id)
+    : await supabase
+        .from("payments")
+        .insert({ ...row, code: genDocCode("PTC"), created_by: user?.email ?? null });
+  if (error) throw new Error(error.message);
+
+  revalidatePath("/tai-chinh/thu-chi");
+  revalidatePath("/khach-hang");
+}
+
+export async function setPaymentStatus(id: string, status: string) {
+  const supabase = await createClient();
+  const { error } = await supabase.from("payments").update({ status }).eq("id", id);
   if (error) throw new Error(error.message);
 
   revalidatePath("/tai-chinh/thu-chi");

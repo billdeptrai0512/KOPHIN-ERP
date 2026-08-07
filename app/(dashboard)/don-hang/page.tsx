@@ -171,7 +171,6 @@ export default async function Page({
       />
 
       <DataTable
-        stickyLastColumn
         headers={ORDER_HEADERS}
         rowWrapper={(row, i) => (
           <OrderEditDialog

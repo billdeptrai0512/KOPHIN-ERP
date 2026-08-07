@@ -33,7 +33,7 @@ export function FilterPills({
           key={p.slug}
           href={href(p.slug)}
           className={cn(
-            "rounded-md py-1.5 text-sm font-medium transition-colors",
+            "flex items-center gap-1.5 rounded-md py-1.5 text-sm font-medium transition-colors",
             variant === "scroll" ? "shrink-0 whitespace-nowrap px-3" : "px-4",
             active === p.slug
               ? "bg-card text-foreground shadow-sm"
@@ -41,7 +41,17 @@ export function FilterPills({
           )}
         >
           {p.label}
-          {count && <span className="text-xs text-muted-foreground"> {count(p.slug)}</span>}
+          {/* Số đếm là "viên thuốc" tròn có nền như Pancake, không phải chữ trơn. */}
+          {count && (
+            <span
+              className={cn(
+                "min-w-5 rounded-full px-1.5 text-center text-xs leading-5",
+                active === p.slug ? "bg-primary/10 text-primary" : "bg-background text-muted-foreground"
+              )}
+            >
+              {count(p.slug)}
+            </span>
+          )}
         </Link>
       ))}
     </div>

@@ -6,8 +6,10 @@ import { DataTable } from "@/components/dashboard/DataTable";
 import { ExportButton } from "@/components/dashboard/ExportButton";
 import { SearchBox } from "@/components/dashboard/SearchBox";
 import { FilterPills, pillHref } from "@/components/dashboard/FilterPills";
+import { StatusSelect, type StatusOption } from "@/components/dashboard/StatusSelect";
 import { vnd, vntime, vndate } from "@/lib/format";
 import { PaymentFormDialog } from "./PaymentFormDialog";
+import { setPaymentStatus } from "./actions";
 
 const METHOD_LABEL: Record<string, string> = {
   cash: "Tiền mặt",
@@ -48,16 +50,16 @@ const HEADERS = [
 
 // Phiếu hoàn thành hiện thẳng "Đã thu"/"Đã chi" theo direction thay vì
 // "Hoàn thành" chung chung, giống cột Trạng thái của Pancake.
-const statusBadge = (p: any): { label: string; cls: string } => {
-  if (p.status === "hoan_thanh")
-    return p.direction === "thu"
-      ? { label: "Đã thu", cls: "text-secondary" }
-      : { label: "Đã chi", cls: "text-amber-600" };
-  return {
-    label: STATUS_LABEL[p.status] ?? p.status,
-    cls: p.status === "nhap" ? "text-muted-foreground" : "text-destructive",
-  };
-};
+const statusOptions = (direction: string): StatusOption[] => [
+  { value: "nhap", label: "Nháp", cls: "bg-muted-foreground" },
+  {
+    value: "hoan_thanh",
+    label: direction === "thu" ? "Đã thu" : "Đã chi",
+    cls: direction === "thu" ? "bg-secondary" : "bg-amber-500",
+  },
+  { value: "da_huy", label: "Đã hủy", cls: "bg-destructive" },
+  { value: "da_xoa", label: "Đã xóa", cls: "bg-muted-foreground" },
+];
 
 const matchesTab = (p: any, slug: string) =>
   slug === "all" ||
@@ -165,8 +167,17 @@ export default async function Page({
       />
 
       <DataTable
-        stickyLastColumn
         headers={HEADERS}
+        rowWrapper={(row, i) => (
+          <PaymentFormDialog
+            key={rows[i].id}
+            customers={customers.data ?? []}
+            orders={orders.data ?? []}
+            payment={rows[i]}
+          >
+            {row}
+          </PaymentFormDialog>
+        )}
         rows={rows.map((p: any) => [
           <span key="c" className="font-medium text-primary">
             {p.code}
@@ -190,9 +201,12 @@ export default async function Page({
           METHOD_LABEL[p.method] ?? p.method ?? "—",
           vntime(p.created_at),
           vndate(p.paid_at),
-          <Badge key="s" variant="outline" className={statusBadge(p).cls}>
-            {statusBadge(p).label}
-          </Badge>,
+          <StatusSelect
+            key="s"
+            value={p.status}
+            options={statusOptions(p.direction)}
+            action={setPaymentStatus.bind(null, p.id)}
+          />,
         ])}
         empty="Chưa có phiếu thu chi"
       />

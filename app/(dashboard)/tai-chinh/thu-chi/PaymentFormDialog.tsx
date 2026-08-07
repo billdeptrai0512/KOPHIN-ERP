@@ -19,30 +19,42 @@ import { recordPayment } from "./actions";
 
 type Option = { id: string; name: string; code?: string };
 
+// Không có `payment` = nút "Tạo thu chi"; có = bấm vào dòng ở bảng để sửa,
+// `children` là <tr> làm trigger.
 export function PaymentFormDialog({
   customers,
   orders,
+  payment,
+  children,
 }: {
   customers: Option[];
   orders: { id: string; code: string }[];
+  payment?: any;
+  children?: React.ReactNode;
 }) {
+  const initialDirection = payment?.direction ?? "thu";
   const [open, setOpen] = useState(false);
-  const [direction, setDirection] = useState<"thu" | "chi">("thu");
-  const submitThen = makeSubmitThen(setOpen, () => setDirection("thu"));
+  const [direction, setDirection] = useState<"thu" | "chi">(initialDirection);
+  const submitThen = makeSubmitThen(setOpen, () => setDirection(initialDirection));
 
   const today = new Date().toISOString().slice(0, 10);
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button>Tạo thu chi</Button>
-      </DialogTrigger>
+      <DialogTrigger asChild>{children ?? <Button>Tạo thu chi</Button>}</DialogTrigger>
       <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Tạo phiếu thu chi</DialogTitle>
+          <DialogTitle>{payment ? `Phiếu ${payment.code}` : "Tạo phiếu thu chi"}</DialogTitle>
         </DialogHeader>
 
         <form className="space-y-4">
+          {payment && (
+            <>
+              <input type="hidden" name="id" value={payment.id} />
+              {/* Giữ nguyên trạng thái khi bấm "Lưu"; nút "Hoàn thành" ghi đè. */}
+              <input type="hidden" name="status" value={payment.status} />
+            </>
+          )}
           <div className="flex gap-1 rounded-lg bg-muted p-1 text-sm">
             {(["thu", "chi"] as const).map((d) => (
               <label
@@ -65,24 +77,32 @@ export function PaymentFormDialog({
           </div>
 
           <Field label="Số tiền">
-            <MoneyInput name="amount" />
+            <MoneyInput name="amount" defaultValue={Number(payment?.amount) || 0} />
           </Field>
 
           <div className="grid grid-cols-2 gap-3">
             <Field label="Hình thức thanh toán">
-              <select name="method" className="h-9 w-full rounded-md border bg-transparent px-3 text-sm">
+              <select
+                name="method"
+                defaultValue={payment?.method ?? "cash"}
+                className="h-9 w-full rounded-md border bg-transparent px-3 text-sm"
+              >
                 <option value="cash">Tiền mặt</option>
                 <option value="bank_transfer">Chuyển khoản</option>
               </select>
             </Field>
             <Field label="Hiệu lực lúc">
-              <Input name="paid_at" type="date" defaultValue={today} />
+              <Input name="paid_at" type="date" defaultValue={payment?.paid_at?.slice(0, 10) ?? today} />
             </Field>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <Field label="Khách hàng">
-              <select name="customer_id" className="h-9 w-full rounded-md border bg-transparent px-3 text-sm">
+              <select
+                name="customer_id"
+                defaultValue={payment?.customer_id ?? ""}
+                className="h-9 w-full rounded-md border bg-transparent px-3 text-sm"
+              >
                 <option value="">— Không gắn khách —</option>
                 {customers.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -92,7 +112,11 @@ export function PaymentFormDialog({
               </select>
             </Field>
             <Field label="Đơn hàng">
-              <select name="order_id" className="h-9 w-full rounded-md border bg-transparent px-3 text-sm">
+              <select
+                name="order_id"
+                defaultValue={payment?.order_id ?? ""}
+                className="h-9 w-full rounded-md border bg-transparent px-3 text-sm"
+              >
                 <option value="">— Không gắn đơn —</option>
                 {orders.map((o) => (
                   <option key={o.id} value={o.id}>
@@ -104,16 +128,16 @@ export function PaymentFormDialog({
           </div>
 
           <Field label="Thẻ">
-            <TagInput name="tags" placeholder="Nhập thẻ rồi Enter" />
+            <TagInput name="tags" defaultValue={payment?.tags ?? []} placeholder="Nhập thẻ rồi Enter" />
           </Field>
 
           <Field label="Mô tả">
-            <Textarea name="note" placeholder="Mô tả phiếu thu chi" />
+            <Textarea name="note" defaultValue={payment?.note ?? ""} placeholder="Mô tả phiếu thu chi" />
           </Field>
 
           <div className="flex justify-end gap-2 border-t pt-3">
             <Button type="submit" variant="outline" formAction={(fd) => submitThen(recordPayment, fd)}>
-              Lưu nháp
+              {payment ? "Lưu" : "Lưu nháp"}
             </Button>
             <Button
               type="submit"

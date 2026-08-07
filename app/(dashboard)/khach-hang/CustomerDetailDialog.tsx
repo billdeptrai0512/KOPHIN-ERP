@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
-import { Lock, History, Plus } from "lucide-react";
+import { Lock, History, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -11,6 +11,7 @@ import { Switch } from "@/components/ui/switch";
 import { TagInput } from "@/components/ui/tag-input";
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogHeader,
   DialogTitle,
@@ -130,7 +131,12 @@ export function CustomerDetailDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent className="max-h-[92vh] max-w-[min(1400px,95vw)] overflow-y-auto p-0 sm:max-w-[min(1400px,95vw)]">
+      {/* Header cao (avatar + 2 cột thông tin) nên nút X mặc định (absolute
+          top-2 right-2) nằm chồng lên "Tạo đơn" — tự đặt X vào cuối hàng. */}
+      <DialogContent
+        showCloseButton={false}
+        className="max-h-[92vh] max-w-[min(1400px,95vw)] overflow-y-auto p-0 sm:max-w-[min(1400px,95vw)]"
+      >
         <DialogHeader className="border-b px-4 py-3">
           <DialogTitle className="flex flex-wrap items-center gap-4">
             <Avatar name={customer.name} className="size-12 text-lg" />
@@ -157,6 +163,12 @@ export function CustomerDetailDialog({
               <Button asChild size="sm">
                 <Link href={`/ban-hang?customer=${customer.id}`}>Tạo đơn</Link>
               </Button>
+              <span className="h-6 w-px bg-border" />
+              <DialogClose asChild>
+                <Button variant="ghost" size="icon-sm" aria-label="Đóng">
+                  <X />
+                </Button>
+              </DialogClose>
             </span>
           </DialogTitle>
         </DialogHeader>

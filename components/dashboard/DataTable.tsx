@@ -19,6 +19,9 @@ export function DataTable({
   rowWrapper?: (row: React.ReactNode, index: number) => React.ReactNode;
 }) {
   const lastIndex = headers.length - 1;
+  // Cột "Trạng thái" luôn ghim bên phải như Pancake — bật sẵn ở đây thay vì bắt
+  // từng bảng nhớ truyền stickyLastColumn (cột này luôn đứng cuối).
+  const sticky = stickyLastColumn || headers[lastIndex] === "Trạng thái";
   const stickyCls = "sticky right-0 z-10 border-l";
 
   return (
@@ -31,7 +34,7 @@ export function DataTable({
                 key={h}
                 className={cn(
                   "whitespace-nowrap px-4 py-2.5 font-medium",
-                  stickyLastColumn && i === lastIndex && cn(stickyCls, "bg-muted")
+                  sticky && i === lastIndex && cn(stickyCls, "bg-muted")
                 )}
               >
                 {h}
@@ -58,7 +61,7 @@ export function DataTable({
                     key={j}
                     className={cn(
                       "whitespace-nowrap px-4 py-2.5",
-                      stickyLastColumn && j === lastIndex && cn(stickyCls, "bg-card")
+                      sticky && j === lastIndex && cn(stickyCls, "bg-card")
                     )}
                   >
                     {c}
@@ -73,7 +76,13 @@ export function DataTable({
           <tfoot>
             <tr className="border-t bg-muted/50 font-medium">
               {footer.map((c, i) => (
-                <td key={i} className="whitespace-nowrap px-4 py-2.5">
+                <td
+                  key={i}
+                  className={cn(
+                    "whitespace-nowrap px-4 py-2.5",
+                    sticky && i === lastIndex && cn(stickyCls, "bg-muted")
+                  )}
+                >
                   {c}
                 </td>
               ))}

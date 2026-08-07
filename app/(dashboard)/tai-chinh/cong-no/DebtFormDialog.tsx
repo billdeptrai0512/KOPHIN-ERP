@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Field } from "@/components/dashboard/Field";
+import { makeSubmitThen } from "@/components/dashboard/submitThen";
 import { cn } from "@/lib/utils";
 import { createDebt } from "./actions";
 
@@ -21,10 +22,26 @@ type Party = { id: string; name: string };
 
 const toDateInput = (d: Date) => d.toISOString().slice(0, 10);
 
-export function DebtFormDialog({ suppliers, customers }: { suppliers: Party[]; customers: Party[] }) {
-  const [kind, setKind] = useState<"phai_tra" | "phai_thu">("phai_tra");
-  const [partyType, setPartyType] = useState<"supplier" | "customer">("supplier");
+// Không có `debt` = nút "+ Tạo công nợ"; có = bấm vào dòng ở bảng để sửa,
+// `children` là <tr> làm trigger.
+export function DebtFormDialog({
+  suppliers,
+  customers,
+  debt,
+  children,
+}: {
+  suppliers: Party[];
+  customers: Party[];
+  debt?: any;
+  children?: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const [kind, setKind] = useState<"phai_tra" | "phai_thu">(debt?.kind ?? "phai_tra");
+  const [partyType, setPartyType] = useState<"supplier" | "customer">(
+    debt?.customer_id ? "customer" : "supplier"
+  );
   const parties = partyType === "supplier" ? suppliers : customers;
+  const submitThen = makeSubmitThen(setOpen);
 
   const [{ today, in30Days }] = useState(() => ({
     today: toDateInput(new Date()),
@@ -32,18 +49,17 @@ export function DebtFormDialog({ suppliers, customers }: { suppliers: Party[]; c
   }));
 
   return (
-    <Dialog>
-      <DialogTrigger asChild>
-        <Button>+ Tạo công nợ</Button>
-      </DialogTrigger>
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>{children ?? <Button>+ Tạo công nợ</Button>}</DialogTrigger>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Tạo công nợ</DialogTitle>
+          <DialogTitle>{debt ? `Công nợ ${debt.code}` : "Tạo công nợ"}</DialogTitle>
         </DialogHeader>
 
-        <form action={createDebt} className="space-y-4">
+        <form action={(fd) => submitThen(createDebt, fd)} className="space-y-4">
+          {debt && <input type="hidden" name="id" value={debt.id} />}
           <Field label="Tên công nợ">
-            <Input name="name" required placeholder="Nhập tên công nợ" />
+            <Input name="name" required defaultValue={debt?.name ?? ""} placeholder="Nhập tên công nợ" />
           </Field>
 
           {/* ponytail: only VND is used anywhere in this app, so the currency
@@ -112,7 +128,7 @@ export function DebtFormDialog({ suppliers, customers }: { suppliers: Party[]; c
           </Field>
 
           <Field label={partyType === "supplier" ? "Nhà cung cấp" : "Khách hàng"}>
-            <Select name="party_id">
+            <Select name="party_id" defaultValue={debt?.supplier_id ?? debt?.customer_id ?? undefined}>
               <SelectTrigger className="w-full">
                 <SelectValue placeholder={partyType === "supplier" ? "Chọn nhà cung cấp" : "Chọn khách hàng"} />
               </SelectTrigger>
@@ -127,22 +143,22 @@ export function DebtFormDialog({ suppliers, customers }: { suppliers: Party[]; c
           </Field>
 
           <Field label="Tạo lúc">
-            <Input name="created_at" type="date" defaultValue={today} />
+            <Input name="created_at" type="date" defaultValue={debt?.created_at?.slice(0, 10) ?? today} />
           </Field>
           <Field label="Ngày đáo hạn">
-            <Input name="due_date" type="date" defaultValue={in30Days} />
+            <Input name="due_date" type="date" defaultValue={debt?.due_date ?? in30Days} />
           </Field>
 
           <Field label={kind === "phai_tra" ? "Số tiền phải trả" : "Số tiền phải thu"}>
-            <MoneyInput name="total_amount" />
+            <MoneyInput name="total_amount" defaultValue={Number(debt?.total_amount) || 0} />
           </Field>
 
           <Field label="Ghi chú">
-            <Textarea name="description" placeholder="Mô tả về công nợ" />
+            <Textarea name="description" defaultValue={debt?.description ?? ""} placeholder="Mô tả về công nợ" />
           </Field>
 
           <div className="flex justify-end">
-            <Button type="submit">Tạo</Button>
+            <Button type="submit">{debt ? "Lưu" : "Tạo"}</Button>
           </div>
         </form>
       </DialogContent>

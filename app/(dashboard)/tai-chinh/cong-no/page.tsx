@@ -1,21 +1,22 @@
 import { createClient } from "@/lib/supabase/server";
 import { DataTable } from "@/components/dashboard/DataTable";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ExportButton } from "@/components/dashboard/ExportButton";
 import { FilterPills, pillHref } from "@/components/dashboard/FilterPills";
+import { StatusSelect, type StatusOption } from "@/components/dashboard/StatusSelect";
 import { vnd, vndate } from "@/lib/format";
 import { DebtFormDialog } from "./DebtFormDialog";
+import { setDebtStatus } from "./actions";
 
 const KIND_LABEL: Record<string, string> = { phai_tra: "Phải trả", phai_thu: "Phải thu" };
 const STATUSES = [
-  { slug: "chua_giao_dich", label: "Chưa giao dịch", cls: "text-muted-foreground" },
-  { slug: "thanh_toan_1_phan", label: "Thanh toán 1 phần", cls: "text-secondary" },
-  { slug: "da_giao_dich", label: "Đã giao dịch", cls: "text-secondary" },
-  { slug: "da_huy", label: "Đã huỷ", cls: "text-destructive" },
+  { slug: "chua_giao_dich", label: "Chưa giao dịch", cls: "bg-muted-foreground" },
+  { slug: "thanh_toan_1_phan", label: "Thanh toán 1 phần", cls: "bg-amber-500" },
+  { slug: "da_giao_dich", label: "Đã giao dịch", cls: "bg-secondary" },
+  { slug: "da_huy", label: "Đã huỷ", cls: "bg-destructive" },
 ] as const;
 const STATUS_LABEL: Record<string, string> = Object.fromEntries(STATUSES.map((s) => [s.slug, s.label]));
-const STATUS_CLASS: Record<string, string> = Object.fromEntries(STATUSES.map((s) => [s.slug, s.cls]));
+const STATUS_OPTIONS: StatusOption[] = STATUSES.map((s) => ({ value: s.slug, label: s.label, cls: s.cls }));
 const TABS = [{ slug: "all", label: "Tất cả" }, ...STATUSES] as const;
 
 const HEADERS = [
@@ -110,6 +111,16 @@ export default async function Page({
 
       <DataTable
         headers={HEADERS}
+        rowWrapper={(row, i) => (
+          <DebtFormDialog
+            key={rows[i].id}
+            suppliers={suppliers.data ?? []}
+            customers={customers.data ?? []}
+            debt={rows[i]}
+          >
+            {row}
+          </DebtFormDialog>
+        )}
         rows={rows.map((d: any) => [
           <span key="c" className="font-medium text-primary">
             {d.code}
@@ -126,9 +137,12 @@ export default async function Page({
           d.suppliers?.phone ?? d.customers?.phone ?? "—",
           d.customers?.name ?? "—",
           d.created_by ?? "—",
-          <Badge key="s" variant="outline" className={STATUS_CLASS[d.status] ?? "text-muted-foreground"}>
-            {STATUS_LABEL[d.status] ?? d.status}
-          </Badge>,
+          <StatusSelect
+            key="s"
+            value={d.status}
+            options={STATUS_OPTIONS}
+            action={setDebtStatus.bind(null, d.id)}
+          />,
         ])}
         empty="Trống"
       />
