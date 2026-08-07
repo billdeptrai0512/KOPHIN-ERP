@@ -5,6 +5,7 @@ export function DataTable({
   rows,
   empty,
   stickyLastColumn,
+  stickyFirstColumn,
   footer,
   rowWrapper,
 }: {
@@ -12,6 +13,8 @@ export function DataTable({
   rows: React.ReactNode[][];
   empty: string;
   stickyLastColumn?: boolean;
+  // Bảng rộng phải cuộn ngang: ghim cột đầu để còn biết đang đọc dòng của ai.
+  stickyFirstColumn?: boolean;
   footer?: React.ReactNode[];
   // Bọc <tr> để cả dòng mở được modal (ví dụ sửa đơn ở /don-hang). Nhận sẵn
   // <tr> đã dựng thay vì tự render lại bảng — trước đó chỗ nào cần dòng bấm
@@ -23,6 +26,14 @@ export function DataTable({
   // từng bảng nhớ truyền stickyLastColumn (cột này luôn đứng cuối).
   const sticky = stickyLastColumn || headers[lastIndex] === "Trạng thái";
   const stickyCls = "sticky right-0 z-10 border-l";
+  const firstCls = "sticky left-0 z-10 border-r";
+  // Ô nào cần ghim, và nền gì (ô ghim phải có nền đục, nếu không nội dung cuộn
+  // qua sẽ lộ ra bên dưới).
+  const pin = (i: number, bg: string) =>
+    cn(
+      sticky && i === lastIndex && cn(stickyCls, bg),
+      stickyFirstColumn && i === 0 && cn(firstCls, bg)
+    );
 
   return (
     <div className="overflow-x-auto rounded-xl border bg-card">
@@ -34,7 +45,7 @@ export function DataTable({
                 key={h}
                 className={cn(
                   "whitespace-nowrap px-4 py-2.5 font-medium",
-                  sticky && i === lastIndex && cn(stickyCls, "bg-muted")
+                  pin(i, "bg-muted")
                 )}
               >
                 {h}
@@ -61,7 +72,7 @@ export function DataTable({
                     key={j}
                     className={cn(
                       "whitespace-nowrap px-4 py-2.5",
-                      sticky && j === lastIndex && cn(stickyCls, "bg-card")
+                      pin(j, "bg-card")
                     )}
                   >
                     {c}
@@ -80,7 +91,7 @@ export function DataTable({
                   key={i}
                   className={cn(
                     "whitespace-nowrap px-4 py-2.5",
-                    sticky && i === lastIndex && cn(stickyCls, "bg-muted")
+                    pin(i, "bg-muted")
                   )}
                 >
                   {c}

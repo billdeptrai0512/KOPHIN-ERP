@@ -117,14 +117,13 @@ export default async function Page({
       {/* ponytail: cột "Đơn hoàn" chưa có nguồn — orders.status dừng ở
           'shipped', chưa có luồng trả hàng (xem 0023). */}
       <DataTable
-        stickyLastColumn
+        stickyFirstColumn
         headers={HEADERS}
         rowWrapper={(row, i) => (
           <CustomerDetailDialog
             key={rows[i].id}
             customer={rows[i]}
             staff={staff}
-            levels={levels}
             defaultOpen={rows[i].id === openId}
           >
             {row}

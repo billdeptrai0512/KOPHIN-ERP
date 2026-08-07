@@ -1,11 +1,15 @@
 // Một dòng đầy đủ của bảng customers. Khai báo ở lib chứ không ở component để
 // modal hồ sơ (client) và các trang server cùng dùng một kiểu.
+export type CustomerAddress = { address: string; name: string; phone: string };
+
 export type CustomerRecord = {
   id: string;
   name: string;
   phone: string | null;
   email: string | null;
   address: string | null;
+  // Sổ địa chỉ nhập tay (nút + ở thẻ "Địa chỉ" của modal hồ sơ).
+  addresses: CustomerAddress[] | null;
   cccd: string | null;
   gender: string | null;
   customer_type: string;
@@ -53,9 +57,9 @@ export type CustomerPick = {
   phone: string;
   email: string;
   address: string;
-  // "Địa chỉ cũ" của Pancake: các địa chỉ khách này đã từng nhận hàng. Chưa có
-  // sổ địa chỉ riêng nên gom từ địa chỉ mặc định + recipient_address các đơn cũ.
-  addresses: { address: string; name: string; phone: string }[];
+  // "Địa chỉ cũ" của Pancake: địa chỉ mặc định + sổ địa chỉ nhập tay + các địa
+  // chỉ khách này đã từng nhận hàng.
+  addresses: CustomerAddress[];
   stats: CustomerStats;
   // Cả dòng customers, để thẻ khách mở thẳng được modal hồ sơ.
   record: CustomerRecord;
@@ -109,10 +113,13 @@ export function buildCustomerPicks(
   return customers.map((c) => {
     const fromOrders = addressesByCustomer.get(c.id) ?? [];
     const own = c.address?.trim();
-    const addresses =
-      own && !fromOrders.some((a) => a.address === own)
-        ? [{ address: own, name: c.name, phone: c.phone ?? "" }, ...fromOrders]
-        : fromOrders;
+    const all = [
+      ...(own ? [{ address: own, name: c.name, phone: c.phone ?? "" }] : []),
+      ...(c.addresses ?? []),
+      ...fromOrders,
+    ];
+    // Cùng một địa chỉ có thể tới từ cả ba nguồn — giữ lần xuất hiện đầu.
+    const addresses = all.filter((a, i) => all.findIndex((b) => b.address === a.address) === i);
 
     return {
       id: c.id,

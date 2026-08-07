@@ -36,7 +36,7 @@ import { ORDER_STATUSES } from "@/lib/orderStatus";
 import { Row } from "@/components/dashboard/Row";
 import { Panel } from "@/components/dashboard/Panel";
 import { Avatar } from "@/components/dashboard/Avatar";
-import { customerLevels, type CustomerPick } from "@/lib/customer-picks";
+import { type CustomerPick } from "@/lib/customer-picks";
 import { CustomerDetailDialog } from "../khach-hang/CustomerDetailDialog";
 import type { CartLine, Draft, OrderProduct, StaffOption } from "./types";
 import { saveOrder } from "./actions";
@@ -528,9 +528,6 @@ function CustomerCard({
   onUnlink: () => void;
 }) {
   const { spentShipped, success, orders, lastOrderDate } = pick.stats;
-  // Tính ở đây chứ không ở CustomerPanel: panel render lại theo từng phím gõ ô
-  // tên, còn thẻ này chỉ dựng khi đã chọn được khách.
-  const levels = customerLevels(customers.map((c) => c.record));
 
   return (
     <div className="relative rounded-lg border border-primary/40 bg-primary/5 p-3">
@@ -543,7 +540,7 @@ function CustomerCard({
         <XCircle className="h-5 w-5" />
       </button>
 
-      <CustomerDetailDialog customer={pick.record} staff={staff} levels={levels}>
+      <CustomerDetailDialog customer={pick.record} staff={staff}>
         <button type="button" className="w-full text-left">
           <span className="flex items-center gap-3 border-b pb-2.5">
             <Avatar name={pick.name} />

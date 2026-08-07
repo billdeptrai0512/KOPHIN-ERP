@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { parseJsonArray } from "@/lib/utils";
-import { buildCustomerPicks } from "@/lib/customer-picks";
+import { buildCustomerPicks, type CustomerAddress } from "@/lib/customer-picks";
 import { orderProductSummary } from "@/lib/order-lines";
 
 // Dialog "Tạo khách hàng" và modal hồ sơ không có cùng bộ ô: modal có CCCD /
@@ -105,6 +105,49 @@ export async function addCustomerNote(formData: FormData): Promise<CustomerNote 
   return data;
 }
 
+// Sổ địa chỉ là mảng jsonb trên customers (0026) nên thêm một dòng là đọc rồi
+// ghi lại cả mảng — khách có vài địa chỉ, không đáng một bảng riêng.
+export async function addCustomerAddress(formData: FormData): Promise<CustomerAddress | null> {
+  const field = (key: string) => String(formData.get(key) ?? "").trim();
+  // Mockup tách "Địa chỉ" (tỉnh/quận/phường) và "Số nhà / Tên đường" nhưng nơi
+  // dùng (form bán hàng, đơn hàng) chỉ có một ô địa chỉ — ghép lại khi lưu.
+  const address = [field("street"), field("area")].filter(Boolean).join(", ");
+  if (!address) return null;
+  const entry = { address, name: field("name"), phone: field("phone") };
+
+  const supabase = await createClient();
+  const id = String(formData.get("customer_id"));
+  const { data, error: readError } = await supabase
+    .from("customers")
+    .select("addresses")
+    .eq("id", id)
+    .single();
+  if (readError) throw new Error(readError.message);
+
+  const { error } = await supabase
+    .from("customers")
+    .update({ addresses: [...(data?.addresses ?? []), entry] })
+    .eq("id", id);
+  if (error) throw new Error(error.message);
+  revalidatePath("/khach-hang");
+  return entry;
+}
+
+export async function updateCustomerNote(id: string, content: string) {
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("customer_notes")
+    .update({ content: content.trim() })
+    .eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
+export async function deleteCustomerNote(id: string) {
+  const supabase = await createClient();
+  const { error } = await supabase.from("customer_notes").delete().eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
 export type CustomerNote = {
   id: string;
   content: string;
@@ -134,9 +177,8 @@ export type CustomerDetail = {
     orderCode: string | null;
   }[];
   notes: CustomerNote[];
-  addresses: { address: string; name: string; phone: string }[];
+  addresses: CustomerAddress[];
   referralCount: number;
-  referrerCode: string | null;
 };
 
 // Modal hồ sơ tải dữ liệu lúc mở thay vì nhận sẵn từ trang danh sách: danh
@@ -179,16 +221,6 @@ export async function getCustomerDetail(id: string): Promise<CustomerDetail> {
     .filter((p: any) => p.direction === "thu")
     .reduce((s: number, p: any) => s + Number(p.amount), 0);
 
-  let referrerCode: string | null = null;
-  if (customer?.referred_by) {
-    const { data } = await supabase
-      .from("customers")
-      .select("referral_code")
-      .eq("id", customer.referred_by)
-      .maybeSingle();
-    referrerCode = data?.referral_code ?? null;
-  }
-
   return {
     orders: orders.map((o: any) => ({
       id: o.id,
@@ -222,6 +254,5 @@ export async function getCustomerDetail(id: string): Promise<CustomerDetail> {
     // địa chỉ mặc định của khách cộng các địa chỉ đã từng nhận hàng.
     addresses: customer ? buildCustomerPicks([customer], orders)[0].addresses : [],
     referralCount: referralRes.count ?? 0,
-    referrerCode,
   };
 }

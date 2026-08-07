@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
-import { Lock, History, Plus, X } from "lucide-react";
+import { Lock, History, Pencil, Plus, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -19,20 +19,25 @@ import {
 } from "@/components/ui/dialog";
 import { DataTable } from "@/components/dashboard/DataTable";
 import { Panel } from "@/components/dashboard/Panel";
+import { ConfirmDialog } from "@/components/dashboard/ConfirmDialog";
 import { Avatar } from "@/components/dashboard/Avatar";
 import { useServerAction } from "@/components/dashboard/useServerAction";
 import { ExportButton } from "@/components/dashboard/ExportButton";
-import { selectCls } from "@/components/dashboard/Field";
+import { Field, selectCls } from "@/components/dashboard/Field";
 import { ALL_ORDER_STATUSES } from "@/lib/orderStatus";
 import { StatusBadge } from "@/components/dashboard/StatusBadge";
 import { cn } from "@/lib/utils";
-import type { CustomerRecord } from "@/lib/customer-picks";
+import type { CustomerAddress, CustomerRecord } from "@/lib/customer-picks";
 import { num, vnd, vndate, vntime } from "@/lib/format";
 import {
+  addCustomerAddress,
   addCustomerNote,
+  deleteCustomerNote,
   getCustomerDetail,
   updateCustomer,
+  updateCustomerNote,
   type CustomerDetail,
+  type CustomerNote,
 } from "./actions";
 
 type Staff = { id: string; email: string | null };
@@ -48,9 +53,163 @@ const ORDER_HEADERS = ["Mã", "Sản phẩm", "Thẻ", "Ngày", "Tổng tiền",
 const orderStatusLabel = (slug: string) =>
   ALL_ORDER_STATUSES.find((s) => s.slug === slug)?.label ?? slug;
 
+// Nút + ở thẻ "Địa chỉ". Radix render qua portal nên <form> này không lồng
+// trong form hồ sơ dù nút bấm nằm bên trong.
+function AddAddressDialog({
+  customerId,
+  onAdded,
+}: {
+  customerId: string;
+  onAdded: (address: CustomerAddress) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const { pending, error, run } = useServerAction();
+
+  function submit(formData: FormData) {
+    formData.set("customer_id", customerId);
+    run(async () => {
+      const saved = await addCustomerAddress(formData);
+      if (saved) onAdded(saved);
+      setOpen(false);
+    });
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button type="button" variant="ghost" size="icon-sm" aria-label="Thêm địa chỉ">
+          <Plus className="h-4 w-4 text-muted-foreground" />
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Thêm địa chỉ khách hàng</DialogTitle>
+        </DialogHeader>
+        <form className="space-y-3">
+          <Field label="Tên người nhận">
+            <Input name="name" placeholder="Nhập tên người nhận" />
+          </Field>
+          <Field label="Số điện thoại">
+            <Input name="phone" placeholder="Nhập số điện thoại" />
+          </Field>
+          {/* ponytail: chưa có dữ liệu tỉnh/quận/phường nên là ô nhập, không
+              phải ô chọn như mockup. */}
+          <Field label="Địa chỉ">
+            <Input name="area" placeholder="Tỉnh / Quận / Phường" />
+          </Field>
+          <Field label="Số nhà / Tên đường">
+            <Input name="street" placeholder="Nhập số nhà / tên đường" />
+          </Field>
+          <div className="flex items-center justify-end gap-2 pt-1">
+            {error && <span className="mr-auto text-sm text-destructive">{error}</span>}
+            <DialogClose asChild>
+              <Button type="button" variant="outline">
+                Hủy
+              </Button>
+            </DialogClose>
+            <Button type="submit" disabled={pending} formAction={submit}>
+              Lưu
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// Nhãn và ô nhập là ô của *cùng một* lưới (display: contents) chứ mỗi dòng một
+// lưới riêng: cột nhãn tự rộng bằng nhãn dài nhất, khỏi đặt cứng 110px làm
+// "Giảm giá theo level" xuống dòng, mà các ô nhập vẫn thẳng hàng và full width.
+// Một dòng "Trao đổi". onChange(null) là đã xoá, ngược lại là nội dung mới —
+// modal chỉ vá lại state chứ không tải lại cả hồ sơ vì một dòng chữ.
+function NoteRow({
+  note,
+  onChange,
+}: {
+  note: CustomerNote;
+  onChange: (next: CustomerNote | null) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const { pending, run } = useServerAction();
+
+  function save(content: string) {
+    const next = content.trim();
+    setEditing(false);
+    if (!next || next === note.content) return;
+    run(async () => {
+      await updateCustomerNote(note.id, next);
+      onChange({ ...note, content: next });
+    });
+  }
+
+  return (
+    <div className="group rounded-lg bg-muted px-3 py-2 text-sm">
+      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <span>{note.created_by ?? "—"}</span>
+        <span>{vntime(note.created_at)}</span>
+        <button
+          type="button"
+          aria-label="Sửa ghi chú"
+          disabled={pending}
+          onClick={() => setEditing(true)}
+          className="ml-auto opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+        >
+          <Pencil className="h-3.5 w-3.5" />
+        </button>
+        <ConfirmDialog
+          title="Cảnh báo"
+          message="Bạn có đồng ý xóa ghi chú này"
+          onConfirm={() =>
+            run(async () => {
+              await deleteCustomerNote(note.id);
+              onChange(null);
+            })
+          }
+        >
+          <button
+            type="button"
+            aria-label="Xoá ghi chú"
+            disabled={pending}
+            className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </button>
+        </ConfirmDialog>
+      </div>
+      {editing ? (
+        <Textarea
+          autoFocus
+          defaultValue={note.content}
+          className="mt-1"
+          onBlur={(e) => save(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") setEditing(false);
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              save(e.currentTarget.value);
+            }
+          }}
+        />
+      ) : (
+        <p className="mt-1 whitespace-pre-wrap">{note.content}</p>
+      )}
+    </div>
+  );
+}
+
+function InfoGrid({ children }: { children: React.ReactNode }) {
+  return (
+    // Ô nhập full width nên tự chạm mép phải; chữ và công tắc thì không, phải
+    // đẩy — nếu không cột phải trông so le.
+    <div className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2.5 text-sm [&>*>*:last-child]:justify-self-end">
+      {children}
+    </div>
+  );
+}
+
 function InfoRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="grid grid-cols-[110px_1fr] items-center gap-2 text-sm">
+    <div className="contents">
       <span className="text-muted-foreground">{label}</span>
       {children}
     </div>
@@ -63,13 +222,11 @@ function InfoRow({ label, children }: { label: string; children: React.ReactNode
 export function CustomerDetailDialog({
   customer,
   staff,
-  levels,
   defaultOpen,
   children,
 }: {
   customer: CustomerRecord;
   staff: Staff[];
-  levels: string[];
   // /khach-hang/[id] chuyển hướng về ?customer=<id> để link từ Đơn hàng vẫn mở
   // đúng hồ sơ — dòng khớp id sẽ bung sẵn modal.
   defaultOpen?: boolean;
@@ -153,7 +310,20 @@ export function CustomerDetailDialog({
             </span>
             <span className="flex flex-col gap-1 text-xs font-normal">
               <span className="text-muted-foreground">Phân công cho</span>
-              <span>{staff.find((s) => s.id === customer.assigned_staff_id)?.email ?? "—"}</span>
+              {/* Ô nằm ngoài <form> nên dùng thuộc tính form= để vẫn gửi kèm khi Lưu. */}
+              <select
+                form="customer-form"
+                name="assigned_staff_id"
+                defaultValue={customer.assigned_staff_id ?? ""}
+                className="h-4 w-fit border-none bg-transparent p-0 text-xs font-normal"
+              >
+                <option value="">Chưa phân công</option>
+                {staff.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.email}
+                  </option>
+                ))}
+              </select>
             </span>
             <span className="ml-auto flex items-center gap-2">
               {/* ponytail: Pancake có nhật ký sửa hồ sơ và khoá hồ sơ — chưa có
@@ -177,115 +347,66 @@ export function CustomerDetailDialog({
           <span className="border-b-2 border-primary pb-2 font-medium text-primary">
             Thông tin khách hàng
           </span>
-          {/* ponytail: tab "Liên hệ" của Pancake gắn với hộp thoại Facebook/Zalo,
-              chưa nối kênh chat nào. */}
-          <span className="pb-2 text-muted-foreground/50">Liên hệ</span>
         </div>
 
-        <form className="grid gap-4 px-4 pb-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+        <form id="customer-form" className="grid gap-4 px-4 pb-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
           <input type="hidden" name="id" value={customer.id} />
 
           <div className="space-y-4">
             <Panel title="Thông tin cá nhân" divider="header">
-              <InfoRow label="Tên khách hàng">
-                <Input name="name" required defaultValue={customer.name} />
-              </InfoRow>
-              <InfoRow label="CCCD">
-                <Input name="cccd" defaultValue={customer.cccd ?? ""} placeholder="Nhập CCCD" />
-              </InfoRow>
-              <InfoRow label="Ngày sinh">
-                <Input name="birthday" type="date" defaultValue={customer.birthday ?? ""} />
-              </InfoRow>
-              <InfoRow label="Giới tính">
-                <select name="gender" defaultValue={customer.gender ?? ""} className={selectCls}>
-                  <option value="">Giới tính</option>
-                  <option value="nam">Nam</option>
-                  <option value="nu">Nữ</option>
-                  <option value="khac">Khác</option>
-                </select>
-              </InfoRow>
-              <InfoRow label="Số điện thoại">
-                <Input name="phone" defaultValue={customer.phone ?? ""} placeholder="Chưa có thông tin" />
-              </InfoRow>
-              <InfoRow label="Email">
-                <Input name="email" type="email" defaultValue={customer.email ?? ""} placeholder="Chưa có thông tin" />
-              </InfoRow>
-              <InfoRow label="Địa chỉ">
-                <Input name="address" defaultValue={customer.address ?? ""} placeholder="Chưa có thông tin" />
-              </InfoRow>
-              <InfoRow label="Loại khách">
-                <select name="customer_type" defaultValue={customer.customer_type} className={selectCls}>
-                  <option value="ban_le">Bán lẻ</option>
-                  <option value="ban_si">Bán sỉ</option>
-                </select>
-              </InfoRow>
-              <InfoRow label="Trạng thái">
-                <select name="status" defaultValue={customer.status} className={selectCls}>
-                  <option value="active">Đang hoạt động</option>
-                  <option value="inactive">Ngừng hoạt động</option>
-                </select>
-              </InfoRow>
-              <InfoRow label="Phân công cho">
-                <select
-                  name="assigned_staff_id"
-                  defaultValue={customer.assigned_staff_id ?? ""}
-                  className={selectCls}
-                >
-                  <option value="">— Chưa phân công —</option>
-                  {staff.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.email}
+              <InfoGrid>
+                <InfoRow label="Tên khách hàng">
+                  <Input name="name" required defaultValue={customer.name} />
+                </InfoRow>
+                <InfoRow label="CCCD">
+                  <Input name="cccd" defaultValue={customer.cccd ?? ""} placeholder="Nhập CCCD" />
+                </InfoRow>
+                <InfoRow label="Ngày sinh">
+                  <Input name="birthday" type="date" defaultValue={customer.birthday ?? ""} />
+                </InfoRow>
+                <InfoRow label="Giới tính">
+                  <select
+                    name="gender"
+                    defaultValue={customer.gender ?? ""}
+                    // ponytail: :has() thay cho state — chưa chọn thì chữ mờ như placeholder
+                    className={`${selectCls} [&:has(option[value='']:checked)]:text-muted-foreground`}
+                  >
+                    <option value="" hidden>
+                      Giới tính
                     </option>
-                  ))}
-                </select>
-              </InfoRow>
+                    <option value="nam">Nam</option>
+                    <option value="nu">Nữ</option>
+                  </select>
+                </InfoRow>
+                <InfoRow label="Số điện thoại">
+                  <Input name="phone" defaultValue={customer.phone ?? ""} placeholder="Chưa có thông tin" />
+                </InfoRow>
+                <InfoRow label="Email">
+                  <Input name="email" type="email" defaultValue={customer.email ?? ""} placeholder="Chưa có thông tin" />
+                </InfoRow>
+              </InfoGrid>
             </Panel>
 
             <Panel title="Thông tin mua hàng" divider="header">
-              <InfoRow label="Mã giới thiệu">
-                <span className="flex h-9 items-center rounded-md border bg-muted px-3 font-mono text-sm">
-                  {customer.referral_code}
-                </span>
-              </InfoRow>
-              <InfoRow label="Người giới thiệu">
-                {/* Chỉ dựng ô sau khi có detail: bấm Lưu lúc còn đang tải thì ô
-                    rỗng sẽ được hiểu là "xoá người giới thiệu". Không render ô
-                    thì action bỏ qua cột đó. */}
-                {detail ? (
-                  <Input
-                    name="referrer_code"
-                    defaultValue={detail.referrerCode ?? ""}
-                    placeholder="Mã giới thiệu của người giới thiệu"
-                  />
-                ) : (
-                  <span className="text-sm text-muted-foreground">…</span>
-                )}
-              </InfoRow>
-              <InfoRow label="Số lần giới thiệu">
-                <span className="text-sm">{detail ? num(detail.referralCount) : "…"}</span>
-              </InfoRow>
-              <InfoRow label="Lần mua cuối">
-                <span className="text-sm">{detail ? vndate(lastOrderDate) : "…"}</span>
-              </InfoRow>
-              <InfoRow label="Cấp độ">
-                <Input
-                  name="level"
-                  list="customer-levels"
-                  defaultValue={customer.level ?? ""}
-                  placeholder="Chọn cấp độ"
-                />
-                <datalist id="customer-levels">
-                  {levels.map((l) => (
-                    <option key={l} value={l} />
-                  ))}
-                </datalist>
-              </InfoRow>
-              <InfoRow label="Giảm giá theo level">
-                <span>
-                  <input type="hidden" name="has_level_discount" value="1" />
-                  <Switch name="level_discount" defaultChecked={customer.level_discount} />
-                </span>
-              </InfoRow>
+              <InfoGrid>
+                <InfoRow label="Mã giới thiệu">
+                  <span className="flex h-9 items-center rounded-md border bg-muted px-3 font-mono text-sm">
+                    {customer.referral_code}
+                  </span>
+                </InfoRow>
+                <InfoRow label="Số lần giới thiệu">
+                  <span className="text-sm">{detail ? num(detail.referralCount) : "…"}</span>
+                </InfoRow>
+                <InfoRow label="Lần mua cuối">
+                  <span className="text-sm">{detail ? vndate(lastOrderDate) : "…"}</span>
+                </InfoRow>
+                <InfoRow label="Giảm giá theo level">
+                  <span>
+                    <input type="hidden" name="has_level_discount" value="1" />
+                    <Switch name="level_discount" defaultChecked={customer.level_discount} />
+                  </span>
+                </InfoRow>
+              </InfoGrid>
               <div className="space-y-1.5 text-sm">
                 <span className="text-muted-foreground">Thẻ</span>
                 <TagInput name="tags" defaultValue={customer.tags ?? []} placeholder="Thêm thẻ rồi Enter" />
@@ -459,23 +580,39 @@ export function CustomerDetailDialog({
                     <p className="text-sm text-muted-foreground">Chưa có ghi chú</p>
                   )}
                   {detail?.notes.map((n) => (
-                    <div key={n.id} className="rounded-lg bg-muted px-3 py-2 text-sm">
-                      <p className="whitespace-pre-wrap">{n.content}</p>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        {n.created_by ?? "—"} · {vntime(n.created_at)}
-                      </p>
-                    </div>
+                    <NoteRow
+                      key={n.id}
+                      note={n}
+                      onChange={(next) =>
+                        setDetail((d) =>
+                          d
+                            ? {
+                                ...d,
+                                notes: next
+                                  ? d.notes.map((x) => (x.id === n.id ? next : x))
+                                  : d.notes.filter((x) => x.id !== n.id),
+                              }
+                            : d
+                        )
+                      }
+                    />
                   ))}
                 </div>
               </Panel>
 
-              {/* Sổ địa chỉ suy ra từ địa chỉ mặc định + địa chỉ nhận hàng các
-                  đơn cũ (buildCustomerPicks), nên nút + chỉ là sửa ô "Địa chỉ"
-                  bên trái hoặc tạo đơn mới. */}
+              {/* Sổ địa chỉ gộp địa chỉ nhập tay (customers.addresses) với các
+                  địa chỉ nhận hàng của đơn cũ — xem buildCustomerPicks. */}
               <Panel
                 title="Địa chỉ"
                 divider="header"
-                action={<Plus className="h-4 w-4 text-muted-foreground/50" />}
+                action={
+                  <AddAddressDialog
+                    customerId={customer.id}
+                    onAdded={(a) =>
+                      setDetail((d) => (d ? { ...d, addresses: [...d.addresses, a] } : d))
+                    }
+                  />
+                }
               >
                 {detail?.addresses.length === 0 && (
                   <p className="text-sm text-muted-foreground">Trống</p>
