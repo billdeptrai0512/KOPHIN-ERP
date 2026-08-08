@@ -242,6 +242,7 @@ export default async function Page({
                     ["SL sản xuất:", `${num(o.actual_qty ?? 0)} / ${num(planned)}`],
                     ["Thời gian tạo:", vntime(o.created_at)],
                     ["Ghi chú sản xuất:", o.note],
+                    ["", <Link key="d" href={`/san-xuat/${o.id}`} className="text-primary hover:underline">Xem chi tiết →</Link>],
                   ]}
                   headers={ORDER_BOM_HEADERS}
                   alignRight={[2, 3]}
