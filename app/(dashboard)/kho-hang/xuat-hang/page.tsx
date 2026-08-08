@@ -8,7 +8,9 @@ import { vnd, vntime, num } from "@/lib/format";
 import { buildProductPicks } from "@/lib/product-picks";
 import { ExportButton } from "@/components/dashboard/ExportButton";
 import { SearchBox } from "@/components/dashboard/SearchBox";
+import { StatusSelect, type StatusOption } from "@/components/dashboard/StatusSelect";
 import { IssueFormDialog } from "./IssueFormDialog";
+import { setProductIssueStatus } from "./actions";
 
 // ponytail: 'in_transit' ("Đang chuyển hàng") chưa có writer — xem 0019.
 const STATUS_LABEL: Record<string, string> = {
@@ -23,6 +25,22 @@ const STATUS_CLASS: Record<string, string> = {
   cancelled: "text-destructive",
   in_transit: "text-amber-600",
 };
+
+// Nút trạng thái đặc màu ngay trên dòng, như Pancake. Chỉ hiện những trạng thái
+// đi tới được: 'confirmed' phải chốt từ modal (mới trừ lô theo FIFO), phiếu đã
+// xuất kho chỉ còn đường huỷ, phiếu đã huỷ thì hết đường.
+const STATUS_OPTIONS: StatusOption[] = [
+  { slug: "draft", label: "Mới", cls: "bg-muted-foreground" },
+  { slug: "in_transit", label: "Đang chuyển hàng", cls: "bg-amber-500" },
+  { slug: "confirmed", label: "Hoàn thành", cls: "bg-secondary" },
+  { slug: "cancelled", label: "Đã huỷ", cls: "bg-destructive" },
+];
+const optionsFor = (status: string) =>
+  status === "cancelled"
+    ? STATUS_OPTIONS.filter((o) => o.slug === "cancelled")
+    : status === "confirmed"
+      ? STATUS_OPTIONS.filter((o) => o.slug === "confirmed" || o.slug === "cancelled")
+      : STATUS_OPTIONS.filter((o) => o.slug !== "confirmed");
 
 // slug rỗng = tab "Tất cả"
 const TABS = [
@@ -180,9 +198,13 @@ export default async function Page({
           num(i.qty),
           vnd(i.money),
           vntime(i.created_at),
-          <Badge key="s" variant="outline" className={STATUS_CLASS[i.status] ?? "text-muted-foreground"}>
-            {STATUS_LABEL[i.status] ?? i.status}
-          </Badge>,
+          <StatusSelect
+            key="s"
+            value={i.status}
+            options={optionsFor(i.status)}
+            action={setProductIssueStatus.bind(null, i.id)}
+            disabled={i.status === "cancelled"}
+          />,
         ])}
         footer={["Tổng", "", "", "", "", "", "", num(totalQty), vnd(totalMoney), "", ""]}
         empty="Chưa có phiếu xuất hàng nào"

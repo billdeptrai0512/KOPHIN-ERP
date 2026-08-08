@@ -8,6 +8,21 @@ import { ExportButton } from "@/components/dashboard/ExportButton";
 
 const ACTION_LABEL: Record<string, string> = { in: "Nhập kho", out: "Xuất kho", adjust: "Điều chỉnh kho" };
 
+// Cột "Chi tiết" của Pancake dẫn về đúng phiếu đã làm kho biến động. Phiếu kho
+// không có trang riêng (mở bằng modal ngay trên danh sách), nên link về danh
+// sách đã lọc sẵn theo mã — bấm tiếp vào dòng là ra modal. Đơn hàng và lệnh sản
+// xuất thì có trang riêng, đi thẳng.
+const REF_ROUTE: Record<string, (id: string, code: string) => string> = {
+  product_receipts: (_id, code) => `/kho-hang/nhap-hang?q=${encodeURIComponent(code)}`,
+  product_issues: (_id, code) => `/kho-hang/xuat-hang?q=${encodeURIComponent(code)}`,
+  product_stocktakes: (_id, code) => `/kho-hang/kiem-kho?q=${encodeURIComponent(code)}`,
+  material_receipts: () => `/san-xuat/nhap-npl`,
+  material_issues: () => `/san-xuat/xuat-npl`,
+  material_stocktakes: () => `/san-xuat/kiem-npl`,
+  orders: (id) => `/don-hang/${id}`,
+  production_orders: (id) => `/san-xuat/${id}`,
+};
+
 const VIEWS = [
   { key: "san-pham", label: "Sản phẩm", warehouse: "Kho thành phẩm" },
   { key: "npl", label: "Nguyên phụ liệu", warehouse: "Kho nguyên liệu" },
@@ -82,19 +97,38 @@ export default async function Page({
     ? await supabase
         .from("warehouse_transactions")
         .select(
-          "id, direction, quantity, note, created_at, created_by_name, material_lots(material_id, materials(code, name, unit), suppliers(name))"
+          "id, direction, quantity, note, created_at, created_by_name, ref_table, ref_id, material_lots(material_id, materials(code, name, unit), suppliers(name))"
         )
         .not("material_lot_id", "is", null)
         .order("created_at", { ascending: true })
     : await supabase
         .from("warehouse_transactions")
         .select(
-          "id, direction, quantity, note, created_at, created_by_name, product_lots(product_id, products(code, name), suppliers(name))"
+          "id, direction, quantity, note, created_at, created_by_name, ref_table, ref_id, product_lots(product_id, products(code, name), suppliers(name))"
         )
         .not("product_lot_id", "is", null)
         .order("created_at", { ascending: true });
 
   const all = txs ?? [];
+
+  // Mã phiếu nguồn cho link ở cột "Chi tiết". Một câu cho mỗi loại bảng được
+  // nhắc tới, chạy song song — rẻ hơn nhiều so với join 8 bảng vào sổ kho.
+  const idsByTable = new Map<string, Set<string>>();
+  for (const t of all) {
+    if (!t.ref_table || !t.ref_id || !REF_ROUTE[t.ref_table]) continue;
+    (idsByTable.get(t.ref_table) ?? idsByTable.set(t.ref_table, new Set()).get(t.ref_table)!).add(t.ref_id);
+  }
+  const codeByRef = new Map<string, string>();
+  await Promise.all(
+    [...idsByTable].map(async ([table, ids]) => {
+      const { data } = await supabase.from(table).select("id, code").in("id", [...ids]);
+      for (const row of data ?? []) codeByRef.set(`${table}:${row.id}`, row.code);
+    })
+  );
+  const refLink = (t: any) => {
+    const code = codeByRef.get(`${t.ref_table}:${t.ref_id}`);
+    return code ? REF_ROUTE[t.ref_table](t.ref_id, code) : null;
+  };
 
   // Số dư luỹ kế phải chạy trên TOÀN BỘ lịch sử rồi mới lọc theo khoảng thời
   // gian — lọc trước thì cột tồn kho của dòng đầu tiên sẽ sai.
@@ -224,6 +258,16 @@ export default async function Page({
               {t.delta >= 0 ? `+${num(t.delta)}` : num(t.delta)}
             </span>
           );
+          const href = refLink(t);
+          const detail = !t.note ? (
+            "—"
+          ) : href ? (
+            <Link key="r" href={href} className="text-primary hover:underline">
+              {t.note}
+            </Link>
+          ) : (
+            t.note
+          );
 
           return isNpl
             ? [
@@ -232,14 +276,14 @@ export default async function Page({
                   <div>{item?.name ?? "—"}</div>
                   <div className="text-xs text-muted-foreground">{item?.code ?? "—"}</div>
                 </div>,
-                t.note || "—",
+                detail,
                 delta,
                 num(t.balance),
                 when,
               ]
             : [
                 action,
-                t.note || "—",
+                detail,
                 item ? `${item.name} (${item.code})` : "—",
                 t.lot?.suppliers?.name ?? "—",
                 when,

@@ -28,8 +28,11 @@ export function DataTable({
   const sticky = stickyLastColumn || headers[lastIndex] === "Trạng thái";
   const stickyCls = "sticky right-0 z-10 border-l";
   const firstCls = "sticky left-0 z-10 border-r";
-  // Ô nào cần ghim, và nền gì (ô ghim phải có nền đục, nếu không nội dung cuộn
-  // qua sẽ lộ ra bên dưới).
+  // Ô nào cần ghim, và nền gì. Nền ô ghim buộc phải đục, nếu không nội dung
+  // cuộn ngang qua sẽ lộ ra bên dưới — nên mọi nền dùng ở đây đều là màu đặc
+  // (bg-muted / bg-card / group-hover:bg-muted) chứ không phải bg-muted/50.
+  // Trước đó hàng và ô ghim dùng hai độ mờ khác nhau nên chỗ ghim hiện ra một
+  // vệt sáng hơn phần còn lại của hàng.
   const pin = (i: number, bg: string) =>
     cn(
       sticky && i === lastIndex && cn(stickyCls, bg),
@@ -40,7 +43,7 @@ export function DataTable({
     <div className="overflow-x-auto rounded-xl border bg-card">
       <table className="w-full text-sm">
         <thead>
-          <tr className="border-b bg-muted/50 text-left">
+          <tr className="border-b bg-muted text-left">
             {headers.map((h, i) => (
               <th
                 key={i}
@@ -66,14 +69,14 @@ export function DataTable({
             const tr = (
               <tr
                 key={i}
-                className={cn("border-b last:border-0", rowWrapper && "cursor-pointer hover:bg-muted/50")}
+                className={cn("group border-b last:border-0", rowWrapper && "cursor-pointer hover:bg-muted")}
               >
                 {r.map((c, j) => (
                   <td
                     key={j}
                     className={cn(
                       "whitespace-nowrap px-4 py-2.5",
-                      pin(j, "bg-card")
+                      pin(j, rowWrapper ? "bg-card group-hover:bg-muted" : "bg-card")
                     )}
                   >
                     {c}
@@ -86,7 +89,7 @@ export function DataTable({
         </tbody>
         {footer && rows.length > 0 && (
           <tfoot>
-            <tr className="border-t bg-muted/50 font-medium">
+            <tr className="border-t bg-muted font-medium">
               {footer.map((c, i) => (
                 <td
                   key={i}

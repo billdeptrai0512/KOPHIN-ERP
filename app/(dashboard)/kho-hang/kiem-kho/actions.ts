@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { parseJsonArray, genDocCode, vnLocalToIso } from "@/lib/utils";
+import { reverseProductWarehouseDoc } from "@/lib/warehouse-cancel";
 
 const PATH = "/kho-hang/kiem-kho";
 
@@ -130,4 +131,51 @@ export async function saveStocktakeInProgress(formData: FormData) {
 
 export async function finalizeStocktake(formData: FormData) {
   await saveStocktake(formData, true);
+}
+
+// Ô trạng thái ngay trên dòng. 'completed' cố tình không đi qua đây: chốt phiếu
+// là sinh lô điều chỉnh từ số đã đếm, phải bấm "Đã kiểm hàng" trong modal.
+const FREE_STATUSES = ["draft", "in_progress"];
+
+export async function setStocktakeStatus(id: string, status: string) {
+  const supabase = await createClient();
+  const { data: doc } = await supabase
+    .from("product_stocktakes")
+    .select("code, status")
+    .eq("id", id)
+    .single();
+  if (!doc) throw new Error("Không tìm thấy phiếu kiểm");
+  if (doc.status === status) return;
+  if (doc.status === "cancelled") throw new Error("Phiếu đã huỷ");
+
+  if (status === "cancelled") {
+    if (doc.status === "completed") {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      await reverseProductWarehouseDoc(
+        supabase,
+        "product_stocktakes",
+        id,
+        `Huỷ phiếu kiểm hàng ${doc.code}`,
+        user?.email ?? null
+      );
+    }
+  } else if (doc.status === "completed" || !FREE_STATUSES.includes(status)) {
+    throw new Error("Trạng thái không hợp lệ");
+  }
+
+  const { error } = await supabase
+    .from("product_stocktakes")
+    .update({
+      status,
+      updated_at: new Date().toISOString(),
+      completed_at: status === "completed" ? new Date().toISOString() : null,
+    })
+    .eq("id", id);
+  if (error) throw new Error(error.message);
+
+  revalidatePath(PATH);
+  revalidatePath("/kho-hang/xuat-nhap-kho");
+  revalidatePath("/san-pham");
 }

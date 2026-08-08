@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { parseJsonArray, genDocCode } from "@/lib/utils";
+import { reverseProductWarehouseDoc } from "@/lib/warehouse-cancel";
 
 const PATH = "/kho-hang/xuat-hang";
 
@@ -150,4 +151,44 @@ export async function createProductIssueDraft(formData: FormData) {
 
 export async function confirmProductIssue(formData: FormData) {
   await saveIssue(formData, true);
+}
+
+// Ô trạng thái ngay trên dòng. 'confirmed' cố tình không đi qua đây: xuất kho
+// là trừ lô theo FIFO, phải bấm "Hoàn thành" trong modal.
+const FREE_STATUSES = ["draft", "in_transit"];
+
+export async function setProductIssueStatus(id: string, status: string) {
+  const supabase = await createClient();
+  const { data: doc } = await supabase
+    .from("product_issues")
+    .select("code, status")
+    .eq("id", id)
+    .single();
+  if (!doc) throw new Error("Không tìm thấy phiếu xuất");
+  if (doc.status === status) return;
+  if (doc.status === "cancelled") throw new Error("Phiếu đã huỷ");
+
+  if (status === "cancelled") {
+    if (doc.status === "confirmed") {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      await reverseProductWarehouseDoc(
+        supabase,
+        "product_issues",
+        id,
+        `Huỷ phiếu xuất hàng ${doc.code}`,
+        user?.email ?? null
+      );
+    }
+  } else if (doc.status === "confirmed" || !FREE_STATUSES.includes(status)) {
+    throw new Error("Trạng thái không hợp lệ");
+  }
+
+  const { error } = await supabase.from("product_issues").update({ status }).eq("id", id);
+  if (error) throw new Error(error.message);
+
+  revalidatePath(PATH);
+  revalidatePath("/kho-hang/xuat-nhap-kho");
+  revalidatePath("/san-pham");
 }

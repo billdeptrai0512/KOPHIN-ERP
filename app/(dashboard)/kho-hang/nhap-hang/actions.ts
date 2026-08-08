@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { parseJsonArray, genDocCode, vnLocalToIso } from "@/lib/utils";
+import { reverseProductWarehouseDoc } from "@/lib/warehouse-cancel";
 
 const PATH = "/kho-hang/nhap-hang";
 
@@ -128,4 +129,47 @@ export async function createProductReceiptDraft(formData: FormData) {
 
 export async function confirmProductReceipt(formData: FormData) {
   await saveReceipt(formData, true);
+}
+
+// Ô trạng thái ngay trên dòng. 'confirmed' cố tình không đi qua đây: nhập kho
+// là sinh lô từ dòng hàng, phải bấm "Đã nhập hàng" trong modal.
+const FREE_STATUSES = ["draft", "approved", "partial"];
+
+export async function setProductReceiptStatus(id: string, status: string) {
+  const supabase = await createClient();
+  const { data: doc } = await supabase
+    .from("product_receipts")
+    .select("code, status")
+    .eq("id", id)
+    .single();
+  if (!doc) throw new Error("Không tìm thấy phiếu nhập");
+  if (doc.status === status) return;
+  if (doc.status === "cancelled") throw new Error("Phiếu đã huỷ");
+
+  if (status === "cancelled") {
+    if (doc.status === "confirmed") {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      await reverseProductWarehouseDoc(
+        supabase,
+        "product_receipts",
+        id,
+        `Huỷ phiếu nhập hàng ${doc.code}`,
+        user?.email ?? null
+      );
+    }
+  } else if (doc.status === "confirmed" || !FREE_STATUSES.includes(status)) {
+    throw new Error("Trạng thái không hợp lệ");
+  }
+
+  const { error } = await supabase
+    .from("product_receipts")
+    .update({ status, updated_at: new Date().toISOString() })
+    .eq("id", id);
+  if (error) throw new Error(error.message);
+
+  revalidatePath(PATH);
+  revalidatePath("/kho-hang/xuat-nhap-kho");
+  revalidatePath("/san-pham");
 }

@@ -65,10 +65,15 @@ toán (`page.tsx`), và nút **Nhập** (import file) chưa làm.
 | Dòng tồn theo kho ở modal NPL | Mới có 1 kho NPL |
 | Cột **Thanh toán**, **Thẻ** (lệnh sản xuất) | `payment_status`/`tags` (0018) chưa có chỗ ghi |
 
-Phiếu kho **đã chốt** (đã kiểm hàng / đã nhập hàng / hoàn thành / đã huỷ) mở ra
-xem được nhưng khoá nút Lưu: sửa lại phải đảo lô điều chỉnh, lô nhập hoặc phần
-đã trừ FIFO. Vì thế trạng thái `cancelled` vẫn chưa có chỗ ghi — tab "Đã huỷ"
-của cả 3 trang luôn bằng 0 cho tới khi có luồng huỷ/đảo phiếu.
+Phiếu kho **đã chốt** (đã kiểm hàng / đã nhập hàng / hoàn thành) mở ra xem được
+nhưng khoá nút Lưu — sửa nội dung phải đảo lô rồi ghi lại. Đường duy nhất là
+**huỷ** phiếu, chọn ở ô trạng thái trên dòng: sổ kho được đảo và tồn về đúng
+như trước lúc lập phiếu (`lib/warehouse-cancel.ts`). Huỷ phiếu nhập mà hàng đã
+xuất đi một phần thì bị chối — phải gỡ các đơn/phiếu đã lấy hàng trước.
+
+Ô trạng thái chỉ hiện những trạng thái đi tới được. Trạng thái chốt sổ
+('completed' / 'confirmed') không nằm trong đó vì nó sinh lô hoặc trừ FIFO từ
+dòng hàng — phải bấm nút trong modal.
 
 ## Module còn là placeholder
 

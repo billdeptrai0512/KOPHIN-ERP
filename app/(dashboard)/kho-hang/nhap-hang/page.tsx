@@ -11,7 +11,9 @@ import { buildProductPicks } from "@/lib/product-picks";
 import { RECEIPT_STATUS_LABEL as STATUS_LABEL } from "@/lib/receiptStatus";
 import { ExportButton } from "@/components/dashboard/ExportButton";
 import { SearchBox } from "@/components/dashboard/SearchBox";
+import { StatusSelect, type StatusOption } from "@/components/dashboard/StatusSelect";
 import { ReceiptFormDialog } from "./ReceiptFormDialog";
+import { setProductReceiptStatus } from "./actions";
 
 const STATUS_CLASS: Record<string, string> = {
   draft: "text-muted-foreground",
@@ -21,6 +23,23 @@ const STATUS_CLASS: Record<string, string> = {
   cancelled: "text-destructive",
 };
 const KIND_LABEL: Record<string, string> = { phieu_chi: "Tạo phiếu chi", dieu_chinh: "Nhập điều chỉnh" };
+
+// Nút trạng thái đặc màu ngay trên dòng, như Pancake. Chỉ hiện những trạng thái
+// đi tới được: 'confirmed' phải chốt từ modal (mới sinh lô), phiếu đã nhập kho
+// chỉ còn đường huỷ, phiếu đã huỷ thì hết đường.
+const STATUS_OPTIONS: StatusOption[] = [
+  { slug: "draft", label: "Mới", cls: "bg-muted-foreground" },
+  { slug: "approved", label: "Đã xác nhận", cls: "bg-primary" },
+  { slug: "partial", label: "Nhập một phần", cls: "bg-amber-500" },
+  { slug: "confirmed", label: "Đã nhập hàng", cls: "bg-secondary" },
+  { slug: "cancelled", label: "Đã huỷ", cls: "bg-destructive" },
+];
+const optionsFor = (status: string) =>
+  status === "cancelled"
+    ? STATUS_OPTIONS.filter((o) => o.slug === "cancelled")
+    : status === "confirmed"
+      ? STATUS_OPTIONS.filter((o) => o.slug === "confirmed" || o.slug === "cancelled")
+      : STATUS_OPTIONS.filter((o) => o.slug !== "confirmed");
 
 const VIEWS = [
   { key: "phieu", label: "Theo phiếu nhập" },
@@ -308,9 +327,13 @@ export default async function Page({
               r.debt_status || "—",
               r.debt_code || "—",
               vntime(r.updated_at),
-              <Badge key="s" variant="outline" className={STATUS_CLASS[r.status] ?? "text-muted-foreground"}>
-                {STATUS_LABEL[r.status] ?? r.status}
-              </Badge>,
+              <StatusSelect
+                key="s"
+                value={r.status}
+                options={optionsFor(r.status)}
+                action={setProductReceiptStatus.bind(null, r.id)}
+                disabled={r.status === "cancelled"}
+              />,
             ])}
             footer={[
               "Tổng",

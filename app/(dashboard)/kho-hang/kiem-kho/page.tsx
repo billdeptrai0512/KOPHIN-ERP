@@ -8,7 +8,9 @@ import { vntime } from "@/lib/format";
 import { buildProductPicks } from "@/lib/product-picks";
 import { ExportButton } from "@/components/dashboard/ExportButton";
 import { SearchBox } from "@/components/dashboard/SearchBox";
+import { StatusSelect, type StatusOption } from "@/components/dashboard/StatusSelect";
 import { StocktakeFormDialog } from "./StocktakeFormDialog";
+import { setStocktakeStatus } from "./actions";
 
 const STATUS_LABEL: Record<string, string> = {
   draft: "Đang tạo phiếu",
@@ -22,6 +24,22 @@ const STATUS_CLASS: Record<string, string> = {
   completed: "text-secondary",
   cancelled: "text-destructive",
 };
+// Nút trạng thái đặc màu ngay trên dòng, như Pancake. Chỉ hiện những trạng thái
+// đi tới được: 'completed' phải chốt từ modal (mới sinh lô điều chỉnh từ số đã
+// đếm), phiếu đã chốt chỉ còn đường huỷ, phiếu đã huỷ thì hết đường.
+const STATUS_OPTIONS: StatusOption[] = [
+  { slug: "draft", label: "Đang tạo phiếu", cls: "bg-muted-foreground" },
+  { slug: "in_progress", label: "Đang kiểm hàng", cls: "bg-amber-500" },
+  { slug: "completed", label: "Đã kiểm hàng", cls: "bg-secondary" },
+  { slug: "cancelled", label: "Đã huỷ", cls: "bg-destructive" },
+];
+const optionsFor = (status: string) =>
+  status === "cancelled"
+    ? STATUS_OPTIONS.filter((o) => o.slug === "cancelled")
+    : status === "completed"
+      ? STATUS_OPTIONS.filter((o) => o.slug === "completed" || o.slug === "cancelled")
+      : STATUS_OPTIONS.filter((o) => o.slug !== "completed");
+
 const TABS = [
   { slug: "all", label: "Tất cả" },
   { slug: "draft", label: "Đang tạo phiếu" },
@@ -164,9 +182,13 @@ export default async function Page({
           vntime(s.created_at),
           vntime(s.checked_at),
           vntime(s.updated_at),
-          <Badge key="s" variant="outline" className={STATUS_CLASS[s.status] ?? "text-muted-foreground"}>
-            {STATUS_LABEL[s.status] ?? s.status}
-          </Badge>,
+          <StatusSelect
+            key="s"
+            value={s.status}
+            options={optionsFor(s.status)}
+            action={setStocktakeStatus.bind(null, s.id)}
+            disabled={s.status === "cancelled"}
+          />,
         ])}
         empty="Chưa có phiếu kiểm kho nào"
       />
