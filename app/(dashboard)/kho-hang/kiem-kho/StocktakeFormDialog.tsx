@@ -13,7 +13,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { cn } from "@/lib/utils";
+import { cn, isoToVnLocal } from "@/lib/utils";
 import { Field, StaticField } from "@/components/dashboard/Field";
 import { Thumb } from "@/components/dashboard/Thumb";
 import { makeSubmitThen } from "@/components/dashboard/submitThen";
@@ -43,20 +43,39 @@ const TABS = [
   { key: "chua-kiem", label: "Chưa kiểm" },
 ] as const;
 
+// Không có `doc` = nút "Tạo phiếu kiểm"; có `doc` = bấm vào dòng ở bảng để
+// sửa, `children` là <tr> làm trigger.
 export function StocktakeFormDialog({
   pickItems,
   categories,
   suppliers,
+  doc,
+  children,
 }: {
   pickItems: PickItem[];
   categories: string[];
   suppliers: Supplier[];
+  doc?: any;
+  children?: React.ReactNode;
 }) {
+  const itemByKey = new Map(pickItems.map((p) => [p.key, p]));
+  // Sản phẩm bị xoá khỏi danh mục thì dòng cũ không dựng lại được — bỏ qua
+  // thay vì ném lỗi lúc render.
+  const docLines: Line[] = (doc?.lines ?? [])
+    .filter((l: any) => itemByKey.has(l.product_id))
+    .map((l: any) => ({
+      key: l.product_id,
+      counted_qty: l.counted_qty == null ? "0" : String(l.counted_qty),
+      note: l.note ?? "",
+    }));
+  // Phiếu đã kiểm xong / đã huỷ đã ghi sổ kho — xem chốt chặn trong actions.ts.
+  const locked = doc?.status === "completed" || doc?.status === "cancelled";
+
   // Phiếu bắt đầu rỗng: sản phẩm chỉ vào phiếu khi được tick ở tab "Chưa
   // kiểm", giống hệt phiếu kiểm NPL. Dòng đã vào phiếu mặc định đếm 0
   // (chênh lệch = -tồn kho) như Pancake.
   const [open, setOpen] = useState(false);
-  const [lines, setLines] = useState<Line[]>([]);
+  const [lines, setLines] = useState<Line[]>(docLines);
   const [tab, setTab] = useState<(typeof TABS)[number]["key"]>("da-kiem");
   const [query, setQuery] = useState("");
   // "Kiểm kho theo": thu hẹp danh sách "Chưa kiểm" để khỏi phải lọc tay khi
@@ -64,7 +83,6 @@ export function StocktakeFormDialog({
   const [scopeKind, setScopeKind] = useState("");
   const [scopeValue, setScopeValue] = useState("");
 
-  const itemByKey = new Map(pickItems.map((p) => [p.key, p]));
   const addedKeys = new Set(lines.map((l) => l.key));
 
   function updateLine(key: string, patch: Partial<Line>) {
@@ -119,7 +137,11 @@ export function StocktakeFormDialog({
   // Dialog phải là controlled: server action chạy xong không tự đóng modal, mà
   // React lại reset các input không kiểm soát (Ghi chú, "Kiểm hàng lúc") trong
   // khi state `lines` vẫn còn — bấm nhầm lần nữa là ra phiếu trùng.
-  const submitThen = makeSubmitThen(setOpen, () => setLines([]), () => setScopeKind(""), () => setScopeValue(""));
+  // Sửa phiếu cũ thì giữ nguyên dòng đã nhập, chỉ đóng modal — dọn sạch chỉ
+  // đúng với form tạo mới.
+  const submitThen = doc
+    ? makeSubmitThen(setOpen)
+    : makeSubmitThen(setOpen, () => setLines([]), () => setScopeKind(""), () => setScopeValue(""));
 
   return (
     <Dialog
@@ -132,16 +154,18 @@ export function StocktakeFormDialog({
         }
       }}
     >
-      <DialogTrigger asChild>
-        <Button>+ Tạo phiếu kiểm</Button>
-      </DialogTrigger>
+      <DialogTrigger asChild>{children ?? <Button>+ Tạo phiếu kiểm</Button>}</DialogTrigger>
       <DialogContent className="max-h-[90vh] max-w-6xl overflow-hidden gap-0 p-0 sm:max-w-6xl">
         <DialogHeader className="border-b p-4">
-          <DialogTitle>Phiếu kiểm hàng</DialogTitle>
+          <DialogTitle className="flex flex-wrap items-center gap-2 pr-10">
+            Phiếu kiểm hàng
+            {doc?.code && <span className="font-mono text-primary">{doc.code}</span>}
+          </DialogTitle>
         </DialogHeader>
 
         <form className="grid max-h-[calc(90vh-64px)] grid-cols-1 md:grid-cols-[320px_1fr]">
           <input type="hidden" name="lines" value={JSON.stringify(lineData)} />
+          {doc?.id && <input type="hidden" name="id" value={doc.id} />}
 
           <div className="space-y-4 overflow-y-auto border-r p-4">
             <h4 className="text-sm font-semibold">Thông tin</h4>
@@ -185,12 +209,15 @@ export function StocktakeFormDialog({
                 )}
               </div>
             </Field>
-            <StaticField label="Ngày tạo phiếu:" value={vndatetime()} />
+            <StaticField
+              label="Ngày tạo phiếu:"
+              value={doc?.created_at ? vndatetime(new Date(doc.created_at)) : vndatetime()}
+            />
             <Field label="Kiểm hàng lúc:">
-              <Input name="checked_at" type="datetime-local" />
+              <Input name="checked_at" type="datetime-local" defaultValue={isoToVnLocal(doc?.checked_at)} />
             </Field>
             <Field label="Ghi chú">
-              <Textarea name="note" placeholder="Ghi chú" />
+              <Textarea name="note" placeholder="Ghi chú" defaultValue={doc?.note ?? ""} />
             </Field>
           </div>
 
@@ -362,7 +389,12 @@ export function StocktakeFormDialog({
                 <input type="checkbox" disabled className="size-4" />
                 In barcode/In QR Code
               </label>
-              {lines.length === 0 && (
+              {locked && (
+                <span className="text-xs text-muted-foreground">
+                  Phiếu đã chốt — mở để xem, không sửa được nữa.
+                </span>
+              )}
+              {!locked && lines.length === 0 && (
                 <span className="text-xs text-muted-foreground">
                   Chọn sản phẩm ở tab &ldquo;Chưa kiểm&rdquo; để đưa vào phiếu.
                 </span>
@@ -372,16 +404,16 @@ export function StocktakeFormDialog({
                   type="submit"
                   variant="secondary"
                   formAction={(fd) => submitThen(saveStocktakeInProgress, fd)}
-                  disabled={lines.length === 0}
+                  disabled={locked || lines.length === 0}
                 >
                   Đang kiểm hàng
                 </Button>
                 <Button
                   type="submit"
                   formAction={(fd) => submitThen(finalizeStocktake, fd)}
-                  disabled={lines.length === 0}
+                  disabled={locked || lines.length === 0}
                 >
-                  Tạo
+                  {doc ? "Đã kiểm hàng" : "Tạo"}
                 </Button>
               </div>
             </div>

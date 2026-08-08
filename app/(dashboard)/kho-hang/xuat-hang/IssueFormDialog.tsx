@@ -23,15 +23,52 @@ type Supplier = { id: string; name: string };
 type PickItem = { key: string; product_id: string; label: string; code: string; unit: string; stock: number };
 type Line = { key: string; product_id: string; name: string; code: string; unit: string; stock: number; unit_price: string; quantity: string; note: string };
 
-export function IssueFormDialog({ suppliers, pickItems }: { suppliers: Supplier[]; pickItems: PickItem[] }) {
+// Không có `doc` = nút "Tạo phiếu xuất hàng"; có `doc` = bấm vào dòng ở bảng
+// để sửa, `children` là <tr> làm trigger.
+export function IssueFormDialog({
+  suppliers,
+  pickItems,
+  doc,
+  children,
+}: {
+  suppliers: Supplier[];
+  pickItems: PickItem[];
+  doc?: any;
+  children?: React.ReactNode;
+}) {
+  const pickByProduct = new Map(pickItems.map((p) => [p.product_id, p]));
+  // Sản phẩm bị xoá khỏi danh mục thì dòng cũ không dựng lại được — bỏ qua
+  // thay vì ném lỗi lúc render.
+  const docLines: Line[] = (doc?.lines ?? [])
+    .filter((l: any) => pickByProduct.has(l.product_id))
+    .map((l: any, i: number) => {
+      const p = pickByProduct.get(l.product_id)!;
+      return {
+        key: `${l.product_id}-${i}`,
+        product_id: l.product_id,
+        name: p.label,
+        code: p.code,
+        unit: p.unit,
+        stock: p.stock,
+        unit_price: l.unit_price == null ? "" : String(l.unit_price),
+        quantity: l.quantity == null ? "" : String(l.quantity),
+        note: l.note ?? "",
+      };
+    });
+  // Phiếu đã xuất kho / đã huỷ đã trừ lô — xem chốt chặn trong actions.ts.
+  const locked = doc?.status === "confirmed" || doc?.status === "cancelled";
+
   const [open, setOpen] = useState(false);
-  const [lines, setLines] = useState<Line[]>([]);
-  const [discount, setDiscount] = useState("0");
+  const [lines, setLines] = useState<Line[]>(docLines);
+  const [discount, setDiscount] = useState(String(doc?.discount ?? "0"));
 
   // Server action chạy xong không tự đóng modal, mà React lại reset các input
   // không kiểm soát trong khi state `lines` vẫn còn — bấm nhầm lần nữa là ra
-  // phiếu trùng. Đóng và dọn state ngay sau khi action trả về.
-  const submitThen = makeSubmitThen(setOpen, () => setLines([]), () => setDiscount("0"));
+  // phiếu trùng. Đóng và dọn state ngay sau khi action trả về. Sửa phiếu cũ
+  // thì giữ nguyên, chỉ đóng.
+  const submitThen = doc
+    ? makeSubmitThen(setOpen)
+    : makeSubmitThen(setOpen, () => setLines([]), () => setDiscount("0"));
 
   function addLine(pick: PickItem) {
     setLines((rows) => [
@@ -51,16 +88,18 @@ export function IssueFormDialog({ suppliers, pickItems }: { suppliers: Supplier[
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button>+ Tạo phiếu xuất hàng</Button>
-      </DialogTrigger>
+      <DialogTrigger asChild>{children ?? <Button>+ Tạo phiếu xuất hàng</Button>}</DialogTrigger>
       <DialogContent className="max-h-[90vh] max-w-6xl overflow-hidden gap-0 p-0 sm:max-w-6xl">
         <DialogHeader className="border-b p-4">
-          <DialogTitle>Thông tin chi tiết phiếu xuất</DialogTitle>
+          <DialogTitle className="flex flex-wrap items-center gap-2 pr-10">
+            Thông tin chi tiết phiếu xuất
+            {doc?.code && <span className="font-mono text-primary">{doc.code}</span>}
+          </DialogTitle>
         </DialogHeader>
 
         <form className="grid max-h-[calc(90vh-64px)] grid-cols-1 md:grid-cols-[320px_1fr]">
           <input type="hidden" name="lines" value={JSON.stringify(lineData)} />
+          {doc?.id && <input type="hidden" name="id" value={doc.id} />}
 
           <div className="space-y-4 overflow-y-auto border-r p-4">
             <h4 className="text-sm font-semibold">Thông tin</h4>
@@ -76,7 +115,7 @@ export function IssueFormDialog({ suppliers, pickItems }: { suppliers: Supplier[
               </Select>
             </Field>
             <Field label="Nhà cung cấp:">
-              <Select name="supplier_id">
+              <Select name="supplier_id" defaultValue={doc?.supplier_id ?? undefined}>
                 <SelectTrigger className="w-full">
                   <SelectValue placeholder="Chọn nhà cung cấp" />
                 </SelectTrigger>
@@ -100,9 +139,12 @@ export function IssueFormDialog({ suppliers, pickItems }: { suppliers: Supplier[
             <Field label="Chiết khấu:">
               <MoneyInput name="discount" value={Number(discount) || 0} onChange={(n) => setDiscount(String(n))} />
             </Field>
-            <StaticField label="Ngày tạo phiếu:" value={vndatetime()} />
+            <StaticField
+              label="Ngày tạo phiếu:"
+              value={doc?.created_at ? vndatetime(new Date(doc.created_at)) : vndatetime()}
+            />
             <Field label="Ghi chú:">
-              <Textarea name="note" placeholder="Ghi chú" />
+              <Textarea name="note" placeholder="Ghi chú" defaultValue={doc?.note ?? ""} />
             </Field>
           </div>
 
@@ -194,26 +236,31 @@ export function IssueFormDialog({ suppliers, pickItems }: { suppliers: Supplier[
               <span className="font-medium">Tổng tiền: {vnd(grandTotal)}</span>
             </div>
 
-            <div className="flex items-center justify-between border-t p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t p-3">
               <label className="flex items-center gap-2 text-sm text-muted-foreground">
                 <input type="checkbox" disabled className="size-4" />
                 In barcode/In QR Code
               </label>
+              {locked && (
+                <span className="text-xs text-muted-foreground">
+                  Phiếu đã chốt — mở để xem, không sửa được nữa.
+                </span>
+              )}
               <div className="flex gap-2">
                 <Button
                   type="submit"
                   variant="outline"
                   formAction={(fd) => submitThen(createProductIssueDraft, fd)}
-                  disabled={lines.length === 0}
+                  disabled={locked || lines.length === 0}
                 >
-                  Mới
+                  {doc ? "Lưu" : "Mới"}
                 </Button>
                 <Button
                   type="submit"
                   formAction={(fd) => submitThen(confirmProductIssue, fd)}
-                  disabled={lines.length === 0}
+                  disabled={locked || lines.length === 0}
                 >
-                  Tạo
+                  Hoàn thành
                 </Button>
               </div>
             </div>

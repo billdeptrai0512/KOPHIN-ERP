@@ -63,7 +63,8 @@ export default async function Page({
     supabase.from("product_lots").select("product_id, lot_code, quantity_remaining"),
     supabase
       .from("product_issues")
-      .select("*, suppliers(name), product_issue_lines(quantity, unit_price)")
+      // Kèm luôn dòng hàng để bấm vào dòng là mở được modal sửa.
+      .select("*, suppliers(name), product_issue_lines(product_id, quantity, unit_price, note)")
       .order("created_at", { ascending: false }),
   ]);
 
@@ -147,6 +148,16 @@ export default async function Page({
 
       <DataTable
         headers={ISSUE_HEADERS}
+        rowWrapper={(row, i) => (
+          <IssueFormDialog
+            key={rows[i].id}
+            suppliers={suppliers.data ?? []}
+            pickItems={pickItems}
+            doc={{ ...rows[i], lines: rows[i].product_issue_lines ?? [] }}
+          >
+            {row}
+          </IssueFormDialog>
+        )}
         rows={rows.map((i: any) => [
           <span key="c" className="font-medium text-primary">
             {i.code}

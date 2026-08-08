@@ -25,6 +25,13 @@ export function vnLocalToIso(raw: FormDataEntryValue | null): string | null {
   return value ? `${value.length === 16 ? `${value}:00` : value}+07:00` : null;
 }
 
+// Chiều ngược lại: đổ giờ VN của một timestamptz vào
+// <input type="datetime-local"> khi mở phiếu cũ ra sửa.
+export function isoToVnLocal(iso: string | null | undefined): string {
+  if (!iso) return "";
+  return new Date(new Date(iso).getTime() + 7 * 3600_000).toISOString().slice(0, 16);
+}
+
 // ponytail: Date.now()%1000 + a random tail keeps same-millisecond concurrent
 // submits from colliding often enough to matter at this app's scale; move to
 // a DB sequence (see order_code_seq) if that ever isn't true.

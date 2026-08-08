@@ -17,23 +17,60 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Field, StaticField } from "@/components/dashboard/Field";
 import { makeSubmitThen } from "@/components/dashboard/submitThen";
 import { vnd, num, vndatetime } from "@/lib/format";
+import { isoToVnLocal } from "@/lib/utils";
 import { createProductReceiptDraft, confirmProductReceipt } from "./actions";
 
 type Supplier = { id: string; name: string };
 type PickItem = { key: string; product_id: string; label: string; code: string; unit: string };
 type Line = { key: string; product_id: string; name: string; code: string; unit: string; unit_cost: string; quantity: string; note: string };
 
-export function ReceiptFormDialog({ suppliers, pickItems }: { suppliers: Supplier[]; pickItems: PickItem[] }) {
+// Không có `doc` = nút "Tạo phiếu nhập"; có `doc` = bấm vào dòng ở bảng để
+// sửa, `children` là <tr> làm trigger.
+export function ReceiptFormDialog({
+  suppliers,
+  pickItems,
+  doc,
+  children,
+}: {
+  suppliers: Supplier[];
+  pickItems: PickItem[];
+  doc?: any;
+  children?: React.ReactNode;
+}) {
+  const pickByProduct = new Map(pickItems.map((p) => [p.product_id, p]));
+  // Sản phẩm bị xoá khỏi danh mục thì dòng cũ không dựng lại được — bỏ qua
+  // thay vì ném lỗi lúc render.
+  const docLines: Line[] = (doc?.lines ?? [])
+    .filter((l: any) => pickByProduct.has(l.product_id))
+    .map((l: any, i: number) => {
+      const p = pickByProduct.get(l.product_id)!;
+      return {
+        key: `${l.product_id}-${i}`,
+        product_id: l.product_id,
+        name: p.label,
+        code: p.code,
+        unit: p.unit,
+        unit_cost: l.unit_cost == null ? "" : String(l.unit_cost),
+        quantity: l.quantity == null ? "" : String(l.quantity),
+        note: l.note ?? "",
+      };
+    });
+  // Phiếu đã nhập kho / đã huỷ đã sinh lô + ghi sổ — xem chốt chặn actions.ts.
+  const locked = doc?.status === "confirmed" || doc?.status === "cancelled";
+
   const [open, setOpen] = useState(false);
-  const [lines, setLines] = useState<Line[]>([]);
-  const [kind, setKind] = useState<"phieu_chi" | "dieu_chinh">("dieu_chinh");
-  const [shippingFee, setShippingFee] = useState("0");
-  const [discount, setDiscount] = useState("0");
+  const [lines, setLines] = useState<Line[]>(docLines);
+  const [kind, setKind] = useState<"phieu_chi" | "dieu_chinh">(doc?.kind ?? "dieu_chinh");
+  const [shippingFee, setShippingFee] = useState(String(doc?.shipping_fee ?? "0"));
+  const [discount, setDiscount] = useState(String(doc?.discount ?? "0"));
 
   // Server action chạy xong không tự đóng modal, mà React lại reset các input
   // không kiểm soát trong khi state `lines` vẫn còn — bấm nhầm lần nữa là ra
-  // phiếu trùng. Đóng và dọn state ngay sau khi action trả về.
-  const submitThen = makeSubmitThen(setOpen, () => setLines([]), () => setShippingFee("0"), () => setDiscount("0"));
+  // phiếu trùng. Đóng và dọn state ngay sau khi action trả về. Sửa phiếu cũ
+  // thì giữ nguyên, chỉ đóng.
+  const submitThen = doc
+    ? makeSubmitThen(setOpen)
+    : makeSubmitThen(setOpen, () => setLines([]), () => setShippingFee("0"), () => setDiscount("0"));
 
   function addLine(pick: PickItem) {
     setLines((rows) => [
@@ -52,22 +89,24 @@ export function ReceiptFormDialog({ suppliers, pickItems }: { suppliers: Supplie
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button>+ Tạo phiếu nhập</Button>
-      </DialogTrigger>
+      <DialogTrigger asChild>{children ?? <Button>+ Tạo phiếu nhập</Button>}</DialogTrigger>
       <DialogContent className="max-h-[90vh] max-w-6xl overflow-hidden gap-0 p-0 sm:max-w-6xl">
         <DialogHeader className="border-b p-4">
-          <DialogTitle>Thông tin chi tiết phiếu nhập</DialogTitle>
+          <DialogTitle className="flex flex-wrap items-center gap-2 pr-10">
+            Thông tin chi tiết phiếu nhập
+            {doc?.code && <span className="font-mono text-primary">{doc.code}</span>}
+          </DialogTitle>
         </DialogHeader>
 
         <form className="grid max-h-[calc(90vh-64px)] grid-cols-1 md:grid-cols-[320px_1fr]">
           <input type="hidden" name="lines" value={JSON.stringify(lines)} />
+          {doc?.id && <input type="hidden" name="id" value={doc.id} />}
 
           <div className="space-y-4 overflow-y-auto border-r p-4">
             <h4 className="text-sm font-semibold">Thông tin</h4>
             <StaticField label="Kho chứa hàng:" value="Kho thành phẩm" />
             <Field label="Nhà cung cấp:">
-              <Select name="supplier_id">
+              <Select name="supplier_id" defaultValue={doc?.supplier_id ?? undefined}>
                 <SelectTrigger className="w-full">
                   <SelectValue placeholder="Chọn nhà cung cấp" />
                 </SelectTrigger>
@@ -101,9 +140,12 @@ export function ReceiptFormDialog({ suppliers, pickItems }: { suppliers: Supplie
               </Select>
             </Field>
 
-            <StaticField label="Ngày tạo phiếu:" value={vndatetime()} />
+            <StaticField
+              label="Ngày tạo phiếu:"
+              value={doc?.created_at ? vndatetime(new Date(doc.created_at)) : vndatetime()}
+            />
             <Field label="Ngày về dự kiến:">
-              <Input name="expected_at" type="datetime-local" />
+              <Input name="expected_at" type="datetime-local" defaultValue={isoToVnLocal(doc?.expected_at)} />
             </Field>
             <Field label="Phí vận chuyển:">
               <MoneyInput name="shipping_fee" value={Number(shippingFee) || 0} onChange={(n) => setShippingFee(String(n))} />
@@ -128,7 +170,7 @@ export function ReceiptFormDialog({ suppliers, pickItems }: { suppliers: Supplie
             </div>
 
             <Field label="Ghi chú:">
-              <Textarea name="note" placeholder="Ghi chú" />
+              <Textarea name="note" placeholder="Ghi chú" defaultValue={doc?.note ?? ""} />
             </Field>
             <Field label="Hình ảnh hóa đơn:">
               <button type="button" disabled className="flex size-16 flex-col items-center justify-center gap-1 rounded-lg border border-dashed text-xs text-muted-foreground/50">
@@ -236,26 +278,31 @@ export function ReceiptFormDialog({ suppliers, pickItems }: { suppliers: Supplie
               <span className="font-medium">Tổng tiền nhập: {vnd(grandTotal)}</span>
             </div>
 
-            <div className="flex items-center justify-between border-t p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t p-3">
               <label className="flex items-center gap-2 text-sm text-muted-foreground">
                 <input type="checkbox" disabled className="size-4" />
                 In barcode/In QR Code
               </label>
+              {locked && (
+                <span className="text-xs text-muted-foreground">
+                  Phiếu đã chốt — mở để xem, không sửa được nữa.
+                </span>
+              )}
               <div className="flex gap-2">
                 <Button
                   type="submit"
                   variant="outline"
                   formAction={(fd) => submitThen(createProductReceiptDraft, fd)}
-                  disabled={lines.length === 0}
+                  disabled={locked || lines.length === 0}
                 >
-                  Tạo
+                  {doc ? "Lưu" : "Tạo"}
                 </Button>
                 <Button
                   type="submit"
                   formAction={(fd) => submitThen(confirmProductReceipt, fd)}
-                  disabled={lines.length === 0}
+                  disabled={locked || lines.length === 0}
                 >
-                  Đã xác nhận
+                  Đã nhập hàng
                 </Button>
               </div>
             </div>

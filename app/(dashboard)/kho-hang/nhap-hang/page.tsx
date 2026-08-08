@@ -90,7 +90,9 @@ export default async function Page({
       .order("created_at", { ascending: false }),
     supabase
       .from("product_receipt_lines")
-      .select("id, lot_code, quantity, unit_cost, note, products(code, name), product_receipts(code, kind, status, created_at)"),
+      .select(
+        "id, receipt_id, product_id, lot_code, quantity, unit_cost, note, products(code, name), product_receipts(code, kind, status, created_at)"
+      ),
     supabase.from("product_lots").select("lot_code, quantity_remaining"),
   ]);
 
@@ -147,6 +149,14 @@ export default async function Page({
       ),
     0
   );
+
+  // Bấm vào dòng để mở modal sửa — gom sẵn dòng hàng theo từng phiếu.
+  const linesByReceipt = new Map<string, any[]>();
+  for (const l of lines.data ?? []) {
+    const arr = linesByReceipt.get(l.receipt_id) ?? [];
+    arr.push(l);
+    linesByReceipt.set(l.receipt_id, arr);
+  }
 
   // Tab "Theo mẫu mã": mỗi dòng phiếu nhập là 1 dòng.
   const lineRows = (lines.data ?? [])
@@ -260,6 +270,16 @@ export default async function Page({
 
           <DataTable
             headers={RECEIPT_HEADERS}
+            rowWrapper={(row, i) => (
+              <ReceiptFormDialog
+                key={rows[i].id}
+                suppliers={suppliers.data ?? []}
+                pickItems={pickItems}
+                doc={{ ...rows[i], lines: linesByReceipt.get(rows[i].id) ?? [] }}
+              >
+                {row}
+              </ReceiptFormDialog>
+            )}
             rows={rows.map((r: any) => [
               <span key="c" className="font-medium text-primary">
                 {r.code}

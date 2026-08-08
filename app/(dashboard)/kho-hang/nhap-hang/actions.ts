@@ -13,35 +13,71 @@ async function saveReceipt(formData: FormData, confirmNow: boolean) {
   const lines = parseJsonArray(formData.get("lines"));
   if (!lines.length) throw new Error("Chưa có sản phẩm nào trong phiếu");
 
-  const code = genDocCode("PNH");
+  const id = String(formData.get("id") ?? "").trim();
   const supplierId = String(formData.get("supplier_id") ?? "").trim() || null;
-  const lotCodes = lines.map((_: any, i: number) => `${code}-${i + 1}`);
 
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const { data: receipt, error } = await supabase
-    .from("product_receipts")
-    .insert({
-      code,
-      supplier_id: supplierId,
-      kind: String(formData.get("kind") ?? "dieu_chinh"),
-      created_by: user?.email ?? null,
-      status: confirmNow ? "confirmed" : "draft",
-      shipping_fee: Number(formData.get("shipping_fee")) || 0,
-      discount: Number(formData.get("discount")) || 0,
-      note: String(formData.get("note") ?? "").trim() || null,
-      expected_at: vnLocalToIso(formData.get("expected_at")),
-      confirmed_at: confirmNow ? new Date().toISOString() : null,
-    })
-    .select("id")
-    .single();
-  if (error) throw new Error(error.message);
+  const header = {
+    supplier_id: supplierId,
+    kind: String(formData.get("kind") ?? "dieu_chinh"),
+    status: confirmNow ? "confirmed" : "draft",
+    shipping_fee: Number(formData.get("shipping_fee")) || 0,
+    discount: Number(formData.get("discount")) || 0,
+    note: String(formData.get("note") ?? "").trim() || null,
+    expected_at: vnLocalToIso(formData.get("expected_at")),
+    confirmed_at: confirmNow ? new Date().toISOString() : null,
+  };
+
+  let code: string;
+  let receiptId: string;
+
+  if (id) {
+    // Bấm vào dòng ở bảng để sửa: giữ nguyên mã phiếu, thay sạch dòng hàng.
+    const { data: existing } = await supabase
+      .from("product_receipts")
+      .select("code, status")
+      .eq("id", id)
+      .single();
+    if (!existing) throw new Error("Không tìm thấy phiếu nhập");
+    // ponytail: phiếu đã nhập kho đã sinh product_lots + ghi sổ kho, sửa lại
+    // phải đảo từng bút toán đó — chưa làm, nên chặn thẳng (modal cũng khoá
+    // nút Lưu). Mở ra khi có luồng huỷ/đảo phiếu nhập.
+    if (existing.status === "confirmed" || existing.status === "cancelled")
+      throw new Error("Phiếu đã chốt, không sửa được nữa");
+
+    const { error: updError } = await supabase
+      .from("product_receipts")
+      .update({ ...header, updated_at: new Date().toISOString() })
+      .eq("id", id);
+    if (updError) throw new Error(updError.message);
+
+    const { error: delError } = await supabase
+      .from("product_receipt_lines")
+      .delete()
+      .eq("receipt_id", id);
+    if (delError) throw new Error(delError.message);
+
+    code = existing.code;
+    receiptId = id;
+  } else {
+    const { data, error } = await supabase
+      .from("product_receipts")
+      .insert({ ...header, code: genDocCode("PNH"), created_by: user?.email ?? null })
+      .select("id, code")
+      .single();
+    if (error) throw new Error(error.message);
+    code = data.code;
+    receiptId = data.id;
+  }
+
+  const lotCodes = lines.map((_: any, i: number) => `${code}-${i + 1}`);
 
   const { error: linesError } = await supabase.from("product_receipt_lines").insert(
     lines.map((l: any, i: number) => ({
-      receipt_id: receipt.id,
+      receipt_id: receiptId,
       product_id: String(l.product_id),
       lot_code: lotCodes[i],
       unit_cost: l.unit_cost ? Number(l.unit_cost) : null,
@@ -59,7 +95,7 @@ async function saveReceipt(formData: FormData, confirmNow: boolean) {
           product_id: String(l.product_id),
           lot_code: lotCodes[i],
           supplier_id: supplierId,
-          receipt_id: receipt.id,
+          receipt_id: receiptId,
           quantity_produced: Number(l.quantity),
           quantity_remaining: Number(l.quantity),
         }))
@@ -75,7 +111,7 @@ async function saveReceipt(formData: FormData, confirmNow: boolean) {
         quantity: Number(l.quantity),
         transaction_type: "receive",
         ref_table: "product_receipts",
-        ref_id: receipt.id,
+        ref_id: receiptId,
         note: `Nhập kho theo phiếu ${code}`,
         created_by_name: user?.email ?? null,
       }))

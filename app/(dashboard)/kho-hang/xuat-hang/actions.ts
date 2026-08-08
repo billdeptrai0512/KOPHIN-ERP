@@ -17,7 +17,7 @@ async function saveIssue(formData: FormData, confirmNow: boolean) {
   const lines = parseJsonArray(formData.get("lines"));
   if (!lines.length) throw new Error("Chưa có sản phẩm nào trong phiếu");
 
-  const code = genDocCode("PXH");
+  const id = String(formData.get("id") ?? "").trim();
   const supplierId = String(formData.get("supplier_id") ?? "").trim() || null;
 
   async function fetchLots(l: any) {
@@ -47,24 +47,56 @@ async function saveIssue(formData: FormData, confirmNow: boolean) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const { data: issue, error } = await supabase
-    .from("product_issues")
-    .insert({
-      code,
-      supplier_id: supplierId,
-      status: confirmNow ? "confirmed" : "draft",
-      created_by: user?.email ?? null,
-      discount: Number(formData.get("discount")) || 0,
-      note: String(formData.get("note") ?? "").trim() || null,
-      confirmed_at: confirmNow ? new Date().toISOString() : null,
-    })
-    .select("id")
-    .single();
-  if (error) throw new Error(error.message);
+  const header = {
+    supplier_id: supplierId,
+    status: confirmNow ? "confirmed" : "draft",
+    discount: Number(formData.get("discount")) || 0,
+    note: String(formData.get("note") ?? "").trim() || null,
+    confirmed_at: confirmNow ? new Date().toISOString() : null,
+  };
+
+  let code: string;
+  let issueId: string;
+
+  if (id) {
+    // Bấm vào dòng ở bảng để sửa: giữ nguyên mã phiếu, thay sạch dòng hàng.
+    const { data: existing } = await supabase
+      .from("product_issues")
+      .select("code, status")
+      .eq("id", id)
+      .single();
+    if (!existing) throw new Error("Không tìm thấy phiếu xuất");
+    // ponytail: phiếu đã xuất kho đã trừ lô theo FIFO + ghi sổ kho, sửa lại
+    // phải hoàn hàng về đúng từng lô — chưa làm, nên chặn thẳng (modal cũng
+    // khoá nút Lưu). Mở ra khi có luồng huỷ/đảo phiếu xuất.
+    if (existing.status === "confirmed" || existing.status === "cancelled")
+      throw new Error("Phiếu đã chốt, không sửa được nữa");
+
+    const { error: updError } = await supabase.from("product_issues").update(header).eq("id", id);
+    if (updError) throw new Error(updError.message);
+
+    const { error: delError } = await supabase
+      .from("product_issue_lines")
+      .delete()
+      .eq("issue_id", id);
+    if (delError) throw new Error(delError.message);
+
+    code = existing.code;
+    issueId = id;
+  } else {
+    const { data, error } = await supabase
+      .from("product_issues")
+      .insert({ ...header, code: genDocCode("PXH"), created_by: user?.email ?? null })
+      .select("id, code")
+      .single();
+    if (error) throw new Error(error.message);
+    code = data.code;
+    issueId = data.id;
+  }
 
   const { error: linesError } = await supabase.from("product_issue_lines").insert(
     lines.map((l: any) => ({
-      issue_id: issue.id,
+      issue_id: issueId,
       product_id: String(l.product_id),
       unit_price: l.unit_price ? Number(l.unit_price) : null,
       quantity: Number(l.quantity),
@@ -96,7 +128,7 @@ async function saveIssue(formData: FormData, confirmNow: boolean) {
           quantity: take,
           transaction_type: "adjust",
           ref_table: "product_issues",
-          ref_id: issue.id,
+          ref_id: issueId,
           note: `Xuất kho theo phiếu ${code}`,
           created_by_name: user?.email ?? null,
         });

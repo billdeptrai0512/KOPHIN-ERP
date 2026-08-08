@@ -17,7 +17,7 @@ async function saveStocktake(formData: FormData, finalize: boolean) {
   // Dòng nào vào được phiếu là đã có số đếm (mặc định 0 lúc thêm ở modal), nên
   // không còn khái niệm "đếm dở". ponytail: vì thế 'draft' ("Đang tạo phiếu")
   // mất writer — tab vẫn đếm được, đúng quy ước "tab lọc dùng trước".
-  const code = genDocCode("PKK");
+  const id = String(formData.get("id") ?? "").trim();
   const status = finalize ? "completed" : "in_progress";
   const checkedAt = vnLocalToIso(formData.get("checked_at"));
 
@@ -25,23 +25,58 @@ async function saveStocktake(formData: FormData, finalize: boolean) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const { data: stocktake, error } = await supabase
-    .from("product_stocktakes")
-    .insert({
-      code,
-      note: String(formData.get("note") ?? "").trim() || null,
-      status,
-      created_by: user?.email ?? null,
-      checked_at: checkedAt,
-      completed_at: status === "completed" ? new Date().toISOString() : null,
-    })
-    .select("id")
-    .single();
-  if (error) throw new Error(error.message);
+  const header = {
+    note: String(formData.get("note") ?? "").trim() || null,
+    status,
+    checked_at: checkedAt,
+    completed_at: status === "completed" ? new Date().toISOString() : null,
+  };
+
+  let code: string;
+  let stocktakeId: string;
+
+  if (id) {
+    // Bấm vào dòng ở bảng để sửa: giữ nguyên mã phiếu, thay sạch dòng hàng.
+    const { data: existing } = await supabase
+      .from("product_stocktakes")
+      .select("code, status")
+      .eq("id", id)
+      .single();
+    if (!existing) throw new Error("Không tìm thấy phiếu kiểm");
+    // ponytail: phiếu đã kiểm xong đã sinh lô điều chỉnh + ghi sổ kho, sửa lại
+    // phải đảo từng bút toán đó — chưa làm, nên chặn thẳng (modal cũng khoá
+    // nút Lưu). Mở ra khi có luồng huỷ/đảo phiếu kiểm.
+    if (existing.status === "completed" || existing.status === "cancelled")
+      throw new Error("Phiếu đã chốt, không sửa được nữa");
+
+    const { error: updError } = await supabase
+      .from("product_stocktakes")
+      .update({ ...header, updated_at: new Date().toISOString() })
+      .eq("id", id);
+    if (updError) throw new Error(updError.message);
+
+    const { error: delError } = await supabase
+      .from("product_stocktake_lines")
+      .delete()
+      .eq("stocktake_id", id);
+    if (delError) throw new Error(delError.message);
+
+    code = existing.code;
+    stocktakeId = id;
+  } else {
+    const { data, error } = await supabase
+      .from("product_stocktakes")
+      .insert({ ...header, code: genDocCode("PKK"), created_by: user?.email ?? null })
+      .select("id, code")
+      .single();
+    if (error) throw new Error(error.message);
+    code = data.code;
+    stocktakeId = data.id;
+  }
 
   const { error: linesError } = await supabase.from("product_stocktake_lines").insert(
     lines.map((l: any) => ({
-      stocktake_id: stocktake.id,
+      stocktake_id: stocktakeId,
       product_id: String(l.product_id),
       system_qty: Number(l.system_qty) || 0,
       counted_qty: l.counted_qty !== "" && l.counted_qty !== null && l.counted_qty !== undefined ? Number(l.counted_qty) : null,
@@ -77,7 +112,7 @@ async function saveStocktake(formData: FormData, finalize: boolean) {
           quantity: diff,
           transaction_type: "adjust",
           ref_table: "product_stocktakes",
-          ref_id: stocktake.id,
+          ref_id: stocktakeId,
           note: `Điều chỉnh tồn kho theo phiếu kiểm ${code}`,
           created_by_name: user?.email ?? null,
         }))

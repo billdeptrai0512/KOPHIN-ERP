@@ -56,9 +56,10 @@ export default async function Page({
       .order("name"),
     supabase.from("product_lots").select("product_id, lot_code, quantity_remaining"),
     supabase.from("suppliers").select("id, name").eq("type", "san_pham").order("name"),
+    // Kèm luôn dòng hàng để bấm vào dòng là mở được modal sửa, khỏi round-trip.
     supabase
       .from("product_stocktakes")
-      .select("*, product_stocktake_lines(id)")
+      .select("*, product_stocktake_lines(product_id, counted_qty, note)")
       .order("created_at", { ascending: false }),
   ]);
 
@@ -133,6 +134,17 @@ export default async function Page({
 
       <DataTable
         headers={STOCKTAKE_HEADERS}
+        rowWrapper={(row, i) => (
+          <StocktakeFormDialog
+            key={rows[i].id}
+            pickItems={pickItems}
+            categories={categories}
+            suppliers={suppliers.data ?? []}
+            doc={{ ...rows[i], lines: rows[i].product_stocktake_lines ?? [] }}
+          >
+            {row}
+          </StocktakeFormDialog>
+        )}
         rows={rows.map((s: any) => [
           <span key="c" className="font-medium text-primary">
             {s.code}

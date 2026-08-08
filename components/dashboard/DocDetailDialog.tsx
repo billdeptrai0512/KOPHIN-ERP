@@ -14,8 +14,9 @@ import { cn } from "@/lib/utils";
 // cột trái là Thông tin, cột phải là bảng dòng — nhưng chỉ để xem. Nền xám,
 // hai cột là hai thẻ trắng, giống các modal còn lại.
 //
-// ponytail: read-only. Sửa phiếu đã lập cần server action update cho từng loại
-// phiếu, chưa có cái nào; mở modal xem trước đã.
+// ponytail: read-only. Phía Kho hàng (kiểm / nhập / xuất) đã sửa được ngay
+// trong modal lập phiếu, còn 5 loại phiếu ở đây chưa có server action update
+// — mở modal xem trước đã.
 export function DocDetailDialog({
   title,
   code,
