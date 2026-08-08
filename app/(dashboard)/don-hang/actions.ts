@@ -44,6 +44,26 @@ export async function updateOrderStatus(orderId: string, status: string) {
   revalidatePath("/don-hang");
 }
 
+// "Cập nhật nhanh" của thanh chọn nhiều dòng. Cùng hai chốt chặn như
+// updateOrderStatus, nhưng đơn đã huỷ thì *bỏ qua* chứ không ném lỗi: chọn
+// nhầm một đơn huỷ trong hai chục đơn mà hỏng cả lượt thì vô lý.
+export async function bulkUpdateOrderStatus(ids: string[], status: string) {
+  if (!ids.length) return;
+  if (!ORDER_STATUSES.some((s) => s.slug === status)) {
+    throw new Error("Trạng thái không hợp lệ");
+  }
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("orders")
+    .update({ status })
+    .in("id", ids)
+    .neq("status", "cancelled");
+  if (error) throw new Error(error.message);
+
+  // "layout" để các trang /don-hang/[id] đang cache cũng bị làm mới theo.
+  revalidatePath("/don-hang", "layout");
+}
+
 // Sửa đơn (kể cả dòng hàng). Cũng chạy trong 1 transaction như lúc tạo đơn —
 // update_sales_order (0022) hoàn lại tồn của các dòng cũ rồi phân bổ FIFO lại
 // theo dòng mới, nên đơn sửa hụt tồn sẽ rollback chứ không để kho lệch.

@@ -2,6 +2,7 @@ import { RefreshCw, Tag, Filter } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { DataTable } from "@/components/dashboard/DataTable";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { FilterPills, pillHref } from "@/components/dashboard/FilterPills";
 import { vnd, vntime, num } from "@/lib/format";
 import { buildProductPicks } from "@/lib/product-picks";
@@ -124,6 +125,9 @@ export default async function Page({
               STATUS_LABEL[i.status] ?? i.status,
             ])}
           />
+          <Button variant="outline" disabled>
+            Nhập
+          </Button>
           <IssueFormDialog suppliers={suppliers.data ?? []} pickItems={pickItems} />
         </div>
       </div>
@@ -154,6 +158,11 @@ export default async function Page({
             suppliers={suppliers.data ?? []}
             pickItems={pickItems}
             doc={{ ...rows[i], lines: rows[i].product_issue_lines ?? [] }}
+            status={
+              <Badge variant="outline" className={STATUS_CLASS[rows[i].status] ?? "text-muted-foreground"}>
+                {STATUS_LABEL[rows[i].status] ?? rows[i].status}
+              </Badge>
+            }
           >
             {row}
           </IssueFormDialog>
@@ -175,7 +184,7 @@ export default async function Page({
             {STATUS_LABEL[i.status] ?? i.status}
           </Badge>,
         ])}
-        footer={["", "Tổng", "", "", "", "", "", num(totalQty), vnd(totalMoney), "", ""]}
+        footer={["Tổng", "", "", "", "", "", "", num(totalQty), vnd(totalMoney), "", ""]}
         empty="Chưa có phiếu xuất hàng nào"
       />
 

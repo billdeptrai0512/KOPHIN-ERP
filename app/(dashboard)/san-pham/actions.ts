@@ -136,6 +136,19 @@ export async function toggleProductActive(id: string, active: boolean) {
   revalidatePath(PATH);
 }
 
+// "Cập nhật nhanh" của thanh chọn nhiều dòng. Chỉ có is_active là thứ đáng sửa
+// hàng loạt ở màn này (giá bán / danh mục còn tuỳ từng sản phẩm).
+export async function bulkSetProductActive(ids: string[], value: string) {
+  if (!ids.length) return;
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("products")
+    .update({ is_active: value === "active" })
+    .in("id", ids);
+  if (error) throw new Error(error.message);
+  revalidatePath(PATH);
+}
+
 function supplierValues(formData: FormData) {
   return {
     code: String(formData.get("code") ?? "").trim() || null,

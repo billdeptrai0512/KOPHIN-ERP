@@ -29,11 +29,15 @@ export function IssueFormDialog({
   suppliers,
   pickItems,
   doc,
+  status,
   children,
 }: {
   suppliers: Supplier[];
   pickItems: PickItem[];
   doc?: any;
+  // Badge trạng thái do trang dựng sẵn (nhãn/màu nằm ở page.tsx) — mở phiếu ra
+  // là biết ngay còn sửa được hay đã chốt.
+  status?: React.ReactNode;
   children?: React.ReactNode;
 }) {
   const pickByProduct = new Map(pickItems.map((p) => [p.product_id, p]));
@@ -94,6 +98,7 @@ export function IssueFormDialog({
           <DialogTitle className="flex flex-wrap items-center gap-2 pr-10">
             Thông tin chi tiết phiếu xuất
             {doc?.code && <span className="font-mono text-primary">{doc.code}</span>}
+            {status}
           </DialogTitle>
         </DialogHeader>
 
@@ -195,7 +200,9 @@ export function IssueFormDialog({
                     </tr>
                   )}
                   {lines.map((l, i) => {
-                    const over = Number(l.quantity) > l.stock;
+                    // Phiếu đã xuất kho thì tồn hiện tại đã trừ đi chính nó —
+                    // tô đỏ ở đó là báo động giả.
+                    const over = !locked && Number(l.quantity) > l.stock;
                     return (
                       <tr key={l.key} className="border-b last:border-0">
                         <td className="whitespace-nowrap px-3 py-2 font-medium text-primary">{l.code}</td>

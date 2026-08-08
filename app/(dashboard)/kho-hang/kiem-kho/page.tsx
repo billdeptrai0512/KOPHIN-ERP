@@ -2,6 +2,7 @@ import { RefreshCw, Calendar, Filter } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { DataTable } from "@/components/dashboard/DataTable";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { FilterPills, pillHref } from "@/components/dashboard/FilterPills";
 import { vntime } from "@/lib/format";
 import { buildProductPicks } from "@/lib/product-picks";
@@ -106,6 +107,9 @@ export default async function Page({
               STATUS_LABEL[s.status] ?? s.status,
             ])}
           />
+          <Button variant="outline" disabled>
+            Nhập
+          </Button>
           <StocktakeFormDialog
             pickItems={pickItems}
             categories={categories}
@@ -141,6 +145,11 @@ export default async function Page({
             categories={categories}
             suppliers={suppliers.data ?? []}
             doc={{ ...rows[i], lines: rows[i].product_stocktake_lines ?? [] }}
+            status={
+              <Badge variant="outline" className={STATUS_CLASS[rows[i].status] ?? "text-muted-foreground"}>
+                {STATUS_LABEL[rows[i].status] ?? rows[i].status}
+              </Badge>
+            }
           >
             {row}
           </StocktakeFormDialog>

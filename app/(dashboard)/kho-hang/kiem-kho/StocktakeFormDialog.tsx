@@ -50,12 +50,16 @@ export function StocktakeFormDialog({
   categories,
   suppliers,
   doc,
+  status,
   children,
 }: {
   pickItems: PickItem[];
   categories: string[];
   suppliers: Supplier[];
   doc?: any;
+  // Badge trạng thái do trang dựng sẵn (nhãn/màu nằm ở page.tsx) — mở phiếu ra
+  // là biết ngay còn sửa được hay đã chốt.
+  status?: React.ReactNode;
   children?: React.ReactNode;
 }) {
   const itemByKey = new Map(pickItems.map((p) => [p.key, p]));
@@ -160,6 +164,7 @@ export function StocktakeFormDialog({
           <DialogTitle className="flex flex-wrap items-center gap-2 pr-10">
             Phiếu kiểm hàng
             {doc?.code && <span className="font-mono text-primary">{doc.code}</span>}
+            {status}
           </DialogTitle>
         </DialogHeader>
 
@@ -360,7 +365,11 @@ export function StocktakeFormDialog({
                           />
                         </td>
                         <td className="px-3 py-2 text-xs text-muted-foreground">
-                          {l.item.lots.join(", ") || "—"}
+                          {/* Sản phẩm nhiều lô thì chuỗi mã dài, để xuống dòng
+                              là kéo cao cả hàng — cắt bớt, xem đủ ở tooltip. */}
+                          <div className="max-w-48 truncate" title={l.item.lots.join(", ")}>
+                            {l.item.lots.join(", ") || "—"}
+                          </div>
                         </td>
                         <td className="px-2 py-2">
                           <button

@@ -4,6 +4,7 @@ import { Fragment, useState } from "react";
 import { ChevronDown, ChevronRight, Video } from "lucide-react";
 import { num, vnd } from "@/lib/format";
 import { Thumb } from "@/components/dashboard/Thumb";
+import { BulkCheckbox } from "@/components/dashboard/BulkSelect";
 import { ProductActiveToggle } from "./ProductActiveToggle";
 import { ProductFormDialog, type ProductEdit } from "./ProductFormDialog";
 
@@ -88,6 +89,9 @@ export function ProductRows({
             product={p.edit}
             trigger={
               <tr className="cursor-pointer border-b last:border-0 hover:bg-muted/40">
+                <td className="px-4 py-2.5">
+                  <BulkCheckbox id={p.id} />
+                </td>
                 <td className="px-2 py-2.5">
                   {p.variants.length > 0 && (
                     <button
@@ -130,6 +134,7 @@ export function ProductRows({
           {expanded[p.id] &&
             p.variants.map((v) => (
               <tr key={`${p.id}-${v.code}`} className="border-b bg-muted/20 last:border-0">
+                <td />
                 <td />
                 <td />
                 <td className="px-4 py-2.5" colSpan={2}>

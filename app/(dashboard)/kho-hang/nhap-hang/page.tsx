@@ -157,6 +157,9 @@ export default async function Page({
     arr.push(l);
     linesByReceipt.set(l.receipt_id, arr);
   }
+  // Tab "Theo mẫu mã" cũng mở đúng phiếu chứa dòng đó, nên phải tra được phiếu
+  // từ id — `rows` đã lọc theo trạng thái nên không dùng lại được.
+  const receiptById = new Map((all as any[]).map((r) => [r.id, r]));
 
   // Tab "Theo mẫu mã": mỗi dòng phiếu nhập là 1 dòng.
   const lineRows = (lines.data ?? [])
@@ -242,6 +245,9 @@ export default async function Page({
               ])}
             />
           )}
+          <Button variant="outline" disabled>
+            Nhập
+          </Button>
           <ReceiptFormDialog suppliers={suppliers.data ?? []} pickItems={pickItems} />
         </div>
       </div>
@@ -276,6 +282,11 @@ export default async function Page({
                 suppliers={suppliers.data ?? []}
                 pickItems={pickItems}
                 doc={{ ...rows[i], lines: linesByReceipt.get(rows[i].id) ?? [] }}
+                status={
+                  <Badge variant="outline" className={STATUS_CLASS[rows[i].status] ?? "text-muted-foreground"}>
+                    {STATUS_LABEL[rows[i].status] ?? rows[i].status}
+                  </Badge>
+                }
               >
                 {row}
               </ReceiptFormDialog>
@@ -326,6 +337,25 @@ export default async function Page({
       {view === "mau-ma" && (
         <DataTable
           headers={LINE_HEADERS}
+          rowWrapper={(row, i) => {
+            const r: any = receiptById.get(lineRows[i].receipt_id);
+            if (!r) return row;
+            return (
+              <ReceiptFormDialog
+                key={lineRows[i].id}
+                suppliers={suppliers.data ?? []}
+                pickItems={pickItems}
+                doc={{ ...r, lines: linesByReceipt.get(r.id) ?? [] }}
+                status={
+                  <Badge variant="outline" className={STATUS_CLASS[r.status] ?? "text-muted-foreground"}>
+                    {STATUS_LABEL[r.status] ?? r.status}
+                  </Badge>
+                }
+              >
+                {row}
+              </ReceiptFormDialog>
+            );
+          }}
           rows={lineRows.map((l: any) => {
             const remaining = remainingByLot.get(l.lot_code);
             return [
@@ -354,8 +384,8 @@ export default async function Page({
             ];
           })}
           footer={[
-            "",
             "Tổng",
+            "",
             "",
             "",
             "",

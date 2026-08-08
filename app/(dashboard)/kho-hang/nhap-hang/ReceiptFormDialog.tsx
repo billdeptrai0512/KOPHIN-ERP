@@ -30,11 +30,15 @@ export function ReceiptFormDialog({
   suppliers,
   pickItems,
   doc,
+  status,
   children,
 }: {
   suppliers: Supplier[];
   pickItems: PickItem[];
   doc?: any;
+  // Badge trạng thái do trang dựng sẵn (nhãn/màu nằm ở page.tsx) — mở phiếu ra
+  // là biết ngay còn sửa được hay đã chốt.
+  status?: React.ReactNode;
   children?: React.ReactNode;
 }) {
   const pickByProduct = new Map(pickItems.map((p) => [p.product_id, p]));
@@ -95,6 +99,7 @@ export function ReceiptFormDialog({
           <DialogTitle className="flex flex-wrap items-center gap-2 pr-10">
             Thông tin chi tiết phiếu nhập
             {doc?.code && <span className="font-mono text-primary">{doc.code}</span>}
+            {status}
           </DialogTitle>
         </DialogHeader>
 

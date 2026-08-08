@@ -16,13 +16,15 @@ import { DataTable } from "@/components/dashboard/DataTable";
 import { StatusBadge } from "@/components/dashboard/StatusBadge";
 import { ExportButton } from "@/components/dashboard/ExportButton";
 import { SearchBox } from "@/components/dashboard/SearchBox";
-import { ALL_ORDER_STATUSES, SHIPPING_LABEL, countOrdersByStatus } from "@/lib/orderStatus";
+import { ALL_ORDER_STATUSES, ORDER_STATUSES, SHIPPING_LABEL, countOrdersByStatus } from "@/lib/orderStatus";
 import { buildStockByProduct } from "@/lib/product-picks";
 import { buildCustomerPicks } from "@/lib/customer-picks";
 import { orderProductLines } from "@/lib/order-lines";
 import { FilterPills, pillHref } from "@/components/dashboard/FilterPills";
+import { BulkSelect, BulkBar, BulkCheckAll, BulkCheckbox } from "@/components/dashboard/BulkSelect";
 import { vnd, vndate, vntime } from "@/lib/format";
 import { OrderEditDialog } from "./OrderEditDialog";
+import { bulkUpdateOrderStatus } from "./actions";
 
 const UTILITY_ICONS = [RefreshCw, Calendar, LayoutGrid, List, ArrowUpDown, Filter, Save, Trash2];
 
@@ -96,6 +98,7 @@ export default async function Page({
   // Cả export lẫn bảng đều cần products theo từng dòng — tính 1 lần thay vì
   // gọi orderProductLines(o) riêng trong mỗi rows.map().
   const rowsWithProducts = rows.map((o: any) => ({ o, products: orderProductLines(o) }));
+  const rowIds = rowsWithProducts.map(({ o }) => o.id as string);
 
   return (
     <div className="space-y-3">
@@ -163,70 +166,81 @@ export default async function Page({
         </div>
       </div>
 
-      <FilterPills
-        pills={pills}
-        active={statusFilter}
-        href={(slug) => pillHref("/don-hang", "status", slug, q ? { q } : {})}
-        count={(slug) => counts[slug] ?? 0}
-      />
+      <BulkSelect>
+        <BulkBar
+          ids={rowIds}
+          // 'cancelled' cố tình vắng mặt: huỷ đơn phải qua cancel_order để hoàn
+          // tồn kho, không đi đường đổi trạng thái phẳng (xem actions.ts).
+          options={ORDER_STATUSES.map((s) => ({ value: s.slug, label: s.label }))}
+          action={bulkUpdateOrderStatus}
+        >
+          <FilterPills
+            pills={pills}
+            active={statusFilter}
+            href={(slug) => pillHref("/don-hang", "status", slug, q ? { q } : {})}
+            count={(slug) => counts[slug] ?? 0}
+          />
+        </BulkBar>
 
-      <DataTable
-        headers={ORDER_HEADERS}
-        rowWrapper={(row, i) => (
-          <OrderEditDialog
-            key={rowsWithProducts[i].o.id}
-            order={rowsWithProducts[i].o}
-            items={rowsWithProducts[i].o.order_items ?? []}
-            products={products}
-            staff={staff}
-            customers={customerPicks}
-          >
-            {row}
-          </OrderEditDialog>
-        )}
-        rows={rowsWithProducts.map(({ o, products: lineProducts }) => {
-          return [
-            <span key="c" className="font-medium text-primary">
-              {o.code}
-            </span>,
-            o.shipping_unit ? (
-              <span key="vc" className="rounded bg-muted px-1.5 py-0.5 text-xs font-medium">
-                {SHIPPING_LABEL[o.shipping_unit] ?? o.shipping_unit}
-              </span>
-            ) : (
-              "—"
-            ),
-            o.note_internal ? (
-              <StickyNote key="n" className="h-4 w-4 text-muted-foreground" />
-            ) : (
-              ""
-            ),
-            // Tên khách để trơn: cả dòng đã là nút mở modal sửa đơn, hồ sơ
-            // khách mở từ thẻ khách *bên trong* modal đó.
-            //
-            // Bọc <span> chứ đừng trả về chuỗi trần. Đã thử: để chuỗi ở đúng ô
-            // này thì render phía server ném "Primitive.button failed to slot
-            // onto its children" từ DialogTrigger của dòng (GET 500, client
-            // render lại nên trang vẫn hiện) — bọc lại là hết. Chưa truy ra cơ
-            // chế; các ô chuỗi trần khác trong cùng bảng lại không sao, nên
-            // đừng suy ra luật chung từ dòng này.
-            <span key="cu">{o.customers?.name ?? "—"}</span>,
-            o.customers?.phone || <span className="text-destructive">Chưa có SĐT</span>,
-            lineProducts.length === 0 ? (
-              <span className="text-destructive">Chưa có sản phẩm</span>
-            ) : (
-              `${lineProducts[0][0]} x ${lineProducts[0][1]}` +
-              (lineProducts.length > 1 ? ` +${lineProducts.length - 1}` : "")
-            ),
-            vnd(o.total_amount),
-            vndate(o.expected_delivery_at),
-            vntime(o.created_at),
-            vntime(o.updated_at),
-            <StatusBadge key="s" status={o.status} />,
-          ];
-        })}
-        empty="Chưa có đơn hàng"
-      />
+        <DataTable
+          headers={[<BulkCheckAll key="all" ids={rowIds} />, ...ORDER_HEADERS]}
+          rowWrapper={(row, i) => (
+            <OrderEditDialog
+              key={rowsWithProducts[i].o.id}
+              order={rowsWithProducts[i].o}
+              items={rowsWithProducts[i].o.order_items ?? []}
+              products={products}
+              staff={staff}
+              customers={customerPicks}
+            >
+              {row}
+            </OrderEditDialog>
+          )}
+          rows={rowsWithProducts.map(({ o, products: lineProducts }) => {
+            return [
+              <BulkCheckbox key="sel" id={o.id} />,
+              <span key="c" className="font-medium text-primary">
+                {o.code}
+              </span>,
+              o.shipping_unit ? (
+                <span key="vc" className="rounded bg-muted px-1.5 py-0.5 text-xs font-medium">
+                  {SHIPPING_LABEL[o.shipping_unit] ?? o.shipping_unit}
+                </span>
+              ) : (
+                "—"
+              ),
+              o.note_internal ? (
+                <StickyNote key="n" className="h-4 w-4 text-muted-foreground" />
+              ) : (
+                ""
+              ),
+              // Tên khách để trơn: cả dòng đã là nút mở modal sửa đơn, hồ sơ
+              // khách mở từ thẻ khách *bên trong* modal đó.
+              //
+              // Bọc <span> chứ đừng trả về chuỗi trần. Đã thử: để chuỗi ở đúng ô
+              // này thì render phía server ném "Primitive.button failed to slot
+              // onto its children" từ DialogTrigger của dòng (GET 500, client
+              // render lại nên trang vẫn hiện) — bọc lại là hết. Chưa truy ra cơ
+              // chế; các ô chuỗi trần khác trong cùng bảng lại không sao, nên
+              // đừng suy ra luật chung từ dòng này.
+              <span key="cu">{o.customers?.name ?? "—"}</span>,
+              o.customers?.phone || <span className="text-destructive">Chưa có SĐT</span>,
+              lineProducts.length === 0 ? (
+                <span className="text-destructive">Chưa có sản phẩm</span>
+              ) : (
+                `${lineProducts[0][0]} x ${lineProducts[0][1]}` +
+                (lineProducts.length > 1 ? ` +${lineProducts.length - 1}` : "")
+              ),
+              vnd(o.total_amount),
+              vndate(o.expected_delivery_at),
+              vntime(o.created_at),
+              vntime(o.updated_at),
+              <StatusBadge key="s" status={o.status} />,
+            ];
+          })}
+          empty="Chưa có đơn hàng"
+        />
+      </BulkSelect>
     </div>
   );
 }

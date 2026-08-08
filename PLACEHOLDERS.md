@@ -44,7 +44,8 @@ toán (`page.tsx`), và nút **Nhập** (import file) chưa làm.
 | --- | --- |
 | Nút **Chọn đơn**, **Vận hành**, **Xuất**, **Nhập** | `don-hang/page.tsx` |
 | Hàng icon tiện ích (làm mới, lịch, bố cục, lọc) | đầu bảng ở hầu hết trang danh sách |
-| Nút **Nhập** | `san-pham`, `san-pham/nha-cung-cap`, `tai-chinh/cong-no` |
+| Nút **Nhập** | `san-pham`, `san-pham/nha-cung-cap`, `tai-chinh/cong-no`, cả 3 trang `kho-hang` |
+| Nút **in phiếu** và **menu ba chấm** ở thanh chọn nhiều dòng | `components/dashboard/BulkSelect.tsx` — chưa có bản in, cũng chưa có hành động nào cho menu |
 | Nút gắn sao · gắn thẻ nhà cung cấp | `san-pham/nha-cung-cap/page.tsx` |
 | Cột tốc độ bán, chuyển kho, đổi trả, hàng lỗi | `san-pham/page.tsx` — chưa có nguồn dữ liệu |
 | Ô **SP tặng kèm** | `san-pham/ProductFormDialog.tsx` — chưa có bảng khuyến mãi |
@@ -63,6 +64,11 @@ toán (`page.tsx`), và nút **Nhập** (import file) chưa làm.
 | Ô mã mẫu mã + nút **Đồng bộ** | Mã mẫu sinh tự động từ mã cha + thuộc tính, không sửa tay |
 | Dòng tồn theo kho ở modal NPL | Mới có 1 kho NPL |
 | Cột **Thanh toán**, **Thẻ** (lệnh sản xuất) | `payment_status`/`tags` (0018) chưa có chỗ ghi |
+
+Phiếu kho **đã chốt** (đã kiểm hàng / đã nhập hàng / hoàn thành / đã huỷ) mở ra
+xem được nhưng khoá nút Lưu: sửa lại phải đảo lô điều chỉnh, lô nhập hoặc phần
+đã trừ FIFO. Vì thế trạng thái `cancelled` vẫn chưa có chỗ ghi — tab "Đã huỷ"
+của cả 3 trang luôn bằng 0 cho tới khi có luồng huỷ/đảo phiếu.
 
 ## Module còn là placeholder
 

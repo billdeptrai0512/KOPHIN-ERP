@@ -9,7 +9,8 @@ export function DataTable({
   footer,
   rowWrapper,
 }: {
-  headers: string[];
+  // ReactNode chứ không phải string: cột đầu có thể là ô tick "chọn tất cả".
+  headers: React.ReactNode[];
   rows: React.ReactNode[][];
   empty: string;
   stickyLastColumn?: boolean;
@@ -42,7 +43,7 @@ export function DataTable({
           <tr className="border-b bg-muted/50 text-left">
             {headers.map((h, i) => (
               <th
-                key={h}
+                key={i}
                 className={cn(
                   "whitespace-nowrap px-4 py-2.5 font-medium",
                   pin(i, "bg-muted")

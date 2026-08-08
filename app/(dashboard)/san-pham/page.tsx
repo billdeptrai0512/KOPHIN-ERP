@@ -6,9 +6,11 @@ import { DataTable } from "@/components/dashboard/DataTable";
 import { ExportButton } from "@/components/dashboard/ExportButton";
 import { SearchBox } from "@/components/dashboard/SearchBox";
 import { Thumb } from "@/components/dashboard/Thumb";
+import { BulkSelect, BulkBar, BulkCheckAll } from "@/components/dashboard/BulkSelect";
 import { Button } from "@/components/ui/button";
 import { ProductFormDialog } from "./ProductFormDialog";
 import { ProductRows, type ProductListRow } from "./ProductRows";
+import { bulkSetProductActive } from "./actions";
 
 const PRODUCT_VIEWS = [
   { key: "list", label: "Sản phẩm" },
@@ -328,6 +330,7 @@ export default async function Page({
   );
 
   const formProps = { suppliers: suppliers.data ?? [], categories, materials: materialKinds };
+  const listIds = listRows.map((r) => r.id);
 
   return (
     <div className="space-y-3">
@@ -470,11 +473,26 @@ export default async function Page({
           </div>
         </>
       ) : (
-        <>
+        <BulkSelect>
+          <BulkBar
+            ids={listIds}
+            options={[
+              { value: "active", label: "Đang kinh doanh" },
+              { value: "inactive", label: "Ngừng kinh doanh" },
+            ]}
+            action={bulkSetProductActive}
+          >
+            {/* Màn này lọc bằng ô tìm kiếm chứ không có hàng tab — chưa chọn
+                dòng nào thì thanh hành động không chiếm chỗ. */}
+            {null}
+          </BulkBar>
           <div className="overflow-x-auto rounded-xl border bg-card">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b bg-muted/50 text-left whitespace-nowrap">
+                  <th className="w-12 px-4 py-2.5">
+                    <BulkCheckAll ids={listIds} />
+                  </th>
                   <th className="w-8" />
                   <th className="w-12" />
                   {PRODUCT_HEADERS.map((h) => (
@@ -487,7 +505,7 @@ export default async function Page({
               <tbody>
                 {listRows.length === 0 && (
                   <tr>
-                    <td colSpan={PRODUCT_HEADERS.length + 2} className="px-4 py-8 text-center text-muted-foreground">
+                    <td colSpan={PRODUCT_HEADERS.length + 3} className="px-4 py-8 text-center text-muted-foreground">
                       {q ? "Không tìm thấy sản phẩm nào" : "Chưa có sản phẩm"}
                     </td>
                   </tr>
@@ -497,7 +515,7 @@ export default async function Page({
               {listRows.length > 0 && (
                 <tfoot>
                   <tr className="border-t bg-muted/50 font-medium">
-                    <td colSpan={8} className="px-4 py-2.5">
+                    <td colSpan={9} className="px-4 py-2.5">
                       Tổng
                     </td>
                     <td className="whitespace-nowrap px-4 py-2.5 text-right">{num(listTotals.received)}</td>
@@ -529,7 +547,7 @@ export default async function Page({
               Tổng tiền còn lại: <span className="font-medium text-foreground">{vnd(listTotals.remainingMoney)}</span>
             </span>
           </div>
-        </>
+        </BulkSelect>
       )}
     </div>
   );
