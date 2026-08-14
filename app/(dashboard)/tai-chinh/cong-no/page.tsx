@@ -9,12 +9,12 @@ import { vnd, vndate } from "@/lib/format";
 import { DebtFormDialog } from "./DebtFormDialog";
 import { setDebtStatus } from "./actions";
 
-const KIND_LABEL: Record<string, string> = { phai_tra: "Phải trả", phai_thu: "Phải thu" };
 const KINDS = [
-  { slug: "all", label: "Tất cả" },
   { slug: "phai_thu", label: "Phải thu" },
   { slug: "phai_tra", label: "Phải trả" },
 ] as const;
+const KIND_LABEL: Record<string, string> = Object.fromEntries(KINDS.map((k) => [k.slug, k.label]));
+const KIND_TABS = [{ slug: "all", label: "Tất cả" }, ...KINDS] as const;
 const STATUSES = [
   { slug: "chua_giao_dich", label: "Chưa giao dịch", cls: "bg-muted-foreground" },
   { slug: "thanh_toan_1_phan", label: "Thanh toán 1 phần", cls: "bg-amber-500" },
@@ -104,7 +104,7 @@ export default async function Page({
       <div className="flex flex-wrap items-center gap-2">
         <FilterPills
           variant="segmented"
-          pills={KINDS}
+          pills={KIND_TABS}
           active={kindFilter}
           href={(slug) =>
             pillHref("/tai-chinh/cong-no", "kind", slug, {

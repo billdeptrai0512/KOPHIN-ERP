@@ -43,7 +43,7 @@ begin
     + (payload->>'surcharge')::numeric
     + v_tax);
 
-  v_code := 'DH-' || to_char(now(), 'YYMMDD') || '-' || lpad(nextval('order_code_seq')::text, 4, '0');
+  v_code := 'DH-' || nextval('order_code_seq')::text;
 
   insert into orders (
     code, customer_id, status, total_amount, subtotal, discount_amount, shipping_fee, surcharge,
