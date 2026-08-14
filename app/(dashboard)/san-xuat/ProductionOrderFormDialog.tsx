@@ -14,20 +14,28 @@ import {
 } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { Field, StaticField } from "@/components/dashboard/Field";
+import { Field } from "@/components/dashboard/Field";
 import { num, vnd } from "@/lib/format";
 import { createProductionOrders } from "./actions";
 
 type BomLine = { material_name: string; unit: string; qty_per_unit: number };
 type ProductPick = { key: string; product_id: string; product_variant_id: string | null; name: string; code: string; variantCode: string; unit: string; processing_cost: number | null };
 type Row = ProductPick & { planned_qty: string };
+type Warehouse = { id: string; name: string };
+type Staff = { id: string; email: string };
 
 export function ProductionOrderFormDialog({
   productPicks,
   bomsByProduct,
+  warehouses,
+  workshops,
+  staff,
 }: {
   productPicks: ProductPick[];
   bomsByProduct: Record<string, BomLine[]>;
+  warehouses: Warehouse[];
+  workshops: Warehouse[];
+  staff: Staff[];
 }) {
   const [rows, setRows] = useState<Row[]>([]);
   const [tab, setTab] = useState<"san-pham" | "dinh-muc">("san-pham");
@@ -73,17 +81,61 @@ export function ProductionOrderFormDialog({
 
           <div className="space-y-4 overflow-y-auto border-r p-4">
             <h4 className="text-sm font-semibold">Thông tin</h4>
-            <StaticField label="Kho chứa hàng:" value="Kho hàng" />
-            <StaticField label="Kho NPL:" value="Kho nguyên liệu" />
+            <Field label="Kho chứa hàng:">
+              <Select name="warehouse_id" defaultValue={warehouses[0]?.id}>
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Chọn kho" />
+                </SelectTrigger>
+                <SelectContent>
+                  {warehouses.map((w) => (
+                    <SelectItem key={w.id} value={w.id}>
+                      {w.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field label="Kho NPL:">
+              <Select name="material_warehouse_id" defaultValue={warehouses[0]?.id}>
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Chọn kho NPL" />
+                </SelectTrigger>
+                <SelectContent>
+                  {warehouses.map((w) => (
+                    <SelectItem key={w.id} value={w.id}>
+                      {w.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
             <Field label="Phân công NV:">
-              <div className="flex h-9 items-center rounded-md border bg-muted px-3 text-sm text-muted-foreground/50">
-                Chọn nhân viên
-              </div>
+              <Select name="assigned_staff_id">
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Chọn nhân viên" />
+                </SelectTrigger>
+                <SelectContent>
+                  {staff.map((s) => (
+                    <SelectItem key={s.id} value={s.id}>
+                      {s.email}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </Field>
             <Field label="Xưởng sản xuất:">
-              <div className="flex h-9 items-center rounded-md border bg-muted px-3 text-sm text-muted-foreground/50">
-                Chọn xưởng sản xuất
-              </div>
+              <Select name="workshop_id">
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Chọn xưởng sản xuất" />
+                </SelectTrigger>
+                <SelectContent>
+                  {workshops.map((w) => (
+                    <SelectItem key={w.id} value={w.id}>
+                      {w.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </Field>
             <Field label="Thẻ:">
               <div className="flex h-9 items-center rounded-md border bg-muted px-3 text-sm text-muted-foreground/50">

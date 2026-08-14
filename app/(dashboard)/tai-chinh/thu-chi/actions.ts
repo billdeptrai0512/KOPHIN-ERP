@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { genDocCode, parseJsonArray } from "@/lib/utils";
+import { nextDocCode, parseJsonArray } from "@/lib/utils";
 
 // Tính lại số đã trả của một công nợ từ các phiếu đã hoàn thành trỏ vào nó.
 // Cộng dồn thì lệch ngay khi phiếu bị sửa số tiền hoặc chuyển về nháp/huỷ —
@@ -67,9 +67,11 @@ export async function recordPayment(formData: FormData) {
 
   const { error } = id
     ? await supabase.from("payments").update(row).eq("id", id)
-    : await supabase
-        .from("payments")
-        .insert({ ...row, code: genDocCode("PTC"), created_by: user?.email ?? null });
+    : await supabase.from("payments").insert({
+        ...row,
+        code: await nextDocCode(supabase, "PTC", "payments_code_seq"),
+        created_by: user?.email ?? null,
+      });
   if (error) throw new Error(error.message);
 
   await syncDebtPaid(supabase, row.debt_id);

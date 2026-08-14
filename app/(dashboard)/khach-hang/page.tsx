@@ -5,6 +5,8 @@ import { DataTable } from "@/components/dashboard/DataTable";
 import { ExportButton } from "@/components/dashboard/ExportButton";
 import { SearchBox } from "@/components/dashboard/SearchBox";
 import { FilterPills, pillHref } from "@/components/dashboard/FilterPills";
+import { SortSelect } from "@/components/dashboard/SortSelect";
+import { ColumnVisibilityMenu } from "@/components/dashboard/ColumnVisibilityMenu";
 import { buildCustomerPicks, customerLevels } from "@/lib/customer-picks";
 import { num, vnd, vndate, vntime } from "@/lib/format";
 import { CustomerFormDialog } from "./CustomerFormDialog";
@@ -18,28 +20,36 @@ const TYPES = [
 
 const statusLabel = (s: string) => (s === "active" ? "Đang hoạt động" : "Ngừng hoạt động");
 
-const HEADERS = [
-  "Tên khách hàng",
-  "Trạng thái",
-  "Cấp độ khách hàng",
-  "Phân công cho",
-  "Ngày sinh",
-  "Số đơn",
-  "Đã nhận",
-  "Số tiền đã chi",
-  "Công nợ",
-  "Lần mua cuối",
-  "Nhân viên tạo",
-  "Đơn hoàn",
-  "Thời gian tạo",
-];
+const SORTS = [
+  { value: "created_desc", label: "Mới tạo trước" },
+  { value: "name_asc", label: "Tên A → Z" },
+] as const;
+
+// key rỗng ("") = cột luôn hiện, không cho tắt trong ColumnVisibilityMenu.
+const COLUMNS = [
+  { key: "", label: "Tên khách hàng" },
+  { key: "status", label: "Trạng thái" },
+  { key: "level", label: "Cấp độ khách hàng" },
+  { key: "debt", label: "Công nợ" },
+  { key: "phone", label: "Số điện thoại" },
+  { key: "birthday", label: "Ngày sinh" },
+  { key: "orders", label: "Số đơn" },
+  { key: "success", label: "Đã nhận" },
+  { key: "spent", label: "Số tiền đã chi" },
+  { key: "last_order", label: "Lần mua cuối" },
+  { key: "created_by", label: "Nhân viên tạo" },
+  { key: "returned", label: "Đơn hoàn" },
+  { key: "created_at", label: "Thời gian tạo" },
+] as const;
+const HEADERS = COLUMNS.map((c) => c.label);
+const COLUMN_KEYS = COLUMNS.map((c) => c.key);
 
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ type?: string; q?: string; customer?: string }>;
+  searchParams: Promise<{ type?: string; q?: string; customer?: string; sort?: string }>;
 }) {
-  const { type: typeFilter = "all", q = "", customer: openId = "" } = await searchParams;
+  const { type: typeFilter = "all", q = "", customer: openId = "", sort = SORTS[0].value } = await searchParams;
   const supabase = await createClient();
 
   const [customers, orders, staffRes, debtsRes] = await Promise.all([
@@ -52,7 +62,6 @@ export default async function Page({
   ]);
 
   const staff = staffRes.data ?? [];
-  const staffEmail = new Map(staff.map((s) => [s.id, s.email]));
 
   const receivableByCustomer = new Map<string, number>();
   for (const d of debtsRes.data ?? []) {
@@ -69,7 +78,8 @@ export default async function Page({
 
   const term = q.trim().toLowerCase();
   const all = (customers.data ?? []).filter(
-    (c: any) => !term || `${c.name} ${c.phone ?? ""} ${c.email ?? ""}`.toLowerCase().includes(term)
+    (c: any) =>
+      !term || `${c.name} ${c.phone ?? ""} ${c.email ?? ""} ${c.address ?? ""}`.toLowerCase().includes(term)
   );
 
   const counts: Record<string, number> = { all: all.length, ban_si: 0, ban_le: 0 };
@@ -78,6 +88,7 @@ export default async function Page({
   const rows = (typeFilter === "all" ? all : all.filter((c: any) => c.customer_type === typeFilter)).map(
     (c: any) => ({ ...c, agg: statsById.get(c.id)! })
   );
+  if (sort === "name_asc") rows.sort((a: any, b: any) => a.name.localeCompare(b.name, "vi"));
 
   const levels = customerLevels(customers.data ?? []);
 
@@ -96,13 +107,15 @@ export default async function Page({
             action="/khach-hang"
             hidden={{ type: typeFilter === "all" ? "" : typeFilter }}
             defaultValue={q}
-            placeholder="Tên / SĐT / Email"
+            placeholder="Tên / SĐT / Email / Địa chỉ"
           />
+          <SortSelect options={SORTS} />
         </div>
         <div className="flex gap-2">
           <Button variant="outline" disabled>
             Nhập
           </Button>
+          <ColumnVisibilityMenu tableId="khach-hang" columns={COLUMNS.filter((c) => c.key)} />
           <ExportButton
             filename="khach-hang"
             headers={HEADERS}
@@ -110,12 +123,12 @@ export default async function Page({
               c.name,
               statusLabel(c.status),
               c.level ?? "",
-              staffEmail.get(c.assigned_staff_id ?? "") ?? "",
+              receivableByCustomer.get(c.id) ?? 0,
+              c.phone ?? "",
               vndate(c.birthday),
               c.agg.orders,
               c.agg.success,
               c.agg.spentAll,
-              receivableByCustomer.get(c.id) ?? 0,
               vndate(c.agg.lastOrderDate),
               c.created_by ?? "",
               "",
@@ -130,6 +143,8 @@ export default async function Page({
           'shipped', chưa có luồng trả hàng (xem 0023). */}
       <DataTable
         stickyFirstColumn
+        tableId="khach-hang"
+        columnKeys={COLUMN_KEYS}
         headers={HEADERS}
         rowWrapper={(row, i) => (
           <CustomerDetailDialog
@@ -153,14 +168,14 @@ export default async function Page({
             {statusLabel(c.status)}
           </Badge>,
           c.level || "—",
-          staffEmail.get(c.assigned_staff_id ?? "") ?? "—",
+          <span key="debt" className={receivableByCustomer.get(c.id) ? "text-destructive" : undefined}>
+            {vnd(receivableByCustomer.get(c.id) ?? 0)}
+          </span>,
+          c.phone || "—",
           vndate(c.birthday),
           num(c.agg.orders),
           num(c.agg.success),
           vnd(c.agg.spentAll),
-          <span key="debt" className={receivableByCustomer.get(c.id) ? "text-destructive" : undefined}>
-            {vnd(receivableByCustomer.get(c.id) ?? 0)}
-          </span>,
           vndate(c.agg.lastOrderDate),
           c.created_by ?? "—",
           "—",

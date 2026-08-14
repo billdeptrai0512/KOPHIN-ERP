@@ -103,10 +103,15 @@ export default async function Page({
 }) {
   const { tab = "phieu", status = "" } = await searchParams;
   const supabase = await createClient();
-  const [materials, variants, suppliers, receipts, lines, lots] = await Promise.all([
+  const [materials, variants, suppliers, warehouses, receipts, lines, lots] = await Promise.all([
     supabase.from("materials").select("id, code, name, unit").order("name"),
     supabase.from("material_variants").select("id, material_id, code"),
     supabase.from("suppliers").select("id, name").eq("type", "npl").order("name"),
+    supabase.from("warehouses").select("id, name").order("name"),
+    // Không join thẳng warehouses(name) vào đây — bảng warehouses là migration
+    // mới (0030), nếu khách chưa chạy thì join tường minh vào 1 bảng chưa tồn
+    // tại sẽ làm literally cả query rớt lỗi, trống trơn toàn bộ danh sách phiếu
+    // nhập. Tra qua warehouseById ở dưới (đã tự fallback rỗng) thay vì join.
     supabase
       .from("material_receipts")
       .select("*, suppliers(name), material_receipt_lines(quantity, unit_cost, lot_code)")
@@ -121,6 +126,7 @@ export default async function Page({
 
   const pickItems = buildMaterialPicks(materials.data ?? [], variants.data ?? []);
   const allReceipts = receipts.data ?? [];
+  const warehouseById = new Map((warehouses.data ?? []).map((w: any) => [w.id, w.name]));
 
   // Phiếu nháp chưa sinh lô nên không có dòng nào trong material_lots —
   // "Còn trong kho" của phiếu đó là 0, không phải thiếu dữ liệu.
@@ -211,7 +217,7 @@ export default async function Page({
               rows={receiptRows.map((r: any) => [
                 r.code,
                 r.created_by ?? "",
-                "Kho nguyên liệu",
+                warehouseById.get(r.warehouse_id) ?? "",
                 r.note ?? "",
                 r.suppliers?.name ?? "",
                 "",
@@ -234,7 +240,7 @@ export default async function Page({
                 l.material_receipts.code,
                 l.materials?.name ?? "",
                 l.material_variants?.code ?? "",
-                "Kho nguyên liệu",
+                warehouseById.get(receiptById.get(l.receipt_id)?.warehouse_id) ?? "",
                 Number(l.quantity),
                 remainingByLot.get(l.lot_code) ?? 0,
                 Number(l.unit_cost ?? 0),
@@ -243,7 +249,7 @@ export default async function Page({
               ])}
             />
           )}
-          <ReceiptFormDialog suppliers={suppliers.data ?? []} pickItems={pickItems} />
+          <ReceiptFormDialog suppliers={suppliers.data ?? []} warehouses={warehouses.data ?? []} pickItems={pickItems} />
         </div>
       </div>
 
@@ -272,7 +278,7 @@ export default async function Page({
                 {r.code}
               </span>,
               r.created_by ?? "—",
-              "Kho nguyên liệu",
+              warehouseById.get(r.warehouse_id) ?? "—",
               r.note || "—",
               r.suppliers?.name ?? "—",
               RECEIPT_KIND_LABEL[r.kind] ?? r.kind ?? "—",
@@ -296,6 +302,7 @@ export default async function Page({
               <ReceiptFormDialog
                 key={receiptRows[i].id}
                 suppliers={suppliers.data ?? []}
+                warehouses={warehouses.data ?? []}
                 pickItems={pickItems}
                 doc={{ ...receiptRows[i], lines: linesByReceipt.get(receiptRows[i].id) ?? [] }}
                 status={receiptStatusBadge(receiptRows[i].status)}
@@ -336,7 +343,7 @@ export default async function Page({
               </span>,
               l.materials?.name ?? "—",
               l.material_variants?.code ?? "—",
-              "Kho nguyên liệu",
+              warehouseById.get(receiptById.get(l.receipt_id)?.warehouse_id) ?? "—",
               num(l.quantity),
               remaining == null ? "—" : num(remaining),
               vnd(l.unit_cost),
@@ -351,6 +358,7 @@ export default async function Page({
               <ReceiptFormDialog
                 key={lineRows[i].id}
                 suppliers={suppliers.data ?? []}
+                warehouses={warehouses.data ?? []}
                 pickItems={pickItems}
                 doc={{ ...r, lines: linesByReceipt.get(r.id) ?? [] }}
                 status={receiptStatusBadge(r.status)}

@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { DataTable } from "@/components/dashboard/DataTable";
 import { Button } from "@/components/ui/button";
 import { ExportButton } from "@/components/dashboard/ExportButton";
+import { SearchBox } from "@/components/dashboard/SearchBox";
 import { FilterPills, pillHref } from "@/components/dashboard/FilterPills";
 import { StatusSelect } from "@/components/dashboard/StatusSelect";
 import { vnd, vndate } from "@/lib/format";
@@ -9,38 +10,27 @@ import { DebtFormDialog } from "./DebtFormDialog";
 import { setDebtStatus } from "./actions";
 
 const KIND_LABEL: Record<string, string> = { phai_tra: "Phải trả", phai_thu: "Phải thu" };
+const KINDS = [
+  { slug: "all", label: "Tất cả" },
+  { slug: "phai_thu", label: "Phải thu" },
+  { slug: "phai_tra", label: "Phải trả" },
+] as const;
 const STATUSES = [
   { slug: "chua_giao_dich", label: "Chưa giao dịch", cls: "bg-muted-foreground" },
   { slug: "thanh_toan_1_phan", label: "Thanh toán 1 phần", cls: "bg-amber-500" },
   { slug: "da_giao_dich", label: "Đã giao dịch", cls: "bg-secondary" },
   { slug: "da_huy", label: "Đã huỷ", cls: "bg-destructive" },
 ] as const;
-const STATUS_LABEL: Record<string, string> = Object.fromEntries(STATUSES.map((s) => [s.slug, s.label]));
 const TABS = [{ slug: "all", label: "Tất cả" }, ...STATUSES] as const;
 
-const HEADERS = [
-  "ID",
-  "Tên",
-  "Mô tả",
-  "Mã đơn hàng / Mã phiếu nhập",
-  "Loại công nợ",
-  "Link public",
-  "Ngày đến hạn",
-  "Tổng công nợ",
-  "Đã trả / thu",
-  "Nhà cung cấp",
-  "Số điện thoại",
-  "Khách hàng",
-  "Người tạo",
-  "Trạng thái",
-];
+const HEADERS = ["ID", "Đối tác", "Số điện thoại", "Mã đơn hàng", "Tổng công nợ", "Đã trả / thu", "Tạo lúc", "Trạng thái"];
 
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string }>;
+  searchParams: Promise<{ status?: string; kind?: string; q?: string }>;
 }) {
-  const { status: statusFilter = "all" } = await searchParams;
+  const { status: statusFilter = "all", kind: kindFilter = "all", q = "" } = await searchParams;
   const supabase = await createClient();
 
   const [debts, suppliers, customers] = await Promise.all([
@@ -52,7 +42,12 @@ export default async function Page({
     supabase.from("customers").select("id, name").order("name"),
   ]);
 
-  const all = debts.data ?? [];
+  const term = q.trim().toLowerCase();
+  const byKind = (debts.data ?? []).filter((d: any) => kindFilter === "all" || d.kind === kindFilter);
+  const all = byKind.filter(
+    (d: any) =>
+      !term || `${d.suppliers?.name ?? ""} ${d.customers?.name ?? ""}`.toLowerCase().includes(term)
+  );
   const counts: Record<string, number> = { all: all.length };
   for (const s of STATUSES) counts[s.slug] = 0;
   for (const d of all) counts[d.status] = (counts[d.status] ?? 0) + 1;
@@ -71,8 +66,19 @@ export default async function Page({
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold">Công nợ</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-3">
+          <h2 className="shrink-0 text-lg font-semibold">Công nợ</h2>
+          <SearchBox
+            action="/tai-chinh/cong-no"
+            hidden={{
+              status: statusFilter === "all" ? "" : statusFilter,
+              kind: kindFilter === "all" ? "" : kindFilter,
+            }}
+            defaultValue={q}
+            placeholder="Tên khách hàng / nhà cung cấp"
+          />
+        </div>
         <div className="flex gap-2">
           <Button variant="outline" disabled>
             Nhập
@@ -82,31 +88,43 @@ export default async function Page({
             headers={HEADERS}
             rows={rows.map((d: any) => [
               d.code,
-              d.name,
-              d.description ?? "",
+              d.suppliers?.name ?? d.customers?.name ?? "",
+              d.suppliers?.phone ?? d.customers?.phone ?? "",
               d.ref_code ?? "",
-              KIND_LABEL[d.kind] ?? d.kind,
-              "",
-              vndate(d.due_date),
               d.total_amount,
               d.paid_amount,
-              d.suppliers?.name ?? "",
-              d.suppliers?.phone ?? d.customers?.phone ?? "",
-              d.customers?.name ?? "",
-              d.created_by ?? "",
-              STATUS_LABEL[d.status] ?? d.status,
+              vndate(d.created_at),
+              STATUSES.find((s) => s.slug === d.status)?.label ?? d.status,
             ])}
           />
           <DebtFormDialog suppliers={suppliers.data ?? []} customers={customers.data ?? []} />
         </div>
       </div>
 
-      <FilterPills
-        pills={TABS}
-        active={statusFilter}
-        href={(slug) => pillHref("/tai-chinh/cong-no", "status", slug)}
-        count={(slug) => counts[slug] ?? 0}
-      />
+      <div className="flex flex-wrap items-center gap-2">
+        <FilterPills
+          variant="segmented"
+          pills={KINDS}
+          active={kindFilter}
+          href={(slug) =>
+            pillHref("/tai-chinh/cong-no", "kind", slug, {
+              ...(q ? { q } : {}),
+              ...(statusFilter !== "all" ? { status: statusFilter } : {}),
+            })
+          }
+        />
+        <FilterPills
+          pills={TABS}
+          active={statusFilter}
+          href={(slug) =>
+            pillHref("/tai-chinh/cong-no", "status", slug, {
+              ...(q ? { q } : {}),
+              ...(kindFilter !== "all" ? { kind: kindFilter } : {}),
+            })
+          }
+          count={(slug) => counts[slug] ?? 0}
+        />
+      </div>
 
       <DataTable
         headers={HEADERS}
@@ -124,18 +142,15 @@ export default async function Page({
           <span key="c" className="font-medium text-primary">
             {d.code}
           </span>,
-          d.name,
-          d.description || "—",
+          <span key="p" className="flex items-center gap-1.5">
+            {d.suppliers?.name ?? d.customers?.name ?? "—"}
+            <span className="text-xs text-muted-foreground">({KIND_LABEL[d.kind] ?? d.kind})</span>
+          </span>,
+          d.suppliers?.phone ?? d.customers?.phone ?? "—",
           d.ref_code || "—",
-          KIND_LABEL[d.kind] ?? d.kind,
-          "—",
-          vndate(d.due_date),
           vnd(d.total_amount),
           vnd(d.paid_amount),
-          d.suppliers?.name ?? "—",
-          d.suppliers?.phone ?? d.customers?.phone ?? "—",
-          d.customers?.name ?? "—",
-          d.created_by ?? "—",
+          vndate(d.created_at),
           <StatusSelect
             key="s"
             value={d.status}

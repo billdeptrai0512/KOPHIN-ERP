@@ -56,7 +56,7 @@ export default async function Page({
 }) {
   const { status = "", view = "lenh" } = await searchParams;
   const supabase = await createClient();
-  const [ordersRes, products, productVariants, boms] = await Promise.all([
+  const [ordersRes, products, productVariants, boms, warehouses, workshops, staffRes] = await Promise.all([
     supabase
       .from("production_orders")
       .select("*, products(code, name, unit), product_variants(code)")
@@ -64,6 +64,9 @@ export default async function Page({
     supabase.from("products").select("id, code, name, unit, processing_cost").order("name"),
     supabase.from("product_variants").select("id, product_id, code").order("code"),
     supabase.from("boms").select("product_id, qty_per_unit, materials(name, unit)"),
+    supabase.from("warehouses").select("id, name").order("name"),
+    supabase.from("workshops").select("id, name").order("name"),
+    supabase.from("v_staff").select("id, email").order("email"),
   ]);
 
   const variantsByProduct = new Map<string, { id: string; code: string }[]>();
@@ -168,7 +171,13 @@ export default async function Page({
               ])}
             />
           )}
-          <ProductionOrderFormDialog productPicks={productPicks} bomsByProduct={bomsByProduct} />
+          <ProductionOrderFormDialog
+            productPicks={productPicks}
+            bomsByProduct={bomsByProduct}
+            warehouses={warehouses.data ?? []}
+            workshops={workshops.data ?? []}
+            staff={staffRes.data ?? []}
+          />
         </div>
       </div>
 

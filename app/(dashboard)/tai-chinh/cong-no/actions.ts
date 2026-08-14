@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { genDocCode } from "@/lib/utils";
+import { nextDocCode } from "@/lib/utils";
 
 const PATH = "/tai-chinh/cong-no";
 
@@ -30,9 +30,11 @@ export async function createDebt(formData: FormData) {
 
   const { error } = id
     ? await supabase.from("debts").update(row).eq("id", id)
-    : await supabase
-        .from("debts")
-        .insert({ ...row, code: genDocCode("CN"), created_by: user?.email ?? null });
+    : await supabase.from("debts").insert({
+        ...row,
+        code: await nextDocCode(supabase, "CN", "debts_code_seq"),
+        created_by: user?.email ?? null,
+      });
   if (error) throw new Error(error.message);
 
   revalidatePath(PATH);

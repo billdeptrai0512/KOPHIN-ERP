@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { parseJsonArray, genDocCode, vnLocalToIso } from "@/lib/utils";
+import { parseJsonArray, nextDocCode, vnLocalToIso } from "@/lib/utils";
 import { reverseProductWarehouseDoc } from "@/lib/warehouse-cancel";
 
 const PATH = "/kho-hang/kiem-kho";
@@ -67,7 +67,7 @@ async function saveStocktake(formData: FormData, finalize: boolean) {
   } else {
     const { data, error } = await supabase
       .from("product_stocktakes")
-      .insert({ ...header, code: genDocCode("PKK"), created_by: user?.email ?? null })
+      .insert({ ...header, code: await nextDocCode(supabase, "PKK", "product_stocktakes_code_seq"), created_by: user?.email ?? null })
       .select("id, code")
       .single();
     if (error) throw new Error(error.message);

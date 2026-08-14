@@ -14,23 +14,62 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Field, StaticField } from "@/components/dashboard/Field";
+import { Field } from "@/components/dashboard/Field";
 import { makeSubmitThen } from "@/components/dashboard/submitThen";
-import { num, vnd, vndatetime } from "@/lib/format";
+import { num, vnd } from "@/lib/format";
+import { isoToVnLocal } from "@/lib/utils";
 import { createMaterialIssueDraft, confirmMaterialIssue } from "./actions";
 
 type Supplier = { id: string; name: string };
+type Warehouse = { id: string; name: string };
 type PickItem = { key: string; material_id: string; material_variant_id: string | null; label: string; code: string; unit: string; stock: number; cost: number };
 type Line = { key: string; material_id: string; material_variant_id: string | null; name: string; code: string; unit: string; stock: number; cost: number; quantity: string; note: string };
 
-export function IssueFormDialog({ suppliers, pickItems }: { suppliers: Supplier[]; pickItems: PickItem[] }) {
+// Không có `doc` = nút "Tạo phiếu xuất"; có `doc` = bấm vào dòng ở bảng để
+// sửa, `children` là <tr> làm trigger — cùng pattern với ReceiptFormDialog.
+export function IssueFormDialog({
+  suppliers,
+  warehouses,
+  pickItems,
+  doc,
+  status,
+  children,
+}: {
+  suppliers: Supplier[];
+  warehouses: Warehouse[];
+  pickItems: PickItem[];
+  doc?: any;
+  status?: React.ReactNode;
+  children?: React.ReactNode;
+}) {
+  const pickByKey = new Map(pickItems.map((p) => [`${p.material_id}-${p.material_variant_id ?? ""}`, p]));
+  const docLines: Line[] = (doc?.material_issue_lines ?? [])
+    .filter((l: any) => pickByKey.has(`${l.material_id}-${l.material_variant_id ?? ""}`))
+    .map((l: any) => {
+      const p = pickByKey.get(`${l.material_id}-${l.material_variant_id ?? ""}`)!;
+      return {
+        key: p.key,
+        material_id: l.material_id,
+        material_variant_id: l.material_variant_id ?? null,
+        name: p.label,
+        code: p.code,
+        unit: p.unit,
+        stock: p.stock,
+        cost: Number(l.unit_cost ?? p.cost),
+        quantity: l.quantity == null ? "" : String(l.quantity),
+        note: l.note ?? "",
+      };
+    });
+  const locked = doc?.status === "confirmed" || doc?.status === "cancelled";
+
   const [open, setOpen] = useState(false);
-  const [lines, setLines] = useState<Line[]>([]);
+  const [lines, setLines] = useState<Line[]>(docLines);
 
   // Server action chạy xong không tự đóng modal, mà React lại reset các input
   // không kiểm soát trong khi state `lines` vẫn còn — bấm nhầm lần nữa là ra
-  // phiếu trùng. Đóng và dọn state ngay sau khi action trả về.
-  const submitThen = makeSubmitThen(setOpen, () => setLines([]));
+  // phiếu trùng. Đóng và dọn state ngay sau khi action trả về. Sửa phiếu cũ
+  // thì giữ nguyên, chỉ đóng.
+  const submitThen = doc ? makeSubmitThen(setOpen) : makeSubmitThen(setOpen, () => setLines([]));
 
   function addLine(pick: PickItem) {
     // Trùng NPL thì cộng dồn vào 1 dòng: 2 dòng cùng lô sẽ trừ kho sai (xem
@@ -68,22 +107,38 @@ export function IssueFormDialog({ suppliers, pickItems }: { suppliers: Supplier[
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button>+ Tạo phiếu xuất</Button>
-      </DialogTrigger>
+      <DialogTrigger asChild>{children ?? <Button>+ Tạo phiếu xuất</Button>}</DialogTrigger>
       <DialogContent className="max-h-[90vh] max-w-6xl overflow-hidden gap-0 p-0 sm:max-w-6xl">
         <DialogHeader className="border-b p-4">
-          <DialogTitle>Thông tin chi tiết phiếu xuất</DialogTitle>
+          <DialogTitle className="flex flex-wrap items-center gap-2 pr-10">
+            Thông tin chi tiết phiếu xuất
+            {doc?.code && <span className="font-mono text-primary">{doc.code}</span>}
+            {status}
+          </DialogTitle>
         </DialogHeader>
 
         <form className="grid max-h-[calc(90vh-64px)] grid-cols-1 md:grid-cols-[320px_1fr]">
           <input type="hidden" name="lines" value={JSON.stringify(lineData)} />
+          {doc?.id && <input type="hidden" name="id" value={doc.id} />}
 
           <div className="space-y-4 overflow-y-auto border-r p-4">
             <h4 className="text-sm font-semibold">Thông tin</h4>
-            <StaticField label="Kho chứa hàng" value="Kho nguyên liệu" />
+            <Field label="Kho chứa hàng">
+              <Select name="warehouse_id" defaultValue={doc?.warehouse_id ?? warehouses[0]?.id}>
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Chọn kho" />
+                </SelectTrigger>
+                <SelectContent>
+                  {warehouses.map((w) => (
+                    <SelectItem key={w.id} value={w.id}>
+                      {w.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
             <Field label="Nhà cung cấp">
-              <Select name="supplier_id">
+              <Select name="supplier_id" defaultValue={doc?.supplier_id ?? undefined}>
                 <SelectTrigger className="w-full">
                   <SelectValue placeholder="Chọn nhà cung cấp sản phẩm" />
                 </SelectTrigger>
@@ -96,12 +151,14 @@ export function IssueFormDialog({ suppliers, pickItems }: { suppliers: Supplier[
                 </SelectContent>
               </Select>
             </Field>
-            <StaticField label="Ngày xuất kho" value={vndatetime()} />
+            <Field label="Ngày xuất kho">
+              <Input name="created_at" type="datetime-local" defaultValue={isoToVnLocal(doc?.created_at)} />
+            </Field>
             <Field label="Phí vận chuyển">
-              <MoneyInput name="shipping_fee" />
+              <MoneyInput name="shipping_fee" defaultValue={Number(doc?.shipping_fee ?? 0)} />
             </Field>
             <Field label="Ghi chú">
-              <Textarea name="note" placeholder="Ghi chú" />
+              <Textarea name="note" placeholder="Ghi chú" defaultValue={doc?.note ?? ""} />
             </Field>
           </div>
 
@@ -205,23 +262,30 @@ export function IssueFormDialog({ suppliers, pickItems }: { suppliers: Supplier[
               <span className="font-medium">Tổng tiền xuất: {vnd(totalAmount)}</span>
             </div>
 
-            <div className="flex justify-end gap-2 border-t p-3">
-              <Button
-                type="submit"
-                variant="outline"
-                formAction={(fd) => submitThen(createMaterialIssueDraft, fd)}
-                disabled={lines.length === 0}
-              >
-                Tạo
-              </Button>
-              <Button
-                type="submit"
-                variant="secondary"
-                formAction={(fd) => submitThen(confirmMaterialIssue, fd)}
-                disabled={lines.length === 0}
-              >
-                Hoàn thành
-              </Button>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t p-3">
+              {locked && (
+                <span className="text-xs text-muted-foreground">
+                  Phiếu đã chốt — mở để xem, không sửa được nữa.
+                </span>
+              )}
+              <div className="ml-auto flex gap-2">
+                <Button
+                  type="submit"
+                  variant="outline"
+                  formAction={(fd) => submitThen(createMaterialIssueDraft, fd)}
+                  disabled={locked || lines.length === 0}
+                >
+                  {doc ? "Lưu" : "Tạo"}
+                </Button>
+                <Button
+                  type="submit"
+                  variant="secondary"
+                  formAction={(fd) => submitThen(confirmMaterialIssue, fd)}
+                  disabled={locked || lines.length === 0}
+                >
+                  Đã nhập hàng
+                </Button>
+              </div>
             </div>
           </div>
         </form>

@@ -1,15 +1,5 @@
 import Link from "next/link";
-import {
-  RefreshCw,
-  Calendar,
-  LayoutGrid,
-  List,
-  ArrowUpDown,
-  Filter,
-  Save,
-  Trash2,
-  StickyNote,
-} from "lucide-react";
+import { RefreshCw, Calendar, LayoutGrid, List, Filter, Save, Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/dashboard/DataTable";
@@ -22,11 +12,25 @@ import { buildCustomerPicks } from "@/lib/customer-picks";
 import { orderProductLines } from "@/lib/order-lines";
 import { FilterPills, pillHref } from "@/components/dashboard/FilterPills";
 import { BulkSelect, BulkBar, BulkCheckAll, BulkCheckbox } from "@/components/dashboard/BulkSelect";
+import { SortSelect } from "@/components/dashboard/SortSelect";
 import { vnd, vndate, vntime } from "@/lib/format";
 import { OrderEditDialog } from "./OrderEditDialog";
 import { bulkUpdateOrderStatus, setOrderStatus } from "./actions";
 
-const UTILITY_ICONS = [RefreshCw, Calendar, LayoutGrid, List, ArrowUpDown, Filter, Save, Trash2];
+const UTILITY_ICONS = [RefreshCw, Calendar, LayoutGrid, List, Filter, Save, Trash2];
+
+const PAYMENT_METHOD_LABEL: Record<string, string> = {
+  cash: "Tiền mặt",
+  bank_transfer: "Chuyển khoản",
+  cod: "COD",
+};
+
+const SORTS = [
+  { value: "created_desc", label: "Mới tạo trước" },
+  { value: "created_asc", label: "Cũ tạo trước" },
+  { value: "name_asc", label: "Khách hàng A → Z" },
+  { value: "name_desc", label: "Khách hàng Z → A" },
+] as const;
 
 // Nút đặc màu theo trạng thái ngay trên dòng, đổi được tại chỗ (kiểu Pancake) —
 // "cancelled" luôn có mặt để huỷ đơn từ dòng, thay cho nút Huỷ ở trang chi
@@ -44,14 +48,18 @@ const ORDER_STATUS_OPTIONS: StatusOption[] = [
 
 const ORDER_HEADERS = [
   "ID",
-  "VC",
-  "Ghi chú",
+  "Hoá đơn",
+  "Thời gian tạo",
+  "Hình thức thanh toán",
   "Khách hàng",
+  "Mã số thuế/CCCD",
   "SĐT",
+  "Địa chỉ nhận hàng",
   "Sản phẩm",
   "Tổng tiền",
+  "Dự kiến nhận hàng",
+  "Vận chuyển",
   "Hạn bàn giao",
-  "Thời gian tạo",
   "Cập nhật TT",
   "Trạng thái",
 ];
@@ -59,9 +67,9 @@ const ORDER_HEADERS = [
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; q?: string; order?: string }>;
+  searchParams: Promise<{ status?: string; q?: string; order?: string; sort?: string }>;
 }) {
-  const { status: statusFilter = "all", q = "", order: openId = "" } = await searchParams;
+  const { status: statusFilter = "all", q = "", order: openId = "", sort = SORTS[0].value } = await searchParams;
   const supabase = await createClient();
 
   // products/lots/staff phục vụ modal sửa đơn (mở lại form bán hàng ngay trên
@@ -92,6 +100,13 @@ export default async function Page({
   }));
   const staff = staffRes.data ?? [];
   const customerPicks = buildCustomerPicks(customerRes.data ?? [], orders ?? []);
+  // select("*") ở trên đã lấy invoice_tax_code/cccd nếu cột đó tồn tại — tra
+  // qua map này thay vì join thẳng cột đó vào query orders (join tường minh
+  // một cột chưa chắc đã có sẵn trên DB thật sẽ làm literally cả bảng đơn
+  // hàng trống trơn nếu cột thiếu, xem 0028).
+  const taxCodeByCustomer = new Map(
+    (customerRes.data ?? []).map((c: any) => [c.id, c.invoice_tax_code || c.cccd || ""])
+  );
 
   // Tìm theo mã đơn / khách hàng / SĐT / ghi chú nội bộ, áp trước khi đếm tab
   // để số trên tab khớp với bảng đang hiển thị (cùng kỹ thuật với kiểm kho).
@@ -108,6 +123,11 @@ export default async function Page({
   counts.all = all.length;
 
   const rows = statusFilter === "all" ? all : all.filter((o: any) => o.status === statusFilter);
+  if (sort === "created_asc") rows.reverse();
+  else if (sort === "name_asc" || sort === "name_desc") {
+    rows.sort((a: any, b: any) => (a.customers?.name ?? "").localeCompare(b.customers?.name ?? "", "vi"));
+    if (sort === "name_desc") rows.reverse();
+  }
 
   // Cả export lẫn bảng đều cần products theo từng dòng — tính 1 lần thay vì
   // gọi orderProductLines(o) riêng trong mỗi rows.map().
@@ -127,6 +147,7 @@ export default async function Page({
             defaultValue={q}
             placeholder="Mã đơn / Khách hàng / SĐT / Ghi chú"
           />
+          <SortSelect options={SORTS} />
         </div>
         <div className="flex gap-2">
           <Button variant="outline" disabled>
@@ -146,14 +167,18 @@ export default async function Page({
             headers={ORDER_HEADERS}
             rows={rowsWithProducts.map(({ o, products: lineProducts }) => [
               o.code,
-              o.shipping_unit ? (SHIPPING_LABEL[o.shipping_unit] ?? o.shipping_unit) : "",
-              o.note_internal ?? "",
+              o.note_invoice ?? "",
+              vntime(o.created_at),
+              PAYMENT_METHOD_LABEL[o.payment_method] ?? "",
               o.customers?.name ?? "",
+              taxCodeByCustomer.get(o.customer_id) || "",
               o.customers?.phone ?? "",
+              o.recipient_address ?? "",
               lineProducts.map(([name, qty]) => `${name} x ${qty}`).join("; "),
               o.total_amount,
               vndate(o.expected_delivery_at),
-              vntime(o.created_at),
+              o.shipping_unit ? (SHIPPING_LABEL[o.shipping_unit] ?? o.shipping_unit) : "",
+              vndate(o.handover_deadline_at),
               vntime(o.updated_at),
               o.status,
             ])}
@@ -217,18 +242,9 @@ export default async function Page({
               <span key="c" className="font-medium text-primary">
                 {o.code}
               </span>,
-              o.shipping_unit ? (
-                <span key="vc" className="rounded bg-muted px-1.5 py-0.5 text-xs font-medium">
-                  {SHIPPING_LABEL[o.shipping_unit] ?? o.shipping_unit}
-                </span>
-              ) : (
-                "—"
-              ),
-              o.note_internal ? (
-                <StickyNote key="n" className="h-4 w-4 text-muted-foreground" />
-              ) : (
-                ""
-              ),
+              <span key="inv">{o.note_invoice || "—"}</span>,
+              <span key="ca">{vntime(o.created_at)}</span>,
+              <span key="pm">{PAYMENT_METHOD_LABEL[o.payment_method] ?? "—"}</span>,
               // Tên khách để trơn: cả dòng đã là nút mở modal sửa đơn, hồ sơ
               // khách mở từ thẻ khách *bên trong* modal đó.
               //
@@ -239,7 +255,9 @@ export default async function Page({
               // chế; các ô chuỗi trần khác trong cùng bảng lại không sao, nên
               // đừng suy ra luật chung từ dòng này.
               <span key="cu">{o.customers?.name ?? "—"}</span>,
+              <span key="tax">{taxCodeByCustomer.get(o.customer_id) || "—"}</span>,
               o.customers?.phone || <span className="text-destructive">Chưa có SĐT</span>,
+              <span key="addr">{o.recipient_address || "—"}</span>,
               lineProducts.length === 0 ? (
                 <span className="text-destructive">Chưa có sản phẩm</span>
               ) : (
@@ -248,7 +266,14 @@ export default async function Page({
               ),
               vnd(o.total_amount),
               vndate(o.expected_delivery_at),
-              vntime(o.created_at),
+              o.shipping_unit ? (
+                <span key="vc" className="rounded bg-muted px-1.5 py-0.5 text-xs font-medium">
+                  {SHIPPING_LABEL[o.shipping_unit] ?? o.shipping_unit}
+                </span>
+              ) : (
+                "—"
+              ),
+              vndate(o.handover_deadline_at),
               vntime(o.updated_at),
               <StatusSelect
                 key="s"

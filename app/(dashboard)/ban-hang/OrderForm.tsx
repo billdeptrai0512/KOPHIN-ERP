@@ -383,6 +383,18 @@ function PaymentPanel({
   return (
     <Panel title="Thanh toán" divider="body">
       <div className="space-y-4">
+        <FieldRow label="Hình thức thanh toán">
+          <select
+            className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm"
+            value={draft.paymentMethod}
+            onChange={(e) => patch({ paymentMethod: e.target.value })}
+          >
+            <option value="">Chưa chọn</option>
+            <option value="cash">Tiền mặt</option>
+            <option value="bank_transfer">Chuyển khoản</option>
+            <option value="cod">COD</option>
+          </select>
+        </FieldRow>
         <FieldRow label="Tiền khách đưa">
           <MoneyInput value={draft.cashReceived} onChange={(v) => patch({ cashReceived: v })} />
         </FieldRow>
@@ -709,6 +721,9 @@ function ReceivingPanel({
       <div className="space-y-2">
         <FieldRow label="Dự kiến nhận hàng" wide>
           <Input type="date" value={draft.expectedDeliveryAt} onChange={(e) => patch({ expectedDeliveryAt: e.target.value })} />
+        </FieldRow>
+        <FieldRow label="Hạn bàn giao" wide>
+          <Input type="date" value={draft.handoverDeadlineAt} onChange={(e) => patch({ handoverDeadlineAt: e.target.value })} />
         </FieldRow>
         {/* Bỏ trống thì giao cho chính khách hàng — placeholder cho thấy giá trị
             sẽ dùng, khỏi bắt nhập lại tên/SĐT vừa gõ ở panel Khách hàng. */}

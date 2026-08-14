@@ -421,9 +421,6 @@ export function CustomerDetailDialog({
                 <InfoRow label="Tên khách hàng">
                   <Input name="name" required defaultValue={customer.name} />
                 </InfoRow>
-                <InfoRow label="CCCD">
-                  <Input name="cccd" defaultValue={customer.cccd ?? ""} placeholder="Nhập CCCD" />
-                </InfoRow>
                 <InfoRow label="Ngày sinh">
                   <Input name="birthday" type="date" defaultValue={customer.birthday ?? ""} />
                 </InfoRow>

@@ -1,5 +1,8 @@
 import { clsx, type ClassValue } from "clsx"
 import { twMerge } from "tailwind-merge"
+import type { createClient } from "@/lib/supabase/server"
+
+type Db = Awaited<ReturnType<typeof createClient>>;
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
@@ -32,10 +35,19 @@ export function isoToVnLocal(iso: string | null | undefined): string {
   return new Date(new Date(iso).getTime() + 7 * 3600_000).toISOString().slice(0, 16);
 }
 
-// ponytail: Date.now()%1000 + a random tail keeps same-millisecond concurrent
-// submits from colliding often enough to matter at this app's scale; move to
-// a DB sequence (see order_code_seq) if that ever isn't true.
+// Mã cũ, chỉ còn dùng làm phương án dự phòng — xem nextDocCode() bên dưới.
 export function genDocCode(prefix: string): string {
   const date = new Date().toISOString().slice(2, 10).replace(/-/g, "");
   return `${prefix}-${date}-${Date.now() % 1000}-${Math.floor(Math.random() * 100)}`;
+}
+
+// Mã tăng dần thật (khách feedback: ID chỉ cần tăng dần, không cần ngày-tháng
+// hay số ngẫu nhiên) — lấy qua RPC next_doc_code (một sequence Postgres mỗi
+// bảng, xem 0032_sequential_doc_codes.sql). RPC chưa tồn tại nếu migration đó
+// chưa được chạy tay (dự án không có quyền tự chạy migration) — rơi về
+// genDocCode cũ trong lúc chờ, để tạo phiếu không bao giờ vỡ giữa lúc code đã
+// deploy nhưng DB chưa migrate.
+export async function nextDocCode(db: Db, prefix: string, seq: string): Promise<string> {
+  const { data, error } = await db.rpc("next_doc_code", { p_prefix: prefix, p_seq: seq });
+  return !error && data ? (data as string) : genDocCode(prefix);
 }

@@ -14,13 +14,14 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Field, StaticField } from "@/components/dashboard/Field";
+import { Field } from "@/components/dashboard/Field";
 import { makeSubmitThen } from "@/components/dashboard/submitThen";
-import { vnd, num, vndatetime } from "@/lib/format";
+import { vnd, num } from "@/lib/format";
 import { isoToVnLocal } from "@/lib/utils";
 import { createMaterialReceiptDraft, confirmMaterialReceipt } from "./actions";
 
 type Supplier = { id: string; name: string };
+type Warehouse = { id: string; name: string };
 type PickItem = { key: string; material_id: string; material_variant_id: string | null; label: string; code: string; unit: string };
 type Line = { key: string; material_id: string; material_variant_id: string | null; name: string; code: string; unit: string; unit_cost: string; quantity: string; note: string };
 
@@ -28,12 +29,14 @@ type Line = { key: string; material_id: string; material_variant_id: string | nu
 // sửa, `children` là <tr> làm trigger.
 export function ReceiptFormDialog({
   suppliers,
+  warehouses,
   pickItems,
   doc,
   status,
   children,
 }: {
   suppliers: Supplier[];
+  warehouses: Warehouse[];
   pickItems: PickItem[];
   doc?: any;
   // Badge trạng thái do trang dựng sẵn (nhãn/màu nằm ở page.tsx) — mở phiếu ra
@@ -115,7 +118,20 @@ export function ReceiptFormDialog({
 
           <div className="space-y-4 overflow-y-auto border-r p-4">
             <h4 className="text-sm font-semibold">Thông tin</h4>
-            <StaticField label="Kho chứa hàng:" value="Kho nguyên liệu" />
+            <Field label="Kho chứa hàng:">
+              <Select name="warehouse_id" defaultValue={doc?.warehouse_id ?? warehouses[0]?.id}>
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Chọn kho" />
+                </SelectTrigger>
+                <SelectContent>
+                  {warehouses.map((w) => (
+                    <SelectItem key={w.id} value={w.id}>
+                      {w.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
             <Field label="Nhà cung cấp:">
               <Select name="supplier_id" defaultValue={doc?.supplier_id ?? undefined}>
                 <SelectTrigger className="w-full">
@@ -154,10 +170,9 @@ export function ReceiptFormDialog({
               </label>
             </div>
 
-            <StaticField
-              label="Ngày tạo phiếu:"
-              value={doc?.created_at ? vndatetime(new Date(doc.created_at)) : vndatetime()}
-            />
+            <Field label="Ngày tạo phiếu:">
+              <Input name="created_at" type="datetime-local" defaultValue={isoToVnLocal(doc?.created_at)} />
+            </Field>
             <Field label="Ngày về dự kiến:">
               <Input name="expected_at" type="datetime-local" defaultValue={isoToVnLocal(doc?.expected_at)} />
             </Field>

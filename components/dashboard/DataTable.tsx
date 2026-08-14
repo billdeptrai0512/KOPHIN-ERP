@@ -8,6 +8,8 @@ export function DataTable({
   stickyFirstColumn,
   footer,
   rowWrapper,
+  tableId,
+  columnKeys,
 }: {
   // ReactNode chứ không phải string: cột đầu có thể là ô tick "chọn tất cả".
   headers: React.ReactNode[];
@@ -21,6 +23,11 @@ export function DataTable({
   // <tr> đã dựng thay vì tự render lại bảng — trước đó chỗ nào cần dòng bấm
   // được đều phải chép tay lại thead/tbody.
   rowWrapper?: (row: React.ReactNode, index: number) => React.ReactNode;
+  // Cặp với <ColumnVisibilityMenu tableId=.../> để ẩn/hiện cột qua CSS — mỗi
+  // cột có `data-col` để menu tắt/bật bằng `#dt-<tableId> [data-col="x"]`,
+  // không cần DataTable tự quản lý state (nó là Server Component).
+  tableId?: string;
+  columnKeys?: string[];
 }) {
   const lastIndex = headers.length - 1;
   // Cột "Trạng thái" luôn ghim bên phải như Pancake — bật sẵn ở đây thay vì bắt
@@ -40,13 +47,14 @@ export function DataTable({
     );
 
   return (
-    <div className="overflow-x-auto rounded-xl border bg-card">
+    <div id={tableId && `dt-${tableId}`} className="overflow-x-auto rounded-xl border bg-card">
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b bg-muted text-left">
             {headers.map((h, i) => (
               <th
                 key={i}
+                data-col={columnKeys?.[i]}
                 className={cn(
                   "whitespace-nowrap px-4 py-2.5 font-medium",
                   pin(i, "bg-muted")
@@ -74,6 +82,7 @@ export function DataTable({
                 {r.map((c, j) => (
                   <td
                     key={j}
+                    data-col={columnKeys?.[j]}
                     className={cn(
                       "whitespace-nowrap px-4 py-2.5",
                       pin(j, rowWrapper ? "bg-card group-hover:bg-muted" : "bg-card")
@@ -93,6 +102,7 @@ export function DataTable({
               {footer.map((c, i) => (
                 <td
                   key={i}
+                  data-col={columnKeys?.[i]}
                   className={cn(
                     "whitespace-nowrap px-4 py-2.5",
                     pin(i, "bg-muted")

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { parseJsonArray, genDocCode, vnLocalToIso } from "@/lib/utils";
+import { parseJsonArray, nextDocCode, vnLocalToIso } from "@/lib/utils";
 
 const PATH = "/san-xuat/kiem-npl";
 
@@ -18,7 +18,7 @@ async function saveStocktake(formData: FormData, finalize: boolean) {
   // Dòng nào vào được phiếu là đã có số đếm (mặc định 0 lúc thêm ở modal), nên
   // không còn khái niệm "đếm dở" như trước — phiếu chốt là chốt cho đúng những
   // NPL người dùng đã chọn đưa vào.
-  const code = genDocCode("PK");
+  const code = await nextDocCode(supabase, "PK", "material_stocktakes_code_seq");
   const status = finalize ? "completed" : "in_progress";
 
   const {

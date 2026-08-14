@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { parseJsonArray, genDocCode } from "@/lib/utils";
+import { parseJsonArray, nextDocCode } from "@/lib/utils";
 import { reverseProductWarehouseDoc } from "@/lib/warehouse-cancel";
 
 const PATH = "/kho-hang/xuat-hang";
@@ -87,7 +87,7 @@ async function saveIssue(formData: FormData, confirmNow: boolean) {
   } else {
     const { data, error } = await supabase
       .from("product_issues")
-      .insert({ ...header, code: genDocCode("PXH"), created_by: user?.email ?? null })
+      .insert({ ...header, code: await nextDocCode(supabase, "PXH", "product_issues_code_seq"), created_by: user?.email ?? null })
       .select("id, code")
       .single();
     if (error) throw new Error(error.message);

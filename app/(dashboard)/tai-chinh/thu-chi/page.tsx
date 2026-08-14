@@ -17,21 +17,21 @@ const METHOD_LABEL: Record<string, string> = {
 };
 
 const STATUS_LABEL: Record<string, string> = {
-  nhap: "Nháp",
+  nhap: "Mới",
   hoan_thanh: "Hoàn thành",
-  da_huy: "Đã hủy",
-  da_xoa: "Đã xóa",
+  da_huy: "Huỷ phiếu",
+  da_xoa: "Xoá phiếu",
 };
 
-// "Đã thu"/"Đã chi" không phải trạng thái riêng mà là phiếu đã hoàn thành lọc
-// theo direction — xem 0023.
+// "Duyệt thu"/"Duyệt chi" không phải trạng thái riêng mà là phiếu đã hoàn
+// thành lọc theo direction — xem 0023.
 const TABS = [
   { slug: "all", label: "Tất cả" },
-  { slug: "nhap", label: "Nháp" },
-  { slug: "da_thu", label: "Đã thu" },
-  { slug: "da_chi", label: "Đã chi" },
-  { slug: "da_huy", label: "Đã hủy" },
-  { slug: "da_xoa", label: "Đã xóa" },
+  { slug: "nhap", label: "Mới" },
+  { slug: "da_thu", label: "Duyệt thu" },
+  { slug: "da_chi", label: "Duyệt chi" },
+  { slug: "da_huy", label: "Huỷ phiếu" },
+  { slug: "da_xoa", label: "Xoá phiếu" },
 ] as const;
 
 const UTILITY_ICONS = [RefreshCw, Calendar, LayoutGrid, Filter];
@@ -51,14 +51,14 @@ const HEADERS = [
 // Phiếu hoàn thành hiện thẳng "Đã thu"/"Đã chi" theo direction thay vì
 // "Hoàn thành" chung chung, giống cột Trạng thái của Pancake.
 const statusOptions = (direction: string): StatusOption[] => [
-  { slug: "nhap", label: "Nháp", cls: "bg-muted-foreground" },
+  { slug: "nhap", label: "Mới", cls: "bg-muted-foreground" },
   {
     slug: "hoan_thanh",
-    label: direction === "thu" ? "Đã thu" : "Đã chi",
+    label: direction === "thu" ? "Duyệt thu" : "Duyệt chi",
     cls: direction === "thu" ? "bg-secondary" : "bg-amber-500",
   },
-  { slug: "da_huy", label: "Đã hủy", cls: "bg-destructive" },
-  { slug: "da_xoa", label: "Đã xóa", cls: "bg-muted-foreground" },
+  { slug: "da_huy", label: "Huỷ phiếu", cls: "bg-destructive" },
+  { slug: "da_xoa", label: "Xoá phiếu", cls: "bg-muted-foreground" },
 ];
 
 const matchesTab = (p: any, slug: string) =>

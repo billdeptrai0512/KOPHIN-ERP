@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { parseJsonArray, genDocCode, vnLocalToIso } from "@/lib/utils";
+import { parseJsonArray, nextDocCode, vnLocalToIso } from "@/lib/utils";
 import { reverseMaterialWarehouseDoc } from "@/lib/warehouse-cancel";
 
 const PATH = "/san-xuat/nhap-npl";
@@ -28,11 +28,13 @@ async function saveReceipt(formData: FormData, confirmNow: boolean) {
 
   const header = {
     supplier_id: supplierId,
+    warehouse_id: String(formData.get("warehouse_id") ?? "").trim() || null,
     kind: String(formData.get("kind") ?? "dieu_chinh"),
     status: confirmNow ? "confirmed" : "draft",
     shipping_fee: Number(formData.get("shipping_fee")) || 0,
     discount: Number(formData.get("discount")) || 0,
     note: String(formData.get("note") ?? "").trim() || null,
+    created_at: vnLocalToIso(formData.get("created_at")) ?? new Date().toISOString(),
     expected_at: vnLocalToIso(formData.get("expected_at")),
     confirmed_at: confirmNow ? new Date().toISOString() : null,
   };
@@ -71,7 +73,7 @@ async function saveReceipt(formData: FormData, confirmNow: boolean) {
   } else {
     const { data, error } = await supabase
       .from("material_receipts")
-      .insert({ ...header, code: genDocCode("PN"), created_by: user?.email ?? null })
+      .insert({ ...header, code: await nextDocCode(supabase, "PN", "material_receipts_code_seq"), created_by: user?.email ?? null })
       .select("id, code")
       .single();
     if (error) throw new Error(error.message);

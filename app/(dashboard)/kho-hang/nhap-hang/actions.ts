@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { parseJsonArray, genDocCode, vnLocalToIso } from "@/lib/utils";
+import { parseJsonArray, nextDocCode, vnLocalToIso } from "@/lib/utils";
 import { reverseProductWarehouseDoc } from "@/lib/warehouse-cancel";
 
 const PATH = "/kho-hang/nhap-hang";
@@ -66,7 +66,7 @@ async function saveReceipt(formData: FormData, confirmNow: boolean) {
   } else {
     const { data, error } = await supabase
       .from("product_receipts")
-      .insert({ ...header, code: genDocCode("PNH"), created_by: user?.email ?? null })
+      .insert({ ...header, code: await nextDocCode(supabase, "PNH", "product_receipts_code_seq"), created_by: user?.email ?? null })
       .select("id, code")
       .single();
     if (error) throw new Error(error.message);

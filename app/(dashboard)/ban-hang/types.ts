@@ -38,6 +38,7 @@ export type Draft = {
 
   cashReceived: number;
   bankTransferAmount: number;
+  paymentMethod: string;
 
   noteInvoice: string;
   noteInternal: string;
@@ -58,6 +59,7 @@ export type Draft = {
   recipientPhone: string;
   recipientAddress: string;
   expectedDeliveryAt: string;
+  handoverDeadlineAt: string;
 
   shippingUnit: string;
   trackingCode: string;
@@ -82,6 +84,7 @@ export function emptyDraft(
     surcharge: 0,
     cashReceived: 0,
     bankTransferAmount: 0,
+    paymentMethod: "",
     noteInvoice: "",
     noteInternal: "",
     notePrint: "",
@@ -96,6 +99,7 @@ export function emptyDraft(
     recipientPhone: customer?.phone ?? "",
     recipientAddress: customer?.address ?? "",
     expectedDeliveryAt: "",
+    handoverDeadlineAt: "",
     shippingUnit: "",
     trackingCode: "",
     carrierFee: 0,
@@ -141,6 +145,7 @@ export function draftFromOrder(
     surcharge: Number(order.surcharge ?? 0),
     cashReceived: Number(order.cash_received ?? 0),
     bankTransferAmount: Number(order.bank_transfer_amount ?? 0),
+    paymentMethod: order.payment_method ?? "",
     noteInvoice: order.note_invoice ?? "",
     noteInternal: order.note_internal ?? "",
     notePrint: order.note_print ?? "",
@@ -155,6 +160,7 @@ export function draftFromOrder(
     recipientPhone: order.recipient_phone ?? "",
     recipientAddress: order.recipient_address ?? "",
     expectedDeliveryAt: order.expected_delivery_at ?? "",
+    handoverDeadlineAt: order.handover_deadline_at ?? "",
     shippingUnit: order.shipping_unit ?? "",
     trackingCode: order.tracking_code ?? "",
     carrierFee: Number(order.carrier_fee ?? 0),

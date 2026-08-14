@@ -209,7 +209,7 @@ export function PaymentFormDialog({
               </label>
             </div>
             <Button type="submit" variant="outline" formAction={(fd) => submitThen(recordPayment, fd)}>
-              {payment?.id ? "Lưu" : "Lưu nháp"}
+              {payment?.id ? "Lưu" : "Lưu (Mới)"}
             </Button>
             <Button
               type="submit"
@@ -218,7 +218,7 @@ export function PaymentFormDialog({
                 return submitThen(recordPayment, fd);
               }}
             >
-              Hoàn thành
+              {direction === "thu" ? "Duyệt thu" : "Duyệt chi"}
             </Button>
           </div>
         </form>

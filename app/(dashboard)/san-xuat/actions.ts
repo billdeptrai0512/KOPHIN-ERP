@@ -2,35 +2,43 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { parseJsonArray, genDocCode } from "@/lib/utils";
+import { parseJsonArray, nextDocCode } from "@/lib/utils";
 
-// ponytail: codes generated client-side of the DB (not a sequence), same
-// non-atomic ceiling as completeProductionOrder below — move to an RPC if
-// concurrent bulk creation collides on codes.
+// ponytail: non-atomic multi-step writes, same ceiling as
+// completeProductionOrder below — move to an RPC if concurrent bulk creation
+// becomes a real problem.
 export async function createProductionOrders(formData: FormData) {
   const supabase = await createClient();
   const lines = parseJsonArray(formData.get("lines"));
   if (!lines.length) throw new Error("Chưa chọn sản phẩm nào");
   const note = String(formData.get("note") ?? "").trim() || null;
+  const warehouseId = String(formData.get("warehouse_id") ?? "").trim() || null;
+  const materialWarehouseId = String(formData.get("material_warehouse_id") ?? "").trim() || null;
+  const workshopId = String(formData.get("workshop_id") ?? "").trim() || null;
+  const assignedStaffId = String(formData.get("assigned_staff_id") ?? "").trim() || null;
 
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const rows = lines.map((l: any) => {
+  const rows = await Promise.all(lines.map(async (l: any) => {
     const qty = Number(l.planned_qty);
     if (!qty || qty <= 0) throw new Error(`Số lượng sản xuất không hợp lệ cho ${l.name ?? "sản phẩm"}`);
     return {
-      code: genDocCode("LSX"),
+      code: await nextDocCode(supabase, "LSX", "production_orders_code_seq"),
       product_id: String(l.product_id),
       product_variant_id: l.product_variant_id || null,
       planned_qty: qty,
+      warehouse_id: warehouseId,
+      material_warehouse_id: materialWarehouseId,
+      workshop_id: workshopId,
+      assigned_staff_id: assignedStaffId,
       // Lệnh mới nằm ở tab "Mới" cho tới khi xưởng bắt đầu chạy.
       status: "draft",
       created_by: user?.email ?? null,
       note,
     };
-  });
+  }));
   const { error } = await supabase.from("production_orders").insert(rows);
   if (error) throw new Error(error.message);
 
