@@ -36,6 +36,16 @@ const optionsFor = (status: string) =>
       ? STATUS_OPTIONS.filter((o) => o.slug === "confirmed" || o.slug === "cancelled")
       : STATUS_OPTIONS.filter((o) => o.slug !== "confirmed");
 
+// Badge tĩnh dùng ở cả 3 chỗ: cột trạng thái tab "Theo mẫu mã" và prop
+// `status` truyền vào ReceiptFormDialog ở cả 2 tab.
+function receiptStatusBadge(status: string) {
+  return (
+    <Badge variant="outline" className={STATUS_CLASS[status] ?? "text-muted-foreground"}>
+      {STATUS_LABEL[status] ?? status}
+    </Badge>
+  );
+}
+
 const RECEIPT_KIND_LABEL: Record<string, string> = {
   phieu_chi: "Tạo phiếu chi",
   dieu_chinh: "Nhập điều chỉnh",
@@ -288,14 +298,7 @@ export default async function Page({
                 suppliers={suppliers.data ?? []}
                 pickItems={pickItems}
                 doc={{ ...receiptRows[i], lines: linesByReceipt.get(receiptRows[i].id) ?? [] }}
-                status={
-                  <Badge
-                    variant="outline"
-                    className={STATUS_CLASS[receiptRows[i].status] ?? "text-muted-foreground"}
-                  >
-                    {STATUS_LABEL[receiptRows[i].status] ?? receiptRows[i].status}
-                  </Badge>
-                }
+                status={receiptStatusBadge(receiptRows[i].status)}
               >
                 {row}
               </ReceiptFormDialog>
@@ -338,13 +341,7 @@ export default async function Page({
               remaining == null ? "—" : num(remaining),
               vnd(l.unit_cost),
               vntime(l.material_receipts.created_at),
-              <Badge
-                key="s"
-                variant="outline"
-                className={STATUS_CLASS[l.material_receipts.status] ?? "text-muted-foreground"}
-              >
-                {STATUS_LABEL[l.material_receipts.status] ?? l.material_receipts.status}
-              </Badge>,
+              <span key="s">{receiptStatusBadge(l.material_receipts.status)}</span>,
             ];
           })}
           rowWrapper={(row, i) => {
@@ -356,11 +353,7 @@ export default async function Page({
                 suppliers={suppliers.data ?? []}
                 pickItems={pickItems}
                 doc={{ ...r, lines: linesByReceipt.get(r.id) ?? [] }}
-                status={
-                  <Badge variant="outline" className={STATUS_CLASS[r.status] ?? "text-muted-foreground"}>
-                    {STATUS_LABEL[r.status] ?? r.status}
-                  </Badge>
-                }
+                status={receiptStatusBadge(r.status)}
               >
                 {row}
               </ReceiptFormDialog>

@@ -18,7 +18,8 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { createSupplier, updateSupplier } from "../actions";
+import { createSupplier } from "../actions";
+import { Field, StackedField } from "./Field";
 
 const BANKS = [
   "Vietcombank",
@@ -33,66 +34,29 @@ const BANKS = [
   "VietinBank",
 ];
 
-export type SupplierEdit = {
-  id: string;
-  code: string;
-  name: string;
-  phone: string;
-  type: string;
-  status: string;
-  description: string;
-  tags: string[];
-  image_url: string;
-  bank_name: string;
-  bank_account_holder: string;
-  bank_account_number: string;
-  address: string;
-};
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex items-center gap-3">
-      <Label className="w-36 shrink-0 text-sm text-muted-foreground">{label}:</Label>
-      <div className="flex-1">{children}</div>
-    </div>
-  );
-}
-
-function StackedField({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="space-y-1.5">
-      <Label className="text-sm text-muted-foreground">{label}</Label>
-      {children}
-    </div>
-  );
-}
-
-export function SupplierFormDialog({
-  supplier,
-  trigger,
-}: {
-  supplier?: SupplierEdit;
-  trigger?: React.ReactNode;
-}) {
+// Chỉ dùng để *tạo* nhà cung cấp. Sửa nhà cung cấp đã có nằm ở
+// SupplierDetailDialog — modal hồ sơ đầy đủ (có cả công nợ) mở khi bấm vào
+// dòng trong danh sách.
+export function SupplierFormDialog() {
   const [open, setOpen] = useState(false);
-  const [status, setStatus] = useState(supplier?.status ?? "active");
+  const [status, setStatus] = useState("active");
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>{trigger ?? <Button>Tạo nhà cung cấp</Button>}</DialogTrigger>
+      <DialogTrigger asChild>
+        <Button>Tạo nhà cung cấp</Button>
+      </DialogTrigger>
       <DialogContent className="max-h-[85vh] max-w-xl overflow-y-auto sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>{supplier ? "Sửa nhà cung cấp" : "Tạo nhà cung cấp"}</DialogTitle>
+          <DialogTitle>Tạo nhà cung cấp</DialogTitle>
         </DialogHeader>
         <form
           action={async (fd) => {
-            await (supplier ? updateSupplier : createSupplier)(fd);
+            await createSupplier(fd);
             setOpen(false);
           }}
           className="space-y-5"
         >
-          {supplier && <input type="hidden" name="id" value={supplier.id} />}
-
           <div className="space-y-1.5">
             <Label className="text-sm text-muted-foreground">Trạng thái</Label>
             <Select name="status" defaultValue={status} onValueChange={setStatus}>
@@ -115,16 +79,16 @@ export function SupplierFormDialog({
           <div className="space-y-3 rounded-xl border p-4">
             <h4 className="text-sm font-semibold">Thông tin</h4>
             <Field label="Mã nhà cung cấp">
-              <Input name="code" placeholder="Mã nhà cung cấp" defaultValue={supplier?.code} />
+              <Input name="code" placeholder="Mã nhà cung cấp" />
             </Field>
             <Field label="Tên nhà cung cấp">
-              <Input name="name" placeholder="Tên nhà cung cấp" required defaultValue={supplier?.name} />
+              <Input name="name" placeholder="Tên nhà cung cấp" required />
             </Field>
             <Field label="Số điện thoại">
-              <Input name="phone" placeholder="SĐT" defaultValue={supplier?.phone} />
+              <Input name="phone" placeholder="SĐT" />
             </Field>
             <Field label="Loại nhà cung cấp">
-              <Select name="type" defaultValue={supplier?.type ?? "san_pham"}>
+              <Select name="type" defaultValue="san_pham">
                 <SelectTrigger className="w-full">
                   <SelectValue />
                 </SelectTrigger>
@@ -135,23 +99,23 @@ export function SupplierFormDialog({
               </Select>
             </Field>
             <StackedField label="Mô tả">
-              <Textarea name="description" placeholder="Mô tả nhà cung cấp" defaultValue={supplier?.description} />
+              <Textarea name="description" placeholder="Mô tả nhà cung cấp" />
             </StackedField>
             <StackedField label="Hình ảnh (URL)">
               <div className="flex items-center gap-2">
-                <Thumb src={supplier?.image_url} alt={supplier?.name} />
-                <Input name="image_url" placeholder="https://..." defaultValue={supplier?.image_url} />
+                <Thumb />
+                <Input name="image_url" placeholder="https://..." />
               </div>
             </StackedField>
             <StackedField label="Thẻ">
-              <TagInput name="tags" placeholder="Thêm thẻ..." defaultValue={supplier?.tags} />
+              <TagInput name="tags" placeholder="Thêm thẻ..." />
             </StackedField>
           </div>
 
           <div className="space-y-3 rounded-xl border p-4">
             <h4 className="text-sm font-semibold">Thanh toán</h4>
             <Field label="Ngân hàng">
-              <Select name="bank_name" defaultValue={supplier?.bank_name || undefined}>
+              <Select name="bank_name">
                 <SelectTrigger className="w-full">
                   <SelectValue placeholder="Chọn ngân hàng" />
                 </SelectTrigger>
@@ -165,24 +129,16 @@ export function SupplierFormDialog({
               </Select>
             </Field>
             <Field label="Chủ tài khoản">
-              <Input
-                name="bank_account_holder"
-                placeholder="Chủ tài khoản"
-                defaultValue={supplier?.bank_account_holder}
-              />
+              <Input name="bank_account_holder" placeholder="Chủ tài khoản" />
             </Field>
             <Field label="Số tài khoản">
-              <Input
-                name="bank_account_number"
-                placeholder="Số tài khoản"
-                defaultValue={supplier?.bank_account_number}
-              />
+              <Input name="bank_account_number" placeholder="Số tài khoản" />
             </Field>
           </div>
 
           <div className="space-y-3 rounded-xl border p-4">
             <h4 className="text-sm font-semibold">Địa chỉ</h4>
-            <Input name="address" placeholder="Địa chỉ" defaultValue={supplier?.address} />
+            <Input name="address" placeholder="Địa chỉ" />
           </div>
 
           <DialogFooter>
@@ -191,7 +147,7 @@ export function SupplierFormDialog({
                 Hủy
               </Button>
             </DialogClose>
-            <Button type="submit">{supplier ? "Lưu" : "Tạo"}</Button>
+            <Button type="submit">Tạo</Button>
           </DialogFooter>
         </form>
       </DialogContent>

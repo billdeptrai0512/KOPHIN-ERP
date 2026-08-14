@@ -8,6 +8,7 @@ import { SearchBox } from "@/components/dashboard/SearchBox";
 import { cn } from "@/lib/utils";
 import { vnd } from "@/lib/format";
 import { SupplierFormDialog } from "./SupplierFormDialog";
+import { SupplierDetailDialog } from "./SupplierDetailDialog";
 
 const TYPE_LABEL: Record<string, string> = {
   san_pham: "Sản phẩm",
@@ -166,7 +167,7 @@ export default async function Page({
               </tr>
             )}
             {rows.map((s) => (
-              <SupplierFormDialog
+              <SupplierDetailDialog
                 key={s.id}
                 supplier={{
                   id: s.id,
@@ -183,26 +184,25 @@ export default async function Page({
                   bank_account_number: s.bank_account_number ?? "",
                   address: s.address ?? "",
                 }}
-                trigger={
-                  <tr className="cursor-pointer border-b last:border-0 hover:bg-muted/40">
-                    <td className="whitespace-nowrap px-4 py-2.5 font-medium text-primary">{s.name}</td>
-                    <td className="whitespace-nowrap px-4 py-2.5">{s.code ?? "—"}</td>
-                    <td className="whitespace-nowrap px-4 py-2.5">
-                      <Badge variant="outline" className="text-secondary">
-                        {TYPE_LABEL[s.type ?? "san_pham"] ?? s.type}
-                      </Badge>
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-2.5">{s.phone ?? "—"}</td>
-                    <td className="whitespace-nowrap px-4 py-2.5">{s.address ?? "—"}</td>
-                    <td className="whitespace-nowrap px-4 py-2.5">
-                      {(s.tags ?? []).length ? (s.tags as string[]).join(", ") : "—"}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-2.5">{s.description ?? "—"}</td>
-                    <td className="whitespace-nowrap px-4 py-2.5">{vnd(payableBySupplier.get(s.id) ?? 0)}</td>
-                    <td className="whitespace-nowrap px-4 py-2.5">{vnd(totalPurchase.get(s.id) ?? 0)}</td>
-                  </tr>
-                }
-              />
+              >
+                <tr className="cursor-pointer border-b last:border-0 hover:bg-muted/40">
+                  <td className="whitespace-nowrap px-4 py-2.5 font-medium text-primary">{s.name}</td>
+                  <td className="whitespace-nowrap px-4 py-2.5">{s.code ?? "—"}</td>
+                  <td className="whitespace-nowrap px-4 py-2.5">
+                    <Badge variant="outline" className="text-secondary">
+                      {TYPE_LABEL[s.type ?? "san_pham"] ?? s.type}
+                    </Badge>
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-2.5">{s.phone ?? "—"}</td>
+                  <td className="whitespace-nowrap px-4 py-2.5">{s.address ?? "—"}</td>
+                  <td className="whitespace-nowrap px-4 py-2.5">
+                    {(s.tags ?? []).length ? (s.tags as string[]).join(", ") : "—"}
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-2.5">{s.description ?? "—"}</td>
+                  <td className="whitespace-nowrap px-4 py-2.5">{vnd(payableBySupplier.get(s.id) ?? 0)}</td>
+                  <td className="whitespace-nowrap px-4 py-2.5">{vnd(totalPurchase.get(s.id) ?? 0)}</td>
+                </tr>
+              </SupplierDetailDialog>
             ))}
           </tbody>
         </table>

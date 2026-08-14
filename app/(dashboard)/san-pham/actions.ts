@@ -182,3 +182,78 @@ export async function updateSupplier(formData: FormData) {
   if (error) throw new Error(error.message);
   revalidatePath(SUPPLIER_PATH);
 }
+
+export type SupplierDetail = {
+  debts: {
+    code: string;
+    name: string;
+    kind: string;
+    total: number;
+    paid: number;
+    due_date: string | null;
+    status: string;
+  }[];
+  debtSummary: { receivable: number; payable: number; total: number };
+  payments: {
+    id: string;
+    code: string;
+    paid_at: string;
+    direction: string;
+    amount: number;
+    note: string | null;
+    debtCode: string;
+  }[];
+};
+
+// Modal hồ sơ nhà cung cấp tải công nợ lúc mở, giống getCustomerDetail bên
+// khách hàng — "Lịch sử công nợ" là các phiếu thu/chi đã nối vào công nợ của
+// nhà cung cấp này qua payments.debt_id (0027); payments chưa có supplier_id
+// riêng nên phải đi qua debts trước.
+export async function getSupplierDetail(id: string): Promise<SupplierDetail> {
+  const supabase = await createClient();
+
+  const { data: debts } = await supabase
+    .from("debts")
+    .select("*")
+    .eq("supplier_id", id)
+    .order("created_at", { ascending: false });
+
+  const debtIds = (debts ?? []).map((d) => d.id);
+  const { data: payments } = debtIds.length
+    ? await supabase
+        .from("payments")
+        .select("id, code, paid_at, direction, amount, note, debts(code)")
+        .in("debt_id", debtIds)
+        .order("paid_at", { ascending: false })
+    : { data: [] };
+
+  const active = (debts ?? []).filter((d) => d.status !== "da_huy");
+  const sumOutstanding = (kind: string) =>
+    active
+      .filter((d) => d.kind === kind)
+      .reduce((s, d) => s + Number(d.total_amount) - Number(d.paid_amount), 0);
+  const receivable = sumOutstanding("phai_thu");
+  const payable = sumOutstanding("phai_tra");
+
+  return {
+    debts: (debts ?? []).map((d) => ({
+      code: d.code,
+      name: d.name,
+      kind: d.kind,
+      total: Number(d.total_amount),
+      paid: Number(d.paid_amount),
+      due_date: d.due_date,
+      status: d.status,
+    })),
+    debtSummary: { receivable, payable, total: receivable + payable },
+    payments: (payments ?? []).map((p: any) => ({
+      id: p.id,
+      code: p.code,
+      paid_at: p.paid_at,
+      direction: p.direction,
+      amount: Number(p.amount),
+      note: p.note,
+      debtCode: p.debts?.code ?? "—",
+    })),
+  };
+}
