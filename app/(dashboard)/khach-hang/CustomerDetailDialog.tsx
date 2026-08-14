@@ -618,11 +618,12 @@ export function CustomerDetailDialog({
                     />
                     <div className="flex flex-wrap gap-x-6 text-sm text-muted-foreground">
                       <span>
-                        Đã mua (đơn xác nhận):{" "}
+                        Tổng công nợ:{" "}
                         <span className="font-medium text-foreground">{vnd(detail.debtSummary.ordered)}</span>
                       </span>
                       <span>
-                        Đã thu: <span className="font-medium text-foreground">{vnd(detail.debtSummary.paid)}</span>
+                        Đã thanh toán:{" "}
+                        <span className="font-medium text-foreground">{vnd(detail.debtSummary.paid)}</span>
                       </span>
                       <span>
                         Còn nợ:{" "}

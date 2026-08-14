@@ -239,12 +239,14 @@ export async function getCustomerDetail(id: string): Promise<CustomerDetail> {
   const customer = customerRes.data;
   const orders = orderRes.data ?? [];
 
-  const confirmed = orders
-    .filter((o: any) => o.status === "confirmed")
-    .reduce((s: number, o: any) => s + Number(o.total_amount), 0);
-  const paid = (paymentRes.data ?? [])
-    .filter((p: any) => p.direction === "thu")
-    .reduce((s: number, p: any) => s + Number(p.amount), 0);
+  // Công nợ tính thẳng từ bảng debts (chỉ "phải thu", trừ phiếu đã huỷ) — cùng
+  // nguồn với dòng chi tiết bên trên và với cột "Công nợ" ở trang danh sách,
+  // để không lệch nhau như lúc còn tính riêng theo đơn hàng đã xác nhận.
+  const receivables = (debtRes.data ?? []).filter(
+    (d: any) => d.kind === "phai_thu" && d.status !== "da_huy"
+  );
+  const ordered = receivables.reduce((s: number, d: any) => s + Number(d.total_amount), 0);
+  const paid = receivables.reduce((s: number, d: any) => s + Number(d.paid_amount), 0);
 
   return {
     orders: orders.map((o: any) => ({
@@ -264,7 +266,7 @@ export async function getCustomerDetail(id: string): Promise<CustomerDetail> {
       paid: Number(d.paid_amount),
       due_date: d.due_date,
     })),
-    debtSummary: { ordered: confirmed, paid, balance: confirmed - paid },
+    debtSummary: { ordered, paid, balance: ordered - paid },
     payments: (paymentRes.data ?? []).map((p: any) => ({
       id: p.id,
       code: p.code,
