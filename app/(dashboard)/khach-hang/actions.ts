@@ -18,7 +18,17 @@ function customerValues(formData: FormData) {
   };
 
   set("name", String(formData.get("name") ?? "").trim());
-  for (const key of ["phone", "email", "address", "cccd", "level", "gender"]) {
+  for (const key of [
+    "phone",
+    "email",
+    "address",
+    "cccd",
+    "level",
+    "gender",
+    "invoice_company_name",
+    "invoice_tax_code",
+    "invoice_address",
+  ]) {
     set(key, trimmed(key));
   }
   set("customer_type", String(formData.get("customer_type") || "ban_le"));

@@ -483,6 +483,32 @@ export function CustomerDetailDialog({
                 placeholder="Facebook, Zalo, Giới thiệu…"
               />
             </Panel>
+
+            <Panel title="Thông tin xuất hóa đơn" divider="header">
+              <InfoGrid>
+                <InfoRow label="Tên đơn vị / công ty">
+                  <Input
+                    name="invoice_company_name"
+                    defaultValue={customer.invoice_company_name ?? ""}
+                    placeholder="Tên xuất trên hóa đơn"
+                  />
+                </InfoRow>
+                <InfoRow label="Mã số thuế">
+                  <Input
+                    name="invoice_tax_code"
+                    defaultValue={customer.invoice_tax_code ?? ""}
+                    placeholder="Nhập mã số thuế"
+                  />
+                </InfoRow>
+                <InfoRow label="Địa chỉ xuất hóa đơn">
+                  <Input
+                    name="invoice_address"
+                    defaultValue={customer.invoice_address ?? ""}
+                    placeholder="Có thể khác địa chỉ giao hàng"
+                  />
+                </InfoRow>
+              </InfoGrid>
+            </Panel>
           </div>
 
           <div className="space-y-4">

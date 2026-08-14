@@ -7,24 +7,39 @@ import { num, vnd, vntime } from "@/lib/format";
 import { buildMaterialPicks } from "@/lib/material-picks";
 import { RECEIPT_STATUS_LABEL as STATUS_LABEL } from "@/lib/receiptStatus";
 import { ExportButton } from "@/components/dashboard/ExportButton";
-import { DocDetailDialog } from "@/components/dashboard/DocDetailDialog";
+import { StatusSelect, type StatusOption } from "@/components/dashboard/StatusSelect";
 import { ReceiptFormDialog } from "./ReceiptFormDialog";
+import { setMaterialReceiptStatus } from "./actions";
+
+const STATUS_CLASS: Record<string, string> = {
+  draft: "text-muted-foreground",
+  approved: "text-primary",
+  partial: "text-amber-600",
+  confirmed: "text-secondary",
+  cancelled: "text-destructive",
+};
+
+// Nút trạng thái đặc màu ngay trên dòng, như bên kho-hang/nhap-hang. Chỉ hiện
+// những trạng thái đi tới được: 'confirmed' phải chốt từ modal (mới sinh lô),
+// phiếu đã nhập kho chỉ còn đường huỷ, phiếu đã huỷ thì hết đường.
+const STATUS_OPTIONS: StatusOption[] = [
+  { slug: "draft", label: "Mới", cls: "bg-muted-foreground" },
+  { slug: "approved", label: "Đã xác nhận", cls: "bg-primary" },
+  { slug: "partial", label: "Nhập một phần", cls: "bg-amber-500" },
+  { slug: "confirmed", label: "Đã nhập hàng", cls: "bg-secondary" },
+  { slug: "cancelled", label: "Đã huỷ", cls: "bg-destructive" },
+];
+const optionsFor = (status: string) =>
+  status === "cancelled"
+    ? STATUS_OPTIONS.filter((o) => o.slug === "cancelled")
+    : status === "confirmed"
+      ? STATUS_OPTIONS.filter((o) => o.slug === "confirmed" || o.slug === "cancelled")
+      : STATUS_OPTIONS.filter((o) => o.slug !== "confirmed");
 
 const RECEIPT_KIND_LABEL: Record<string, string> = {
   phieu_chi: "Tạo phiếu chi",
   dieu_chinh: "Nhập điều chỉnh",
 };
-
-const RECEIPT_LINE_HEADERS = [
-  "Mã mẫu / Thuộc tính",
-  "Nguyên phụ liệu",
-  "Đơn vị",
-  "Ghi chú",
-  "Giá nhập",
-  "Số lượng",
-  "Còn trong kho",
-  "Thành tiền",
-];
 
 const TABS = [
   { key: "phieu", label: "Theo phiếu nhập" },
@@ -89,7 +104,7 @@ export default async function Page({
     supabase
       .from("material_receipt_lines")
       .select(
-        "id, receipt_id, lot_code, quantity, unit_cost, note, materials(code, name, unit), material_variants(code), material_receipts(code, status, created_at)"
+        "id, receipt_id, material_id, material_variant_id, lot_code, quantity, unit_cost, note, materials(code, name, unit), material_variants(code), material_receipts(code, status, created_at)"
       ),
     supabase.from("material_lots").select("lot_code, quantity_remaining"),
   ]);
@@ -148,6 +163,10 @@ export default async function Page({
     arr.push(l);
     linesByReceipt.set(l.receipt_id, arr);
   }
+
+  // Tab "Theo mẫu mã" cũng mở đúng phiếu chứa dòng đó, nên phải tra được phiếu
+  // từ id — receiptRows đã lọc theo trạng thái nên không dùng lại được.
+  const receiptById = new Map((allReceipts as any[]).map((r) => [r.id, r]));
 
   // Tab "Theo mẫu mã": mỗi dòng phiếu nhập là 1 dòng.
   const lineRows = (lines.data ?? [])
@@ -246,7 +265,7 @@ export default async function Page({
               "Kho nguyên liệu",
               r.note || "—",
               r.suppliers?.name ?? "—",
-              "—",
+              RECEIPT_KIND_LABEL[r.kind] ?? r.kind ?? "—",
               num(r.qty),
               num(r.remaining),
               vnd(r.money),
@@ -255,71 +274,32 @@ export default async function Page({
               r.debt_status || "—",
               r.debt_code || "—",
               vntime(r.updated_at),
-              <Badge
+              <StatusSelect
                 key="s"
-                variant="outline"
-                className={r.status === "confirmed" ? "text-secondary" : "text-muted-foreground"}
-              >
-                {STATUS_LABEL[r.status] ?? r.status}
-              </Badge>,
+                value={r.status}
+                options={optionsFor(r.status)}
+                action={setMaterialReceiptStatus.bind(null, r.id)}
+                disabled={r.status === "cancelled"}
+              />,
             ])}
-            rowWrapper={(row, i) => {
-              const r: any = receiptRows[i];
-              const docLines = linesByReceipt.get(r.id) ?? [];
-              return (
-                <DocDetailDialog
-                  key={r.id}
-                  title="Thông tin chi tiết phiếu nhập"
-                  code={r.code}
-                  status={
-                    <Badge variant="outline" className={r.status === "confirmed" ? "text-secondary" : "text-muted-foreground"}>
-                      {STATUS_LABEL[r.status] ?? r.status}
-                    </Badge>
-                  }
-                  info={[
-                    ["Kho chứa hàng:", "Kho nguyên liệu"],
-                    ["Nhà cung cấp:", r.suppliers?.name],
-                    ["Loại phiếu:", RECEIPT_KIND_LABEL[r.kind] ?? r.kind],
-                    ["Người tạo:", r.created_by],
-                    ["Ngày tạo phiếu:", vntime(r.created_at)],
-                    ["Ngày về dự kiến:", r.expected_at ? vntime(r.expected_at) : null],
-                    ["Phí vận chuyển:", vnd(r.shipping_fee)],
-                    ["Chiết khấu:", vnd(r.discount)],
-                    ["Công nợ:", r.debt_code],
-                    ["Ghi chú:", r.note],
-                  ]}
-                  headers={RECEIPT_LINE_HEADERS}
-                  alignRight={[4, 5, 6, 7]}
-                  rows={docLines.map((l: any) => [
-                    <span key="c" className="font-medium text-primary">
-                      {l.material_variants?.code ?? l.materials?.code ?? "—"}
-                    </span>,
-                    l.materials?.name ?? "—",
-                    <span key="u" className="text-muted-foreground">
-                      {l.materials?.unit ?? "—"}
-                    </span>,
-                    l.note || "—",
-                    vnd(l.unit_cost),
-                    num(l.quantity),
-                    num(remainingByLot.get(l.lot_code) ?? 0),
-                    <span key="t" className="font-medium">
-                      {vnd(Number(l.quantity) * Number(l.unit_cost ?? 0))}
-                    </span>,
-                  ])}
-                  summary={
-                    <>
-                      <span className="flex gap-4 text-muted-foreground">
-                        <span>SL sản phẩm: {docLines.length}</span>
-                        <span>Tổng số lượng: {num(r.qty)}</span>
-                      </span>
-                      <span className="font-medium">Tổng tiền nhập: {vnd(r.money)}</span>
-                    </>
-                  }
-                >
-                  {row}
-                </DocDetailDialog>
-              );
-            }}
+            rowWrapper={(row, i) => (
+              <ReceiptFormDialog
+                key={receiptRows[i].id}
+                suppliers={suppliers.data ?? []}
+                pickItems={pickItems}
+                doc={{ ...receiptRows[i], lines: linesByReceipt.get(receiptRows[i].id) ?? [] }}
+                status={
+                  <Badge
+                    variant="outline"
+                    className={STATUS_CLASS[receiptRows[i].status] ?? "text-muted-foreground"}
+                  >
+                    {STATUS_LABEL[receiptRows[i].status] ?? receiptRows[i].status}
+                  </Badge>
+                }
+              >
+                {row}
+              </ReceiptFormDialog>
+            )}
             footer={[
               "Tổng",
               "",
@@ -361,12 +341,31 @@ export default async function Page({
               <Badge
                 key="s"
                 variant="outline"
-                className={l.material_receipts.status === "confirmed" ? "text-secondary" : "text-muted-foreground"}
+                className={STATUS_CLASS[l.material_receipts.status] ?? "text-muted-foreground"}
               >
                 {STATUS_LABEL[l.material_receipts.status] ?? l.material_receipts.status}
               </Badge>,
             ];
           })}
+          rowWrapper={(row, i) => {
+            const r: any = receiptById.get(lineRows[i].receipt_id);
+            if (!r) return row;
+            return (
+              <ReceiptFormDialog
+                key={lineRows[i].id}
+                suppliers={suppliers.data ?? []}
+                pickItems={pickItems}
+                doc={{ ...r, lines: linesByReceipt.get(r.id) ?? [] }}
+                status={
+                  <Badge variant="outline" className={STATUS_CLASS[r.status] ?? "text-muted-foreground"}>
+                    {STATUS_LABEL[r.status] ?? r.status}
+                  </Badge>
+                }
+              >
+                {row}
+              </ReceiptFormDialog>
+            );
+          }}
           footer={[
             "Tổng",
             "",

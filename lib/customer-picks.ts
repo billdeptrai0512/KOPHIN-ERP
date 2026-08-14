@@ -29,6 +29,9 @@ export type CustomerRecord = {
   tags: string[] | null;
   sources: string[] | null;
   created_by: string | null;
+  invoice_company_name: string | null;
+  invoice_tax_code: string | null;
+  invoice_address: string | null;
 };
 
 type OrderRow = {

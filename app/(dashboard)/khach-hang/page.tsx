@@ -27,6 +27,7 @@ const HEADERS = [
   "Số đơn",
   "Đã nhận",
   "Số tiền đã chi",
+  "Công nợ",
   "Lần mua cuối",
   "Nhân viên tạo",
   "Đơn hoàn",
@@ -41,14 +42,24 @@ export default async function Page({
   const { type: typeFilter = "all", q = "", customer: openId = "" } = await searchParams;
   const supabase = await createClient();
 
-  const [customers, orders, staffRes] = await Promise.all([
+  const [customers, orders, staffRes, debtsRes] = await Promise.all([
     supabase.from("customers").select("*").order("created_at", { ascending: false }),
     supabase.from("orders").select("customer_id, status, total_amount, order_date"),
     supabase.from("v_staff").select("id, email").order("email"),
+    // Công nợ phải thu chưa tất toán — cùng cách tính với "Nợ cần trả hiện
+    // tại" bên /san-pham/nha-cung-cap, đổi phía nhà cung cấp thành khách hàng.
+    supabase.from("debts").select("customer_id, total_amount, paid_amount, status").eq("kind", "phai_thu"),
   ]);
 
   const staff = staffRes.data ?? [];
   const staffEmail = new Map(staff.map((s) => [s.id, s.email]));
+
+  const receivableByCustomer = new Map<string, number>();
+  for (const d of debtsRes.data ?? []) {
+    if (!d.customer_id || d.status === "da_huy") continue;
+    const outstanding = Number(d.total_amount ?? 0) - Number(d.paid_amount ?? 0);
+    receivableByCustomer.set(d.customer_id, (receivableByCustomer.get(d.customer_id) ?? 0) + outstanding);
+  }
 
   // Gộp đơn theo khách: dùng chung bộ đếm với thẻ khách trong form bán hàng
   // (buildCustomerPicks) để hai màn không đếm lệch nhau.
@@ -104,6 +115,7 @@ export default async function Page({
               c.agg.orders,
               c.agg.success,
               c.agg.spentAll,
+              receivableByCustomer.get(c.id) ?? 0,
               vndate(c.agg.lastOrderDate),
               c.created_by ?? "",
               "",
@@ -146,6 +158,9 @@ export default async function Page({
           num(c.agg.orders),
           num(c.agg.success),
           vnd(c.agg.spentAll),
+          <span key="debt" className={receivableByCustomer.get(c.id) ? "text-destructive" : undefined}>
+            {vnd(receivableByCustomer.get(c.id) ?? 0)}
+          </span>,
           vndate(c.agg.lastOrderDate),
           c.created_by ?? "—",
           "—",
@@ -153,6 +168,13 @@ export default async function Page({
         ])}
         empty="Chưa có khách hàng"
       />
+
+      <div className="rounded-xl border bg-card px-4 py-2.5 text-sm text-muted-foreground">
+        Tổng công nợ:{" "}
+        <span className="font-medium text-foreground">
+          {vnd(rows.reduce((sum: number, c: any) => sum + (receivableByCustomer.get(c.id) ?? 0), 0))}
+        </span>
+      </div>
     </div>
   );
 }
