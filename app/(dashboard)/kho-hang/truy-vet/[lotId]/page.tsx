@@ -61,7 +61,7 @@ export default async function Page({ params }: { params: Promise<{ lotId: string
         <DataTable
           headers={["Mã đơn", "Khách hàng", "SL", "Đơn giá", "Thành tiền", "Ngày"]}
           rows={(downstream.data ?? []).map((d: any) => [
-            <Link key="c" href={`/don-hang/${d.order_id}`} className="font-medium text-primary hover:underline">
+            <Link key="c" href={`/don-hang?order=${d.order_id}`} className="font-medium text-primary hover:underline">
               {d.order_code}
             </Link>,
             d.customer_name,

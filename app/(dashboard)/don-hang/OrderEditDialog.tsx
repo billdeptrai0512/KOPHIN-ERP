@@ -27,6 +27,7 @@ export function OrderEditDialog({
   products,
   staff,
   customers,
+  defaultOpen,
   children,
 }: {
   order: Record<string, any>;
@@ -34,10 +35,13 @@ export function OrderEditDialog({
   products: OrderProduct[];
   staff: StaffOption[];
   customers: CustomerPick[];
+  // Trang chi tiết /don-hang/[id] cũ đã bị xoá — chỗ nào từng link tới đó (Tổng
+  // quan, truy vết lô) giờ trỏ /don-hang?order=<id>, dòng khớp id bung sẵn modal.
+  defaultOpen?: boolean;
   children: React.ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const [open, setOpen] = useState(!!defaultOpen);
+  const [draft, setDraft] = useState<Draft | null>(defaultOpen ? draftFromOrder(order, items) : null);
 
   // Dựng draft lúc mở, và dựng lại mỗi lần mở để bỏ các sửa đổi dở dang của
   // lần trước nếu người dùng đóng modal mà không lưu.

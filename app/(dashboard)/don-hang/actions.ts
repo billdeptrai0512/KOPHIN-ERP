@@ -13,7 +13,6 @@ export async function cancelOrder(orderId: string) {
   const { error } = await supabase.rpc("cancel_order", { p_order_id: orderId });
   if (error) throw new Error(error.message);
 
-  revalidatePath(`/don-hang/${orderId}`);
   revalidatePath("/don-hang");
   revalidatePath("/khach-hang");
 }
@@ -40,8 +39,18 @@ export async function updateOrderStatus(orderId: string, status: string) {
   const { error } = await supabase.from("orders").update({ status }).eq("id", orderId);
   if (error) throw new Error(error.message);
 
-  revalidatePath(`/don-hang/${orderId}`);
   revalidatePath("/don-hang");
+}
+
+// Ô trạng thái ngay trên dòng ở /don-hang (StatusSelect) — gom updateOrderStatus
+// và cancelOrder lại sau một chữ ký duy nhất vì component đó chỉ biết gọi
+// action(status), không phân biệt "huỷ" khỏi mọi trạng thái khác.
+export async function setOrderStatus(orderId: string, status: string) {
+  if (status === "cancelled") {
+    await cancelOrder(orderId);
+    return;
+  }
+  await updateOrderStatus(orderId, status);
 }
 
 // "Cập nhật nhanh" của thanh chọn nhiều dòng. Cùng hai chốt chặn như
@@ -60,8 +69,7 @@ export async function bulkUpdateOrderStatus(ids: string[], status: string) {
     .neq("status", "cancelled");
   if (error) throw new Error(error.message);
 
-  // "layout" để các trang /don-hang/[id] đang cache cũng bị làm mới theo.
-  revalidatePath("/don-hang", "layout");
+  revalidatePath("/don-hang");
 }
 
 // Sửa đơn (kể cả dòng hàng). Cũng chạy trong 1 transaction như lúc tạo đơn —
@@ -76,7 +84,6 @@ export async function updateOrder(orderId: string, payload: SaveOrderPayload) {
   });
   if (error) throw new Error(error.message);
 
-  revalidatePath(`/don-hang/${orderId}`);
   revalidatePath("/don-hang");
   revalidatePath("/khach-hang");
   revalidatePath("/kho-hang/xuat-nhap-kho");

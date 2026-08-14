@@ -13,7 +13,7 @@ import {
 import { createClient } from "@/lib/supabase/server";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/dashboard/DataTable";
-import { StatusBadge } from "@/components/dashboard/StatusBadge";
+import { StatusSelect, type StatusOption } from "@/components/dashboard/StatusSelect";
 import { ExportButton } from "@/components/dashboard/ExportButton";
 import { SearchBox } from "@/components/dashboard/SearchBox";
 import { ALL_ORDER_STATUSES, ORDER_STATUSES, SHIPPING_LABEL, countOrdersByStatus } from "@/lib/orderStatus";
@@ -24,9 +24,23 @@ import { FilterPills, pillHref } from "@/components/dashboard/FilterPills";
 import { BulkSelect, BulkBar, BulkCheckAll, BulkCheckbox } from "@/components/dashboard/BulkSelect";
 import { vnd, vndate, vntime } from "@/lib/format";
 import { OrderEditDialog } from "./OrderEditDialog";
-import { bulkUpdateOrderStatus } from "./actions";
+import { bulkUpdateOrderStatus, setOrderStatus } from "./actions";
 
 const UTILITY_ICONS = [RefreshCw, Calendar, LayoutGrid, List, ArrowUpDown, Filter, Save, Trash2];
+
+// Nút đặc màu theo trạng thái ngay trên dòng, đổi được tại chỗ (kiểu Pancake) —
+// "cancelled" luôn có mặt để huỷ đơn từ dòng, thay cho nút Huỷ ở trang chi
+// tiết cũ (đã xoá); đơn đã huỷ thì khoá hẳn (StatusSelect disabled).
+const ORDER_STATUS_OPTIONS: StatusOption[] = [
+  { slug: "new", label: "Mới", cls: "bg-muted-foreground" },
+  { slug: "pending", label: "Chờ hàng", cls: "bg-muted-foreground" },
+  { slug: "priority", label: "Ưu tiên xuất đơn", cls: "bg-accent" },
+  { slug: "confirmed", label: "Xác nhận đơn hàng", cls: "bg-secondary" },
+  { slug: "packing", label: "Đang đóng hàng", cls: "bg-primary" },
+  { slug: "awaiting_shipment", label: "Chờ chuyển hàng", cls: "bg-primary" },
+  { slug: "shipped", label: "Gửi hàng đi", cls: "bg-secondary" },
+  { slug: "cancelled", label: "Đã huỷ", cls: "bg-destructive" },
+];
 
 const ORDER_HEADERS = [
   "ID",
@@ -45,9 +59,9 @@ const ORDER_HEADERS = [
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; q?: string }>;
+  searchParams: Promise<{ status?: string; q?: string; order?: string }>;
 }) {
-  const { status: statusFilter = "all", q = "" } = await searchParams;
+  const { status: statusFilter = "all", q = "", order: openId = "" } = await searchParams;
   const supabase = await createClient();
 
   // products/lots/staff phục vụ modal sửa đơn (mở lại form bán hàng ngay trên
@@ -192,6 +206,7 @@ export default async function Page({
               products={products}
               staff={staff}
               customers={customerPicks}
+              defaultOpen={rowsWithProducts[i].o.id === openId}
             >
               {row}
             </OrderEditDialog>
@@ -235,7 +250,13 @@ export default async function Page({
               vndate(o.expected_delivery_at),
               vntime(o.created_at),
               vntime(o.updated_at),
-              <StatusBadge key="s" status={o.status} />,
+              <StatusSelect
+                key="s"
+                value={o.status}
+                options={ORDER_STATUS_OPTIONS}
+                action={setOrderStatus.bind(null, o.id)}
+                disabled={o.status === "cancelled"}
+              />,
             ];
           })}
           empty="Chưa có đơn hàng"

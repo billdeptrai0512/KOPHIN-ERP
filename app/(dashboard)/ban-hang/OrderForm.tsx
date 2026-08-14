@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import {
   Trash2,
   UploadCloud,
@@ -38,6 +39,7 @@ import { Panel } from "@/components/dashboard/Panel";
 import { Avatar } from "@/components/dashboard/Avatar";
 import { type CustomerPick } from "@/lib/customer-picks";
 import { CustomerDetailDialog } from "../khach-hang/CustomerDetailDialog";
+import { toast } from "@/lib/toast";
 import type { CartLine, Draft, OrderProduct, StaffOption } from "./types";
 import { saveOrder } from "./actions";
 import { updateOrder } from "../don-hang/actions";
@@ -75,6 +77,7 @@ export function OrderForm({
 }) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
 
   const patch = (p: Partial<Draft>) => onChange({ ...draft, ...p });
 
@@ -130,7 +133,11 @@ export function OrderForm({
           await updateOrder(orderId, { ...draft, status });
           onSaved?.();
         } else {
-          await saveOrder({ ...draft, status });
+          // Không còn trang chi tiết để redirect sang — báo bằng toast (kiểu
+          // Pancake) và về thẳng danh sách, nơi đơn vừa tạo đã nằm trên cùng.
+          const created = await saveOrder({ ...draft, status });
+          toast("Thành công", `Tạo đơn hàng thành công (${created.code})`);
+          router.push("/don-hang");
         }
       } catch (e) {
         setError(e instanceof Error ? e.message : "Có lỗi xảy ra");
@@ -170,7 +177,7 @@ export function OrderForm({
         pending={pending}
         onSave={save}
         embedded={!!orderId}
-        primaryStatus={(currentStatus as (typeof ORDER_STATUSES)[number]["slug"]) ?? "confirmed"}
+        primaryStatus={(currentStatus as (typeof ORDER_STATUSES)[number]["slug"]) ?? "new"}
       />
     </div>
   );

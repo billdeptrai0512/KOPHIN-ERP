@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { SaveOrderPayload } from "./types";
 
@@ -9,6 +8,9 @@ import type { SaveOrderPayload } from "./types";
 // create_sales_order Postgres function (0006_order_atomic_rpc.sql) so the whole write is one
 // transaction with row locks on product_lots — no TOCTOU window for two concurrent orders to
 // oversell the same lot, and no partial state if a later insert fails.
+//
+// Trả về {id, code} thay vì redirect thẳng sang trang chi tiết (đã xoá) — nơi
+// gọi tự quyết định báo thành công kiểu gì (toast) rồi điều hướng.
 export async function saveOrder(payload: SaveOrderPayload) {
   const supabase = await createClient();
 
@@ -17,5 +19,5 @@ export async function saveOrder(payload: SaveOrderPayload) {
 
   revalidatePath("/don-hang");
   revalidatePath("/khach-hang");
-  redirect(`/don-hang/${(data as { id: string; code: string }).id}`);
+  return data as { id: string; code: string };
 }

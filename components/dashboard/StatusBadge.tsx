@@ -10,6 +10,7 @@ const MAP: Record<string, { label: string; cls: string }> = {
   partial: { label: "Sản xuất một phần", cls: "bg-accent/15 text-accent" },
   completed: { label: "Hoàn thành", cls: "bg-secondary/15 text-secondary" },
   cancelled: { label: "Đã hủy", cls: "bg-destructive/10 text-destructive" },
+  new: { label: orderLabel("new"), cls: "bg-muted text-muted-foreground" },
   pending: { label: orderLabel("pending"), cls: "bg-muted text-muted-foreground" },
   priority: { label: orderLabel("priority"), cls: "bg-accent/15 text-accent" },
   confirmed: { label: orderLabel("confirmed"), cls: "bg-secondary/15 text-secondary" },

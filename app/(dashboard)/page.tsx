@@ -127,7 +127,7 @@ export default async function DashboardPage() {
               {recentOrders.map((o: any) => (
                 <Link
                   key={o.id}
-                  href={`/don-hang/${o.id}`}
+                  href={`/don-hang?order=${o.id}`}
                   className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 hover:bg-muted"
                 >
                   <span className="min-w-0 flex-1">

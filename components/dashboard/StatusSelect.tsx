@@ -3,6 +3,7 @@
 import { useTransition } from "react";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { toast } from "@/lib/toast";
 
 // slug trùng tên với Pill của FilterPills nên danh sách trạng thái của một
 // trang dùng thẳng được cho cả hai, khỏi map lại.
@@ -47,13 +48,11 @@ export function StatusSelect({
           // Đổi trạng thái có thể bị chối chính đáng (huỷ phiếu nhập mà hàng đã
           // bán mất một phần). Không bắt ở đây thì lỗi từ server action nổi lên
           // error boundary và sập cả trang vì một thao tác hỏng.
-          // ponytail: alert() vì cả app chưa có chỗ nào hiện thông báo — đổi
-          // sang toast khi dựng.
           startTransition(async () => {
             try {
               await action(next);
             } catch (err) {
-              window.alert(err instanceof Error ? err.message : "Không đổi được trạng thái");
+              toast("Không đổi được trạng thái", err instanceof Error ? err.message : undefined, "error");
             }
           });
         }}

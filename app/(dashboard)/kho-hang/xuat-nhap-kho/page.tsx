@@ -8,10 +8,9 @@ import { ExportButton } from "@/components/dashboard/ExportButton";
 
 const ACTION_LABEL: Record<string, string> = { in: "Nhập kho", out: "Xuất kho", adjust: "Điều chỉnh kho" };
 
-// Cột "Chi tiết" của Pancake dẫn về đúng phiếu đã làm kho biến động. Phiếu kho
-// không có trang riêng (mở bằng modal ngay trên danh sách), nên link về danh
-// sách đã lọc sẵn theo mã — bấm tiếp vào dòng là ra modal. Đơn hàng và lệnh sản
-// xuất thì có trang riêng, đi thẳng.
+// Cột "Chi tiết" của Pancake dẫn về đúng phiếu đã làm kho biến động. Không
+// phiếu nào có trang riêng nữa (mở bằng modal ngay trên danh sách của nó), nên
+// mọi route ở đây đều là danh sách + query để bấm tiếp vào dòng ra modal.
 const REF_ROUTE: Record<string, (id: string, code: string) => string> = {
   product_receipts: (_id, code) => `/kho-hang/nhap-hang?q=${encodeURIComponent(code)}`,
   product_issues: (_id, code) => `/kho-hang/xuat-hang?q=${encodeURIComponent(code)}`,
@@ -19,7 +18,7 @@ const REF_ROUTE: Record<string, (id: string, code: string) => string> = {
   material_receipts: () => `/san-xuat/nhap-npl`,
   material_issues: () => `/san-xuat/xuat-npl`,
   material_stocktakes: () => `/san-xuat/kiem-npl`,
-  orders: (id) => `/don-hang/${id}`,
+  orders: (id) => `/don-hang?order=${id}`,
   production_orders: (id) => `/san-xuat/${id}`,
 };
 
