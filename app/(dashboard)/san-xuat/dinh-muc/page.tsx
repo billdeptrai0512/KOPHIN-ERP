@@ -4,6 +4,7 @@ import { DataTable } from "@/components/dashboard/DataTable";
 import { num, vnd } from "@/lib/format";
 import { ExportButton } from "@/components/dashboard/ExportButton";
 import { DocDetailDialog } from "@/components/dashboard/DocDetailDialog";
+import { StopClick } from "@/components/dashboard/StopClick";
 import { deleteBomForProduct } from "./actions";
 import { BomFormDialog } from "./BomFormDialog";
 
@@ -165,16 +166,14 @@ export default async function Page() {
           vnd(r.cost),
           num(r.lines.length),
           num(r.totalQty),
-          // Cả dòng bấm được để mở modal chi tiết — chặn click nổi lên <tr>,
-          // không thì bấm Xoá là vừa xoá vừa mở modal.
-          <span key="d" onClick={(e) => e.stopPropagation()}>
+          <StopClick key="d">
             <form action={deleteBomForProduct}>
               <input type="hidden" name="product_id" value={r.product.id} />
               <button className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-destructive">
                 <Trash2 className="size-4" />
               </button>
             </form>
-          </span>,
+          </StopClick>,
         ])}
         empty="Chưa có định mức"
       />
