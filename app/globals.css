@@ -129,3 +129,59 @@
     @apply font-sans;
   }
 }
+
+/* ===== Mobile ===== Cố ý để ngoài @layer để thắng utility của Tailwind. */
+@media (max-width: 767px) {
+  /* Bảng danh sách: mỗi dòng thành một thẻ, nhãn lấy từ data-label. */
+  .mobile-cards {
+    border: 0;
+    background: transparent;
+  }
+  .mobile-cards :is(table, tbody, tfoot) {
+    display: block;
+  }
+  .mobile-cards thead {
+    display: none;
+  }
+  .mobile-cards tr {
+    display: flex;
+    flex-direction: column;
+    margin-bottom: 0.5rem;
+    padding-block: 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: 0.875rem;
+    background: var(--card);
+  }
+  .mobile-cards td {
+    position: static;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.25rem 1rem;
+    border: 0;
+    background: transparent;
+    text-align: right;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .mobile-cards td[data-label]::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    text-align: left;
+    color: var(--muted-foreground);
+  }
+  .mobile-cards td:is(:empty, [data-mobile="hide"]) {
+    display: none;
+  }
+
+  /* Thanh công cụ đầu trang: xuống dòng thay vì đẩy tràn ngang, và giấu các
+     nút giữ chỗ (chưa nối chức năng) cho đỡ chật. */
+  main > div > div.flex:not(.overflow-x-auto),
+  main > div > div.flex > div.flex:not(.overflow-x-auto) {
+    flex-wrap: wrap;
+  }
+  main > div > div.flex button:disabled:is([data-variant="outline"], :not([data-slot])) {
+    display: none;
+  }
+}

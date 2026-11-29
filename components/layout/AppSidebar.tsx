@@ -16,8 +16,6 @@ import {
   BarChart3,
   Settings,
   ChevronDown,
-  Menu,
-  X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -77,7 +75,7 @@ const NAV: NavItem[] = [
   { label: "Cấu hình", href: "/cau-hinh", icon: Settings },
 ];
 
-function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
+export function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
   const [open, setOpen] = useState<string | null>(() => {
     const parent = NAV.find((n) =>
@@ -87,7 +85,7 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   });
 
   return (
-    <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 py-2">
+    <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 py-2 max-md:[&_a]:py-3 max-md:[&_button]:py-3">
       {NAV.map((item) => {
         const Icon = item.icon;
         if (!item.children) {
@@ -173,36 +171,5 @@ export function AppSidebar() {
       <SidebarHeader />
       <NavLinks />
     </aside>
-  );
-}
-
-export function MobileSidebar() {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <button
-        className="rounded-lg p-2 hover:bg-muted md:hidden"
-        onClick={() => setOpen(true)}
-        aria-label="Mở menu"
-      >
-        <Menu className="h-5 w-5" />
-      </button>
-      {open && (
-        <div className="fixed inset-0 z-50 md:hidden">
-          <div className="absolute inset-0 bg-black/40" onClick={() => setOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 flex w-64 flex-col bg-sidebar shadow-xl">
-            <button
-              className="absolute right-2 top-2 rounded-lg p-2 hover:bg-muted"
-              onClick={() => setOpen(false)}
-              aria-label="Đóng menu"
-            >
-              <X className="h-5 w-5" />
-            </button>
-            <SidebarHeader />
-            <NavLinks onNavigate={() => setOpen(false)} />
-          </aside>
-        </div>
-      )}
-    </>
   );
 }

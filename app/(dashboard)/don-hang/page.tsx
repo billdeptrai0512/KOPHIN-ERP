@@ -222,6 +222,16 @@ export default async function Page({
         </BulkBar>
 
         <DataTable
+          mobileHide={[
+            "Hoá đơn",
+            "Hình thức thanh toán",
+            "Mã số thuế/CCCD",
+            "Địa chỉ nhận hàng",
+            "Dự kiến nhận hàng",
+            "Vận chuyển",
+            "Hạn bàn giao",
+            "Cập nhật TT",
+          ]}
           headers={[<BulkCheckAll key="all" ids={rowIds} />, ...ORDER_HEADERS]}
           rowWrapper={(row, i) => (
             <OrderEditDialog

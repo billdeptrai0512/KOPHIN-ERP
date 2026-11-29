@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { AlertTriangle, CheckCircle2, Factory, Package, Wallet } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import { MobileStats } from "./MobileStats";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { StatusBadge } from "@/components/dashboard/StatusBadge";
 import { ALL_ORDER_STATUSES } from "@/lib/orderStatus";
@@ -8,7 +9,12 @@ import { buildStockByProduct } from "@/lib/product-picks";
 import { cn } from "@/lib/utils";
 import { vnd, num, vndate } from "@/lib/format";
 
-export default async function DashboardPage() {
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ range?: string; m?: string }>;
+}) {
+  const { range, m } = await searchParams;
   const supabase = await createClient();
 
   const [orders, products, productLots, productionOrders, debt] = await Promise.all([
@@ -72,15 +78,21 @@ export default async function DashboardPage() {
   const recentOrders = allOrders.slice(0, 5);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3 md:space-y-6">
+      <div className="md:hidden">
+        <MobileStats range={range} metric={m} />
+      </div>
+
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          label="Doanh thu hôm nay"
-          value={vnd(todayRevenue)}
-          sub={`${todayOrderCount} đơn hôm nay · ${vnd(revenue)} tổng cộng`}
-          icon={<CheckCircle2 className="h-5 w-5" />}
-          iconClass="bg-secondary/10 text-secondary"
-        />
+        <div className="max-md:hidden">
+          <StatCard
+            label="Doanh thu hôm nay"
+            value={vnd(todayRevenue)}
+            sub={`${todayOrderCount} đơn hôm nay · ${vnd(revenue)} tổng cộng`}
+            icon={<CheckCircle2 className="h-5 w-5" />}
+            iconClass="bg-secondary/10 text-secondary"
+          />
+        </div>
         <StatCard
           label="Công nợ phải thu"
           value={vnd(totalDebt)}

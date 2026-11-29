@@ -142,6 +142,14 @@ export default async function Page({
       {/* ponytail: cột "Đơn hoàn" chưa có nguồn — orders.status dừng ở
           'shipped', chưa có luồng trả hàng (xem 0023). */}
       <DataTable
+        mobileHide={[
+          "Cấp độ khách hàng",
+          "Ngày sinh",
+          "Đã nhận",
+          "Nhân viên tạo",
+          "Đơn hoàn",
+          "Thời gian tạo",
+        ]}
         stickyFirstColumn
         tableId="khach-hang"
         columnKeys={COLUMN_KEYS}

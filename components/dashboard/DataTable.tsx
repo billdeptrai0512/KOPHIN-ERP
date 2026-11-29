@@ -10,6 +10,7 @@ export function DataTable({
   rowWrapper,
   tableId,
   columnKeys,
+  mobileHide,
 }: {
   // ReactNode chứ không phải string: cột đầu có thể là ô tick "chọn tất cả".
   headers: React.ReactNode[];
@@ -28,6 +29,8 @@ export function DataTable({
   // không cần DataTable tự quản lý state (nó là Server Component).
   tableId?: string;
   columnKeys?: string[];
+  // Dưới md mỗi dòng thành một thẻ; liệt kê tên cột phụ để thẻ không quá dài.
+  mobileHide?: string[];
 }) {
   const lastIndex = headers.length - 1;
   // Cột "Trạng thái" luôn ghim bên phải như Pancake — bật sẵn ở đây thay vì bắt
@@ -46,8 +49,25 @@ export function DataTable({
       stickyFirstColumn && i === 0 && cn(firstCls, bg)
     );
 
+  // Dùng chung cho thân bảng và dòng tổng. Nhãn trong thẻ mobile lấy từ tiêu đề
+  // cột (ô tick/ReactNode thì không có nhãn).
+  const cell = (c: React.ReactNode, i: number, bg: string) => {
+    const h = headers[i];
+    const label = typeof h === "string" ? h : undefined;
+    return (
+      <td
+        key={i}
+        data-col={columnKeys?.[i]}
+        data-label={label}
+        data-mobile={label && mobileHide?.includes(label) ? "hide" : undefined}
+        className={cn("whitespace-nowrap px-4 py-2.5", pin(i, bg))}
+      >
+        <div>{c}</div>
+      </td>
+    );
+  };
   return (
-    <div id={tableId && `dt-${tableId}`} className="overflow-x-auto rounded-xl border bg-card">
+    <div id={tableId && `dt-${tableId}`} className="mobile-cards overflow-x-auto rounded-xl border bg-card">
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b bg-muted text-left">
@@ -77,20 +97,9 @@ export function DataTable({
             const tr = (
               <tr
                 key={i}
-                className={cn("group border-b last:border-0", rowWrapper && "cursor-pointer hover:bg-muted")}
+                className={cn("group border-b bg-card last:border-0", rowWrapper && "cursor-pointer hover:bg-muted")}
               >
-                {r.map((c, j) => (
-                  <td
-                    key={j}
-                    data-col={columnKeys?.[j]}
-                    className={cn(
-                      "whitespace-nowrap px-4 py-2.5",
-                      pin(j, rowWrapper ? "bg-card group-hover:bg-muted" : "bg-card")
-                    )}
-                  >
-                    {c}
-                  </td>
-                ))}
+                {r.map((c, j) => cell(c, j, rowWrapper ? "bg-card group-hover:bg-muted" : "bg-card"))}
               </tr>
             );
             return rowWrapper ? rowWrapper(tr, i) : tr;
@@ -99,18 +108,7 @@ export function DataTable({
         {footer && rows.length > 0 && (
           <tfoot>
             <tr className="border-t bg-muted font-medium">
-              {footer.map((c, i) => (
-                <td
-                  key={i}
-                  data-col={columnKeys?.[i]}
-                  className={cn(
-                    "whitespace-nowrap px-4 py-2.5",
-                    pin(i, "bg-muted")
-                  )}
-                >
-                  {c}
-                </td>
-              ))}
+              {footer.map((c, i) => cell(c, i, "bg-muted"))}
             </tr>
           </tfoot>
         )}

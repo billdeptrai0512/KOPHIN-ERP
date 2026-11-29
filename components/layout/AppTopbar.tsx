@@ -1,8 +1,8 @@
 "use client";
 
-import { LogOut } from "lucide-react";
+import Link from "next/link";
+import { Bell, LogOut } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { MobileSidebar } from "./AppSidebar";
 
 const TITLES: [string, string][] = [
   ["/ban-hang", "Bán hàng"],
@@ -16,6 +16,10 @@ const TITLES: [string, string][] = [
   ["/san-xuat/kiem-npl", "Kiểm NPL"],
   ["/san-xuat", "Sản xuất"],
   ["/kho-hang/truy-vet", "Truy vết lô"],
+  ["/kho-hang/kiem-kho", "Kiểm kho"],
+  ["/kho-hang/nhap-hang", "Nhập hàng"],
+  ["/kho-hang/xuat-hang", "Xuất hàng"],
+  ["/kho-hang/xuat-nhap-kho", "Xuất - nhập kho"],
   ["/tai-chinh", "Tài chính"],
   ["/khach-hang", "Khách hàng"],
   ["/quang-cao", "Quảng cáo"],
@@ -23,13 +27,33 @@ const TITLES: [string, string][] = [
   ["/cau-hinh", "Cấu hình"],
 ];
 
-export function AppTopbar({ userEmail }: { userEmail?: string }) {
+export function AppTopbar({ userEmail, newOrders = 0 }: { userEmail?: string; newOrders?: number }) {
   const pathname = usePathname();
   const title = TITLES.find(([p]) => pathname.startsWith(p))?.[1] ?? "Tổng quan";
 
   return (
-    <header className="flex h-14 items-center gap-3 border-b bg-card px-4">
-      <MobileSidebar />
+    <>
+    <header className="flex shrink-0 items-center justify-between gap-3 bg-linear-to-b from-sky-400 to-sky-200 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 md:hidden">
+      <div className="flex min-w-0 items-center gap-2 rounded-lg bg-card px-3 py-2 shadow-sm">
+        <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-secondary text-[10px] font-bold text-secondary-foreground">
+          KP
+        </span>
+        <p className="truncate text-sm font-semibold">KOPHIN · {title}</p>
+      </div>
+      <Link
+        href="/don-hang?status=new"
+        aria-label={`${newOrders} đơn mới`}
+        className="relative flex size-10 shrink-0 items-center justify-center rounded-full bg-card shadow-sm"
+      >
+        <Bell className="size-5" />
+        {newOrders > 0 && (
+          <span className="absolute -top-1 -right-1 min-w-5 rounded-full bg-destructive px-1 text-center text-xs leading-5 text-white">
+            {newOrders > 99 ? "99+" : newOrders}
+          </span>
+        )}
+      </Link>
+    </header>
+    <header className="hidden h-14 items-center gap-3 border-b bg-card px-4 md:flex">
       <h1 className="flex-1 truncate text-lg font-semibold">{title}</h1>
       {userEmail && (
         <span className="hidden text-sm text-muted-foreground sm:inline">{userEmail}</span>
@@ -44,5 +68,6 @@ export function AppTopbar({ userEmail }: { userEmail?: string }) {
         </button>
       </form>
     </header>
+    </>
   );
 }

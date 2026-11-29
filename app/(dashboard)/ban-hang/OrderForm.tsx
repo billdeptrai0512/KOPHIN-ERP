@@ -253,24 +253,24 @@ function ProductPanel({
           const issue = lineIssue(l, product);
           return (
             <div key={i} className="rounded-lg border p-2">
-              <div className="flex items-center gap-2">
-                <div className="flex-1 text-sm font-medium">{l.product_name}</div>
+              <div className="flex items-center gap-2 max-md:flex-wrap">
+                <div className="flex-1 text-sm font-medium max-md:basis-full">{l.product_name}</div>
                 <SpinnerInput
                   value={l.quantity}
                   onChange={(v) => onUpdateLine(i, { quantity: v })}
                   suffix={l.unit}
                   min={0.001}
                   invalid={!!issue}
-                  className="w-32"
+                  className="w-32 max-md:w-28"
                 />
                 <span className="text-sm text-muted-foreground">x</span>
                 <MoneyInput
                   value={l.unit_price}
                   onChange={(v) => onUpdateLine(i, { unit_price: v })}
-                  className="w-32"
+                  className="w-32 max-md:w-28"
                 />
-                <span className="text-sm text-muted-foreground">=</span>
-                <span className="w-28 text-right text-sm font-medium">{vnd(l.quantity * l.unit_price)}</span>
+                <span className="text-sm text-muted-foreground max-md:hidden">=</span>
+                <span className="w-28 text-right text-sm font-medium max-md:ml-auto">{vnd(l.quantity * l.unit_price)}</span>
                 <button onClick={() => onRemoveLine(i)} className="rounded p-1 text-muted-foreground hover:text-destructive">
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -791,8 +791,9 @@ function FooterBar({
   return (
     <div
       className={cn(
-        "z-50 flex items-center justify-between border-t bg-card px-4 py-4",
-        embedded ? "sticky bottom-0" : "fixed inset-x-0 bottom-0 md:left-60"
+        "z-40 flex flex-wrap items-center justify-between gap-2 border-t bg-card px-4 py-2 md:py-4",
+        // Mobile: sticky trong <main> để không đè lên thanh tab ở footer.
+        embedded ? "sticky bottom-0" : "fixed inset-x-0 bottom-0 md:left-60 max-md:sticky max-md:-bottom-3 max-md:-mx-3"
       )}
     >
       <div className="text-sm">

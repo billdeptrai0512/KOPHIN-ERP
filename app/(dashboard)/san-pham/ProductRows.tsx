@@ -110,23 +110,23 @@ export function ProductRows({
                 <td className="px-2 py-2.5" onClick={(e) => e.stopPropagation()}>
                   <ProductActiveToggle id={p.id} active={p.active} />
                 </td>
-                <td className="whitespace-nowrap px-4 py-2.5 font-medium text-primary">{p.code}</td>
-                <td className="whitespace-nowrap px-4 py-2.5">{p.name}</td>
-                <td className="px-4 py-2.5">
+                <td data-label="Mã SP" className="whitespace-nowrap px-4 py-2.5 font-medium text-primary">{p.code}</td>
+                <td data-label="Tên" className="whitespace-nowrap px-4 py-2.5">{p.name}</td>
+                <td data-mobile="hide" className="px-4 py-2.5">
                   <Thumb src={p.imageUrl} alt={p.name} />
                 </td>
-                <td className="whitespace-nowrap px-4 py-2.5">{p.category || "—"}</td>
-                <td className="whitespace-nowrap px-4 py-2.5 text-right">{num(p.variantCount)}</td>
-                <td className="px-4 py-2.5">
+                <td data-mobile="hide" className="whitespace-nowrap px-4 py-2.5">{p.category || "—"}</td>
+                <td data-mobile="hide" className="whitespace-nowrap px-4 py-2.5 text-right">{num(p.variantCount)}</td>
+                <td data-mobile="hide" className="px-4 py-2.5">
                   <VideoCell url={p.videoUrl} />
                 </td>
-                <td className="whitespace-nowrap px-4 py-2.5 text-right">{num(p.received)}</td>
-                <td className="whitespace-nowrap px-4 py-2.5 text-right">{num(p.sellable)}</td>
-                <td className="whitespace-nowrap px-4 py-2.5 text-right">{num(p.awaiting)}</td>
-                <td className="whitespace-nowrap px-4 py-2.5 text-right">{num(p.remaining)}</td>
-                <td className="whitespace-nowrap px-4 py-2.5 text-right">{vnd(p.salePrice)}</td>
-                <td className="whitespace-nowrap px-4 py-2.5 text-right">{num(p.incoming)}</td>
-                <td className="whitespace-nowrap px-4 py-2.5 text-right">{vnd(p.remainingMoney)}</td>
+                <td data-mobile="hide" className="whitespace-nowrap px-4 py-2.5 text-right">{num(p.received)}</td>
+                <td data-label="Có thể bán" className="whitespace-nowrap px-4 py-2.5 text-right">{num(p.sellable)}</td>
+                <td data-mobile="hide" className="whitespace-nowrap px-4 py-2.5 text-right">{num(p.awaiting)}</td>
+                <td data-label="Tồn kho" className="whitespace-nowrap px-4 py-2.5 text-right">{num(p.remaining)}</td>
+                <td data-label="Giá bán" className="whitespace-nowrap px-4 py-2.5 text-right">{vnd(p.salePrice)}</td>
+                <td data-mobile="hide" className="whitespace-nowrap px-4 py-2.5 text-right">{num(p.incoming)}</td>
+                <td data-mobile="hide" className="whitespace-nowrap px-4 py-2.5 text-right">{vnd(p.remainingMoney)}</td>
               </tr>
             }
           />
@@ -137,7 +137,7 @@ export function ProductRows({
                 <td />
                 <td />
                 <td />
-                <td className="px-4 py-2.5" colSpan={2}>
+                <td data-label="Mẫu mã" className="px-4 py-2.5" colSpan={2}>
                   <div className="flex items-center gap-2">
                     <Thumb src={v.imageUrl} alt={v.code} />
                     <div>
@@ -146,16 +146,16 @@ export function ProductRows({
                     </div>
                   </div>
                 </td>
-                <td colSpan={4} className="px-4 py-2.5 text-xs text-muted-foreground">
+                <td data-mobile="hide" colSpan={4} className="px-4 py-2.5 text-xs text-muted-foreground">
                   Giá nhập cuối: {vnd(v.lastCost)}
                 </td>
-                <td className="whitespace-nowrap px-4 py-2.5 text-right">{num(v.received)}</td>
-                <td className="whitespace-nowrap px-4 py-2.5 text-right">{num(v.sellable)}</td>
+                <td data-label="Nhập" className="whitespace-nowrap px-4 py-2.5 text-right">{num(v.received)}</td>
+                <td data-label="Có thể bán" className="whitespace-nowrap px-4 py-2.5 text-right">{num(v.sellable)}</td>
                 <td />
-                <td className="whitespace-nowrap px-4 py-2.5 text-right">{num(v.remaining)}</td>
-                <td className="whitespace-nowrap px-4 py-2.5 text-right">{vnd(v.salePrice)}</td>
+                <td data-label="Tồn kho" className="whitespace-nowrap px-4 py-2.5 text-right">{num(v.remaining)}</td>
+                <td data-label="Giá bán" className="whitespace-nowrap px-4 py-2.5 text-right">{vnd(v.salePrice)}</td>
                 <td />
-                <td className="whitespace-nowrap px-4 py-2.5 text-right">{vnd(v.remainingMoney)}</td>
+                <td data-mobile="hide" className="whitespace-nowrap px-4 py-2.5 text-right">{vnd(v.remainingMoney)}</td>
               </tr>
             ))}
         </Fragment>

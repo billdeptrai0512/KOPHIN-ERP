@@ -486,7 +486,7 @@ export default async function Page({
                 dòng nào thì thanh hành động không chiếm chỗ. */}
             {null}
           </BulkBar>
-          <div className="overflow-x-auto rounded-xl border bg-card">
+          <div className="mobile-cards overflow-x-auto rounded-xl border bg-card">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b bg-muted/50 text-left whitespace-nowrap">
@@ -513,7 +513,7 @@ export default async function Page({
                 <ProductRows rows={listRows} {...formProps} />
               </tbody>
               {listRows.length > 0 && (
-                <tfoot>
+                <tfoot className="max-md:!hidden">
                   <tr className="border-t bg-muted/50 font-medium">
                     <td colSpan={9} className="px-4 py-2.5">
                       Tổng

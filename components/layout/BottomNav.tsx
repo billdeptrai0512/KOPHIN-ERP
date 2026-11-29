@@ -1,0 +1,62 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useState } from "react";
+import { ChartLine, ClipboardList, LogOut, Menu, Package } from "lucide-react";
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
+import { NavLinks } from "./AppSidebar";
+
+const TABS = [
+  { label: "Thống kê", href: "/", icon: ChartLine },
+  { label: "Đơn hàng", href: "/don-hang", icon: ClipboardList },
+  { label: "Sản phẩm", href: "/san-pham", icon: Package },
+];
+
+const tabCls = (active: boolean) =>
+  cn("flex flex-1 flex-col items-center gap-1 py-2 text-xs font-medium", active ? "text-primary" : "text-muted-foreground");
+
+// Footer của giao diện mobile; mọi module còn lại nằm trong tờ "Menu".
+export function BottomNav({ userEmail }: { userEmail?: string }) {
+  const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+  const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
+  const inMenu = !TABS.some((t) => isActive(t.href));
+
+  return (
+    <footer className="flex shrink-0 border-t bg-card pb-[env(safe-area-inset-bottom)] md:hidden">
+      {TABS.map(({ label, href, icon: Icon }) => (
+        <Link
+          key={href}
+          href={href}
+          aria-current={isActive(href) ? "page" : undefined}
+          className={tabCls(isActive(href))}
+        >
+          <Icon className="size-5" />
+          {label}
+        </Link>
+      ))}
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogTrigger className={tabCls(inMenu)}>
+          <Menu className="size-5" />
+          Menu
+        </DialogTrigger>
+        <DialogContent
+          aria-describedby={undefined}
+          className="top-auto bottom-0 flex max-h-[80dvh] max-w-full translate-y-0 flex-col gap-0 rounded-b-none p-0 pb-[env(safe-area-inset-bottom)] sm:max-w-full"
+        >
+          <DialogTitle className="border-b p-4">Menu</DialogTitle>
+          <NavLinks onNavigate={() => setOpen(false)} />
+          <form action="/auth/signout" method="POST" className="border-t p-3">
+            <button type="submit" className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-muted">
+              <LogOut className="size-4 shrink-0" />
+              <span className="shrink-0">Đăng xuất</span>
+              {userEmail && <span className="ml-auto truncate text-muted-foreground">{userEmail}</span>}
+            </button>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </footer>
+  );
+}
