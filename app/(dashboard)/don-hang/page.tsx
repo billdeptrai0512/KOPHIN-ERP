@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { RefreshCw, Calendar, LayoutGrid, List, Filter, Save, Trash2 } from "lucide-react";
+import { Plus, RefreshCw, Calendar, LayoutGrid, List, Filter, Save, Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/dashboard/DataTable";
@@ -136,9 +136,10 @@ export default async function Page({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
-        <div className="flex items-center gap-3">
-          <span className="shrink-0 border-b-2 border-primary px-1 pb-2 text-sm font-medium whitespace-nowrap text-primary">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2 max-md:rounded-xl max-md:border max-md:bg-card max-md:p-3">
+        {/* Mobile: hàng 1 là ô tìm + sắp xếp, hàng 2 là 2 nút. */}
+        <div className="flex items-center gap-3 max-md:w-full max-md:gap-2 max-md:[&>form]:flex-1">
+          <span className="shrink-0 max-md:hidden border-b-2 border-primary px-1 pb-2 text-sm font-medium whitespace-nowrap text-primary">
             Tất cả
           </span>
           <SearchBox
@@ -149,7 +150,7 @@ export default async function Page({
           />
           <SortSelect options={SORTS} />
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 max-md:w-full max-md:[&>*]:h-10 max-md:[&>*]:flex-1">
           <Button variant="outline" disabled>
             Chọn đơn
           </Button>
@@ -184,12 +185,15 @@ export default async function Page({
             ])}
           />
           <Button asChild>
-            <Link href="/ban-hang">Tạo đơn</Link>
+            <Link href="/ban-hang">
+              <Plus className="size-4" /> Tạo đơn
+            </Link>
           </Button>
         </div>
       </div>
 
-      <div className="flex items-center justify-between">
+      {/* Hàng tab/icon này toàn chỗ giữ chỗ — mobile giấu cho gọn. */}
+      <div className="flex items-center justify-between max-md:hidden">
         <div className="flex gap-4 text-sm">
           <span className="border-b-2 border-primary pb-2 font-medium text-primary">Đơn hàng</span>
           <span className="pb-2 text-muted-foreground/50">Cần xử lý</span>
@@ -222,6 +226,8 @@ export default async function Page({
         </BulkBar>
 
         <DataTable
+          // Mobile: bố cục thẻ riêng theo #dt-don-hang trong globals.css.
+          tableId="don-hang"
           mobileHide={[
             "Hoá đơn",
             "Hình thức thanh toán",

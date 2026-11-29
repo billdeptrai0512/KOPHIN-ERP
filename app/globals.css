@@ -132,6 +132,11 @@
 
 /* ===== Mobile ===== Cố ý để ngoài @layer để thắng utility của Tailwind. */
 @media (max-width: 767px) {
+  /* Cảm ứng cuộn bằng vuốt — giấu mọi thanh cuộn cho gọn. */
+  * {
+    scrollbar-width: none;
+  }
+
   /* Bảng danh sách: mỗi dòng thành một thẻ, nhãn lấy từ data-label. */
   .mobile-cards {
     border: 0;
@@ -171,6 +176,9 @@
     text-align: left;
     color: var(--muted-foreground);
   }
+  .mobile-cards td[colspan]:only-child {
+    justify-content: center;
+  }
   .mobile-cards td:is(:empty, [data-mobile="hide"]) {
     display: none;
   }
@@ -183,5 +191,149 @@
   }
   main > div > div.flex button:disabled:is([data-variant="outline"], :not([data-slot])) {
     display: none;
+  }
+
+  /* Thẻ đơn hàng: tick + mã | tiền, khách | SĐT, sản phẩm, giờ | trạng thái. */
+  #dt-don-hang tbody tr:has(td[data-label]) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "check code total"
+      "customer customer phone"
+      "product product product"
+      "time time status";
+    align-items: center;
+    gap: 0.375rem 0.75rem;
+    padding: 0.75rem 1rem;
+  }
+  #dt-don-hang tbody td[data-label]:not([data-mobile="hide"]),
+  #dt-don-hang tbody tr:has(td[data-label]) td:first-child {
+    display: block;
+    padding: 0;
+    text-align: left;
+  }
+  #dt-don-hang tbody td::before,
+  #dt-san-pham tbody tr:has(td[data-label="Tên"]) td::before {
+    content: none;
+  }
+  #dt-don-hang tbody td:first-child {
+    grid-area: check;
+  }
+  #dt-don-hang td[data-label="ID"] {
+    grid-area: code;
+    font-size: 1rem;
+    font-weight: 600;
+  }
+  #dt-don-hang tbody td[data-label="Tổng tiền"] {
+    grid-area: total;
+    justify-self: end;
+    font-size: 1rem;
+    font-weight: 600;
+  }
+  #dt-don-hang td[data-label="Khách hàng"] {
+    grid-area: customer;
+    font-weight: 500;
+  }
+  #dt-don-hang tbody td[data-label="SĐT"] {
+    grid-area: phone;
+    justify-self: end;
+    color: var(--muted-foreground);
+  }
+  #dt-don-hang td[data-label="Sản phẩm"] {
+    grid-area: product;
+    color: var(--muted-foreground);
+  }
+  #dt-don-hang td[data-label="Thời gian tạo"] {
+    grid-area: time;
+    font-size: 0.75rem;
+    color: var(--muted-foreground);
+  }
+  #dt-don-hang tbody td[data-label="Trạng thái"] {
+    grid-area: status;
+    justify-self: end;
+  }
+
+  /* Thẻ sản phẩm: ảnh | tên, mã, giá | bật/tắt; dưới là dải tồn kho. Dòng mẫu
+     mã (không có ô "Tên") vẫn theo kiểu thẻ chung. */
+  #dt-san-pham tbody tr:has(td[data-label="Tên"]) {
+    display: grid;
+    grid-template-columns: 4rem minmax(0, 1fr) auto;
+    grid-template-areas:
+      "image name toggle"
+      "image code toggle"
+      "image price expand"
+      "sell sell stock";
+    padding: 0.75rem;
+
+    & td:not([data-mobile="hide"]) {
+      display: block;
+      padding: 0;
+      text-align: left;
+    }
+    /* Mobile bỏ ô tick: thao tác hàng loạt duy nhất là bật/tắt, đã có nút trên thẻ. */
+    & td:first-child {
+      display: none;
+    }
+    & td:nth-child(2) {
+      grid-area: expand;
+      justify-self: end;
+    }
+    & td:nth-child(3) {
+      grid-area: toggle;
+      align-self: start;
+      justify-self: end;
+      padding-left: 0.5rem;
+    }
+    & td[data-label="Ảnh"] {
+      grid-area: image;
+      align-self: start;
+    }
+    & td[data-label="Ảnh"] > * {
+      width: 4rem;
+      height: 4rem;
+      border-radius: 0.625rem;
+    }
+    & td:is([data-label="Tên"], [data-label="Mã SP"], [data-label="Giá bán"]) {
+      padding-left: 0.75rem;
+    }
+    & td[data-label="Tên"] {
+      grid-area: name;
+      font-weight: 600;
+      line-height: 1.35;
+    }
+    & td[data-label="Mã SP"] {
+      grid-area: code;
+      font-size: 0.75rem;
+      font-weight: 400;
+      color: var(--muted-foreground);
+    }
+    & td[data-label="Giá bán"] {
+      grid-area: price;
+      margin-top: 0.25rem;
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--primary);
+    }
+    & td:is([data-label="Có thể bán"], [data-label="Tồn kho"]) {
+      align-self: stretch;
+      margin-top: 0.75rem;
+      padding: 0.5rem 0.75rem;
+      background: var(--muted);
+      font-weight: 600;
+    }
+    & td:is([data-label="Có thể bán"], [data-label="Tồn kho"])::before {
+      content: attr(data-label);
+      margin-right: 0.375rem;
+      font-weight: 400;
+    }
+    & td[data-label="Có thể bán"] {
+      grid-area: sell;
+      border-radius: 0.5rem 0 0 0.5rem;
+    }
+    & td[data-label="Tồn kho"] {
+      grid-area: stock;
+      border-radius: 0 0.5rem 0.5rem 0;
+      text-align: right;
+    }
   }
 }

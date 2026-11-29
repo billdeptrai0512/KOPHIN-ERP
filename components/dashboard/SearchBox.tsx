@@ -21,7 +21,7 @@ export function SearchBox({
   placeholder?: string;
 }) {
   return (
-    <form action={action} className="relative w-full max-w-xs">
+    <form action={action} className="relative w-full md:max-w-xs">
       {Object.entries(hidden)
         .filter(([, v]) => v)
         .map(([k, v]) => (
@@ -34,7 +34,7 @@ export function SearchBox({
       >
         <Search className="size-4" />
       </button>
-      <Input name="q" defaultValue={defaultValue} placeholder={placeholder} className="h-9 pl-8" />
+      <Input name="q" defaultValue={defaultValue} placeholder={placeholder} className="h-9 pl-8 max-md:h-10 max-md:placeholder:text-sm" />
     </form>
   );
 }

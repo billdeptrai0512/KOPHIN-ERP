@@ -49,14 +49,14 @@ export async function MobileStats({ range, metric }: { range?: string; metric?: 
 
   return (
     <div className="space-y-3">
-      <nav aria-label="Khoảng thời gian" className="-mx-3 -mt-3 flex gap-2 overflow-x-auto border-b bg-card p-3">
+      <nav aria-label="Khoảng thời gian" className="-mx-3 -mt-3 grid grid-cols-4 gap-2 border-b bg-card p-3">
         {RANGES.map((x) => (
           <Link
             key={x.slug}
             href={href(x.slug, m)}
             aria-current={x.slug === current.slug ? "page" : undefined}
             className={cn(
-              "shrink-0 rounded-lg border px-4 py-2 text-sm",
+              "whitespace-nowrap rounded-lg border py-2 text-center text-sm",
               x.slug === current.slug && "border-primary text-primary"
             )}
           >

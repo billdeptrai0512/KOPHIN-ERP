@@ -26,7 +26,7 @@ export function SortSelect({
 
   return (
     <Select defaultValue={searchParams.get(paramName) ?? options[0].value} onValueChange={onChange}>
-      <SelectTrigger className="w-44">
+      <SelectTrigger className="md:w-44 max-md:data-[size=default]:h-10">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

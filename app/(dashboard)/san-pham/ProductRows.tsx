@@ -112,7 +112,7 @@ export function ProductRows({
                 </td>
                 <td data-label="Mã SP" className="whitespace-nowrap px-4 py-2.5 font-medium text-primary">{p.code}</td>
                 <td data-label="Tên" className="whitespace-nowrap px-4 py-2.5">{p.name}</td>
-                <td data-mobile="hide" className="px-4 py-2.5">
+                <td data-label="Ảnh" className="px-4 py-2.5">
                   <Thumb src={p.imageUrl} alt={p.name} />
                 </td>
                 <td data-mobile="hide" className="whitespace-nowrap px-4 py-2.5">{p.category || "—"}</td>

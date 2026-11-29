@@ -63,6 +63,10 @@ const INCOMING_STATUSES = ["draft", "approved", "partial"];
 type Stats = { received: number; remaining: number };
 const EMPTY_STATS: Stats = { received: 0, remaining: 0 };
 
+// Khung tổng dưới bảng; mobile xếp lưới 2 cột, nhãn trên số.
+const SUMMARY_CLS =
+  "flex flex-wrap gap-4 rounded-xl border bg-card px-4 py-2.5 text-sm max-md:grid max-md:grid-cols-2 max-md:p-4 max-md:[&>span]:flex max-md:[&>span]:flex-col max-md:[&>span>span]:text-base max-md:[&>span>span]:font-semibold";
+
 export default async function Page({
   searchParams,
 }: {
@@ -334,9 +338,9 @@ export default async function Page({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-3">
-          <div className="flex w-fit shrink-0 gap-1 rounded-lg bg-muted p-1 whitespace-nowrap">
+      <div className="flex flex-wrap items-center justify-between gap-2 max-md:rounded-xl max-md:border max-md:bg-card max-md:p-3">
+        <div className="flex items-center gap-3 max-md:w-full max-md:flex-col max-md:items-stretch max-md:gap-2">
+          <div className="flex w-fit shrink-0 gap-1 rounded-lg bg-muted p-1 whitespace-nowrap max-md:w-full max-md:[&>a]:flex-1 max-md:[&>a]:text-center">
             {PRODUCT_VIEWS.map((v) => (
               <Link
                 key={v.key}
@@ -357,7 +361,7 @@ export default async function Page({
             placeholder="Mã / Tên sản phẩm / Barcode / Keyword"
           />
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 max-md:w-full max-md:[&>*]:h-10 max-md:[&>*]:flex-1">
           {view === "mau-ma" ? (
             <ExportButton
               filename="mau-ma-san-pham"
@@ -458,7 +462,7 @@ export default async function Page({
               "",
             ]}
           />
-          <div className="flex flex-wrap gap-4 rounded-xl border bg-card px-4 py-2.5 text-sm">
+          <div className={SUMMARY_CLS}>
             <span className="text-muted-foreground">
               Tổng có thể bán: <span className="font-medium text-foreground">{num(variantTotals.remaining)}</span>
             </span>
@@ -486,7 +490,7 @@ export default async function Page({
                 dòng nào thì thanh hành động không chiếm chỗ. */}
             {null}
           </BulkBar>
-          <div className="mobile-cards overflow-x-auto rounded-xl border bg-card">
+          <div id="dt-san-pham" className="mobile-cards overflow-x-auto rounded-xl border bg-card">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b bg-muted/50 text-left whitespace-nowrap">
@@ -530,7 +534,7 @@ export default async function Page({
               )}
             </table>
           </div>
-          <div className="flex flex-wrap gap-4 rounded-xl border bg-card px-4 py-2.5 text-sm">
+          <div className={SUMMARY_CLS}>
             <span className="text-muted-foreground">
               Số SP: <span className="font-medium text-foreground">{num(listRows.length)}</span>
             </span>

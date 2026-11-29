@@ -114,20 +114,24 @@ export default async function DashboardPage({
         />
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        {statusPills.map((s) => (
-          <Link
-            key={s.slug}
-            href={`/don-hang?status=${s.slug}`}
-            className={cn(
-              "flex items-center gap-1.5 rounded-lg border bg-card px-3 py-1.5 text-sm hover:bg-muted",
-              (statusCounts[s.slug] ?? 0) === 0 && "text-muted-foreground/50"
-            )}
-          >
-            {s.label} <span className="font-semibold">{statusCounts[s.slug] ?? 0}</span>
-          </Link>
-        ))}
-      </div>
+      {/* Mobile: một thẻ, lưới 4 cột với số ở trên nhãn; desktop: hàng nút như cũ. */}
+      <section className="max-md:rounded-xl max-md:border max-md:bg-card max-md:p-4">
+        <h3 className="mb-2 border-b pb-3 font-semibold md:hidden">Trạng thái đơn hàng</h3>
+        <div className="grid grid-cols-4 gap-1 md:flex md:flex-wrap md:gap-2">
+          {statusPills.map((s) => (
+            <Link
+              key={s.slug}
+              href={`/don-hang?status=${s.slug}`}
+              className={cn(
+                "flex items-center rounded-lg text-sm hover:bg-muted max-md:flex-col-reverse max-md:justify-end max-md:gap-0.5 max-md:py-2 max-md:text-center max-md:text-xs max-md:leading-tight md:gap-1.5 md:border md:bg-card md:px-3 md:py-1.5",
+                (statusCounts[s.slug] ?? 0) === 0 && "text-muted-foreground/50"
+              )}
+            >
+              {s.label} <span className="font-semibold max-md:text-lg">{statusCounts[s.slug] ?? 0}</span>
+            </Link>
+          ))}
+        </div>
+      </section>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <section className="rounded-xl border bg-card p-4">
@@ -135,20 +139,28 @@ export default async function DashboardPage({
           {recentOrders.length === 0 ? (
             <p className="py-6 text-center text-sm text-muted-foreground">Chưa có đơn hàng</p>
           ) : (
-            <div className="space-y-2 text-sm">
+            <div className="text-sm max-md:divide-y max-md:border-t md:space-y-2">
               {recentOrders.map((o: any) => (
+                // Mobile: lưới 2×2 (mã + khách | tiền, ngày | trạng thái) vì một hàng
+                // ngang không đủ chỗ, chữ đè lên nhau.
                 <Link
                   key={o.id}
                   href={`/don-hang?order=${o.id}`}
-                  className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 hover:bg-muted"
+                  className="max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-x-3 max-md:gap-y-1.5 max-md:py-3 md:flex md:items-center md:justify-between md:gap-2 md:rounded-lg md:px-2 md:py-1.5 md:hover:bg-muted"
                 >
-                  <span className="min-w-0 flex-1">
+                  <span className="min-w-0 max-md:truncate md:flex-1">
                     <span className="font-medium text-primary">{o.code}</span>{" "}
                     <span className="text-muted-foreground">· {o.customers?.name ?? "—"}</span>
                   </span>
-                  <span className="shrink-0 text-muted-foreground">{vndate(o.order_date)}</span>
-                  <span className="shrink-0 font-medium">{vnd(o.total_amount)}</span>
-                  <StatusBadge status={o.status} />
+                  <span className="shrink-0 text-muted-foreground max-md:order-3 max-md:self-center max-md:text-xs">
+                    {vndate(o.order_date)}
+                  </span>
+                  <span className="shrink-0 font-semibold max-md:order-2 max-md:text-right md:font-medium">
+                    {vnd(o.total_amount)}
+                  </span>
+                  <span className="shrink-0 max-md:order-4 max-md:text-right">
+                    <StatusBadge status={o.status} />
+                  </span>
                 </Link>
               ))}
             </div>
