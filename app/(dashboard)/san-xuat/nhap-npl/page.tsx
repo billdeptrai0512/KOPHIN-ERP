@@ -2,58 +2,22 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 import { DataTable } from "@/components/dashboard/DataTable";
-import { Badge } from "@/components/ui/badge";
 import { num, vnd, vntime } from "@/lib/format";
 import { buildMaterialPicks } from "@/lib/material-picks";
 import { RECEIPT_STATUS_LABEL as STATUS_LABEL } from "@/lib/receiptStatus";
 import { ExportButton } from "@/components/dashboard/ExportButton";
-import { StatusSelect, type StatusOption } from "@/components/dashboard/StatusSelect";
+import { StatusSelect } from "@/components/dashboard/StatusSelect";
 import { ReceiptFormDialog } from "./ReceiptFormDialog";
 import { setMaterialReceiptStatus } from "./actions";
-
-const STATUS_CLASS: Record<string, string> = {
-  draft: "text-muted-foreground",
-  approved: "text-primary",
-  partial: "text-amber-600",
-  confirmed: "text-secondary",
-  cancelled: "text-destructive",
-};
-
-// Nút trạng thái đặc màu ngay trên dòng, như bên kho-hang/nhap-hang. Chỉ hiện
-// những trạng thái đi tới được: 'confirmed' phải chốt từ modal (mới sinh lô),
-// phiếu đã nhập kho chỉ còn đường huỷ, phiếu đã huỷ thì hết đường.
-const STATUS_OPTIONS: StatusOption[] = [
-  { slug: "draft", label: "Mới", cls: "bg-muted-foreground" },
-  { slug: "approved", label: "Đã xác nhận", cls: "bg-primary" },
-  { slug: "partial", label: "Nhập một phần", cls: "bg-amber-500" },
-  { slug: "confirmed", label: "Đã nhập hàng", cls: "bg-secondary" },
-  { slug: "cancelled", label: "Đã huỷ", cls: "bg-destructive" },
-];
-const optionsFor = (status: string) =>
-  status === "cancelled"
-    ? STATUS_OPTIONS.filter((o) => o.slug === "cancelled")
-    : status === "confirmed"
-      ? STATUS_OPTIONS.filter((o) => o.slug === "confirmed" || o.slug === "cancelled")
-      : STATUS_OPTIONS.filter((o) => o.slug !== "confirmed");
-
-// Badge tĩnh dùng ở cả 3 chỗ: cột trạng thái tab "Theo mẫu mã" và prop
-// `status` truyền vào ReceiptFormDialog ở cả 2 tab.
-function receiptStatusBadge(status: string) {
-  return (
-    <Badge variant="outline" className={STATUS_CLASS[status] ?? "text-muted-foreground"}>
-      {STATUS_LABEL[status] ?? status}
-    </Badge>
-  );
-}
-
-const RECEIPT_KIND_LABEL: Record<string, string> = {
-  phieu_chi: "Tạo phiếu chi",
-  dieu_chinh: "Nhập điều chỉnh",
-};
+import { statusOptionsFor } from "@/lib/doc-status";
+import { receiptFigures, RECEIPT_KIND_LABEL, RECEIPT_STATUS_OPTIONS } from "@/lib/receiptStatus";
+import { ReceiptStatusBadge } from "@/components/dashboard/ReceiptStatusBadge";
+import { countByStatus, groupBy } from "@/lib/utils";
+import { FilterPills } from "@/components/dashboard/FilterPills";
 
 const TABS = [
-  { key: "phieu", label: "Theo phiếu nhập" },
-  { key: "mau-ma", label: "Theo mẫu mã" },
+  { slug: "phieu", label: "Theo phiếu nhập" },
+  { slug: "mau-ma", label: "Theo mẫu mã" },
 ] as const;
 
 const RECEIPT_HEADERS = [
@@ -134,51 +98,20 @@ export default async function Page({
     (lots.data ?? []).map((l: any) => [l.lot_code, Number(l.quantity_remaining)])
   );
 
-  const lineTotal = (r: any) =>
-    (r.material_receipt_lines ?? []).reduce(
-      (s: number, l: any) => s + Number(l.quantity) * Number(l.unit_cost ?? 0),
-      0
-    );
-  const receiptQty = (r: any) =>
-    (r.material_receipt_lines ?? []).reduce((s: number, l: any) => s + Number(l.quantity), 0);
-  const receiptRemaining = (r: any) =>
-    (r.material_receipt_lines ?? []).reduce(
-      (s: number, l: any) => s + (remainingByLot.get(l.lot_code) ?? 0),
-      0
-    );
-  const receiptMoney = (r: any) =>
-    lineTotal(r) + Number(r.shipping_fee ?? 0) - Number(r.discount ?? 0);
-
   // Lọc trong bộ nhớ: cần đếm cả 6 tab nên dù sao cũng phải tải hết phiếu.
-  const counts: Record<string, number> = { "": allReceipts.length };
-  for (const r of allReceipts) counts[r.status] = (counts[r.status] ?? 0) + 1;
-  const countByStatus = (s: string) => counts[s] ?? 0;
-  const receiptRows = (status === "" ? allReceipts : allReceipts.filter((r: any) => r.status === status)).map(
-    (r: any) => ({ ...r, qty: receiptQty(r), remaining: receiptRemaining(r), money: receiptMoney(r) })
-  );
+  const counts: Record<string, number> = { "": allReceipts.length, ...countByStatus(allReceipts) };
+  const receiptRows = (status === "" ? allReceipts : allReceipts.filter((r: any) => r.status === status)).map((r: any) => ({
+    ...r,
+    ...receiptFigures(r, r.material_receipt_lines ?? [], remainingByLot),
+  }));
 
   const totalQty = receiptRows.reduce((s: number, r: any) => s + r.qty, 0);
   const totalRemaining = receiptRows.reduce((s: number, r: any) => s + r.remaining, 0);
   const totalMoney = receiptRows.reduce((s: number, r: any) => s + r.money, 0);
-  // "Tổng tiền còn lại" = giá trị phần hàng chưa xuất khỏi kho, tính theo đơn
-  // giá nhập của chính dòng đó (không gánh phí vận chuyển / chiết khấu).
-  const totalRemainingMoney = receiptRows.reduce(
-    (s: number, r: any) =>
-      s +
-      (r.material_receipt_lines ?? []).reduce(
-        (t: number, l: any) => t + (remainingByLot.get(l.lot_code) ?? 0) * Number(l.unit_cost ?? 0),
-        0
-      ),
-    0
-  );
+  const totalRemainingMoney = receiptRows.reduce((s: number, r: any) => s + r.remainingMoney, 0);
 
   // Bấm vào dòng để mở modal chi tiết — gom sẵn dòng hàng theo từng phiếu.
-  const linesByReceipt = new Map<string, any[]>();
-  for (const l of lines.data ?? []) {
-    const arr = linesByReceipt.get(l.receipt_id) ?? [];
-    arr.push(l);
-    linesByReceipt.set(l.receipt_id, arr);
-  }
+  const linesByReceipt = groupBy<any>(lines.data ?? [], (l) => l.receipt_id);
 
   // Tab "Theo mẫu mã" cũng mở đúng phiếu chứa dòng đó, nên phải tra được phiếu
   // từ id — receiptRows đã lọc theo trạng thái nên không dùng lại được.
@@ -195,20 +128,7 @@ export default async function Page({
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-3">
-        <div className="flex w-fit shrink-0 gap-1 rounded-lg bg-muted p-1 whitespace-nowrap">
-          {TABS.map((t) => (
-            <Link
-              key={t.key}
-              href={`/san-xuat/nhap-npl?tab=${t.key}`}
-              className={cn(
-                "rounded-md px-4 py-1.5 text-sm font-medium transition-colors",
-                tab === t.key ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              {t.label}
-            </Link>
-          ))}
-        </div>
+        <FilterPills variant="segmented" pills={TABS} active={tab} href={(key) => `/san-xuat/nhap-npl?tab=${key}`} />
         <div className="ml-auto flex gap-2">
           {tab === "phieu" ? (
             <ExportButton
@@ -266,7 +186,7 @@ export default async function Page({
                 )}
               >
                 {t.label}
-                <span className="rounded bg-muted-foreground/15 px-1.5 text-xs">{countByStatus(t.key)}</span>
+                <span className="rounded bg-muted-foreground/15 px-1.5 text-xs">{counts[t.key] ?? 0}</span>
               </Link>
             ))}
           </div>
@@ -293,7 +213,7 @@ export default async function Page({
               <StatusSelect
                 key="s"
                 value={r.status}
-                options={optionsFor(r.status)}
+                options={statusOptionsFor(RECEIPT_STATUS_OPTIONS, r.status)}
                 action={setMaterialReceiptStatus.bind(null, r.id)}
                 disabled={r.status === "cancelled"}
               />,
@@ -305,7 +225,7 @@ export default async function Page({
                 warehouses={warehouses.data ?? []}
                 pickItems={pickItems}
                 doc={{ ...receiptRows[i], lines: linesByReceipt.get(receiptRows[i].id) ?? [] }}
-                status={receiptStatusBadge(receiptRows[i].status)}
+                status={<ReceiptStatusBadge status={receiptRows[i].status} />}
               >
                 {row}
               </ReceiptFormDialog>
@@ -348,7 +268,7 @@ export default async function Page({
               remaining == null ? "—" : num(remaining),
               vnd(l.unit_cost),
               vntime(l.material_receipts.created_at),
-              <span key="s">{receiptStatusBadge(l.material_receipts.status)}</span>,
+              <span key="s"><ReceiptStatusBadge status={l.material_receipts.status} /></span>,
             ];
           })}
           rowWrapper={(row, i) => {
@@ -361,7 +281,7 @@ export default async function Page({
                 warehouses={warehouses.data ?? []}
                 pickItems={pickItems}
                 doc={{ ...r, lines: linesByReceipt.get(r.id) ?? [] }}
-                status={receiptStatusBadge(r.status)}
+                status={<ReceiptStatusBadge status={r.status} />}
               >
                 {row}
               </ReceiptFormDialog>

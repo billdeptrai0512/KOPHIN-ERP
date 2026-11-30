@@ -7,6 +7,8 @@ import { DocDetailDialog } from "@/components/dashboard/DocDetailDialog";
 import { StopClick } from "@/components/dashboard/StopClick";
 import { deleteBomForProduct } from "./actions";
 import { BomFormDialog } from "./BomFormDialog";
+import { groupBy } from "@/lib/utils";
+import { buildMaterialPicks } from "@/lib/material-picks";
 
 const BOM_LINE_HEADERS = ["Mã NPL", "Nguyên phụ liệu", "Đơn vị", "Định mức / SP", "Giá vốn NPL", "Thành tiền"];
 
@@ -28,24 +30,9 @@ export default async function Page() {
       .order("received_at", { ascending: true }),
   ]);
 
-  const materialVariantsByMaterial = new Map<string, { id: string; code: string }[]>();
-  for (const v of materialVariants.data ?? []) {
-    const arr = materialVariantsByMaterial.get(v.material_id) ?? [];
-    arr.push({ id: v.id, code: v.code });
-    materialVariantsByMaterial.set(v.material_id, arr);
-  }
-  const materialPicks = (materials.data ?? []).flatMap((m: any) => {
-    const vs = materialVariantsByMaterial.get(m.id) ?? [];
-    if (vs.length === 0) return [{ key: m.id, material_id: m.id, label: `${m.name} (${m.code})`, unit: m.unit }];
-    return vs.map((v) => ({ key: v.id, material_id: m.id, label: `${m.name} - ${v.code}`, unit: m.unit }));
-  });
+  const materialPicks = buildMaterialPicks(materials.data ?? [], materialVariants.data ?? []);
 
-  const productVariantsByProduct = new Map<string, { id: string; code: string }[]>();
-  for (const v of productVariants.data ?? []) {
-    const arr = productVariantsByProduct.get(v.product_id) ?? [];
-    arr.push({ id: v.id, code: v.code });
-    productVariantsByProduct.set(v.product_id, arr);
-  }
+  const productVariantsByProduct = groupBy(productVariants.data ?? [], (v) => v.product_id);
   const productPicks = {
     base: (products.data ?? []).map((p: any) => ({ key: p.id, product_id: p.id, label: `${p.name} (${p.code})`, variantCode: p.code })),
     variant: (products.data ?? []).flatMap((p: any) => {
@@ -71,12 +58,7 @@ export default async function Page() {
 
   const materialById = new Map((materials.data ?? []).map((m: any) => [m.id, m]));
 
-  const bomsByProduct = new Map<string, any[]>();
-  for (const b of boms.data ?? []) {
-    const arr = bomsByProduct.get(b.product_id) ?? [];
-    arr.push(b);
-    bomsByProduct.set(b.product_id, arr);
-  }
+  const bomsByProduct = groupBy<any>(boms.data ?? [], (b) => b.product_id);
 
   // ponytail: 1 dòng / mẫu mã sản phẩm như Pancake, nhưng định mức vẫn lưu ở
   // mức sản phẩm nên mọi mẫu mã của cùng sản phẩm dùng chung số lượng — xem

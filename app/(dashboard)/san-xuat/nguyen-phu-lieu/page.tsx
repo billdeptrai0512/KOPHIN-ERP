@@ -1,15 +1,15 @@
-import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { cn } from "@/lib/utils";
 import { num, vnd } from "@/lib/format";
 import { Thumb } from "@/components/dashboard/Thumb";
 import { ExportButton } from "@/components/dashboard/ExportButton";
 import { MaterialFormDialog } from "./MaterialFormDialog";
 import { VariantDetailDialog } from "./VariantDetailDialog";
+import { FilterPills } from "@/components/dashboard/FilterPills";
+import { groupBy } from "@/lib/utils";
 
 const TABS = [
-  { key: "npl", label: "Nguyên phụ liệu" },
-  { key: "mau-ma", label: "Mẫu mã NPL" },
+  { slug: "npl", label: "Nguyên phụ liệu" },
+  { slug: "mau-ma", label: "Mẫu mã NPL" },
 ] as const;
 
 // Danh mục/Chất liệu/Đơn vị/Ghi chú vẫn còn nhưng chuyển hết vào modal — bảng
@@ -64,11 +64,14 @@ export default async function Page({
       .from("material_lots")
       .select("id, material_id, material_variant_id, quantity_received, quantity_remaining, unit_cost")
       .order("received_at"),
-    supabase
-      .from("warehouse_transactions")
-      .select("material_lot_id, direction, quantity, created_at")
-      .not("material_lot_id", "is", null)
-      .order("created_at"),
+    // Lịch sử điều chỉnh chỉ tab "Mẫu mã NPL" dùng tới.
+    tab === "mau-ma"
+      ? supabase
+          .from("warehouse_transactions")
+          .select("material_lot_id, direction, quantity, created_at")
+          .not("material_lot_id", "is", null)
+          .order("created_at")
+      : { data: [] },
   ]);
 
   const materialRows = materials.data ?? [];
@@ -83,12 +86,7 @@ export default async function Page({
     attributesByMaterial.set(a.material_id, arr);
   }
 
-  const variantsByMaterial = new Map<string, any[]>();
-  for (const v of variantRows) {
-    const arr = variantsByMaterial.get(v.material_id) ?? [];
-    arr.push(v);
-    variantsByMaterial.set(v.material_id, arr);
-  }
+  const variantsByMaterial = groupBy<any>(variantRows, (v) => v.material_id);
 
   // Mỗi NPL luôn là 1 dòng ở tab Mẫu mã NPL: NPL chưa có bản ghi mẫu mã thì
   // dùng dòng mặc định mã "1", và lô của nó cũng chưa gắn mẫu mã nào — nên gom
@@ -200,22 +198,7 @@ export default async function Page({
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3">
-        <div className="flex gap-1 rounded-lg bg-muted p-1 w-fit">
-          {TABS.map((t) => (
-            <Link
-              key={t.key}
-              href={`/san-xuat/nguyen-phu-lieu?tab=${t.key}`}
-              className={cn(
-                "rounded-md px-4 py-1.5 text-sm font-medium transition-colors",
-                tab === t.key
-                  ? "bg-card shadow-sm text-foreground"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              {t.label}
-            </Link>
-          ))}
-        </div>
+        <FilterPills variant="segmented" pills={TABS} active={tab} href={(key) => `/san-xuat/nguyen-phu-lieu?tab=${key}`} />
         <div className="ml-auto flex gap-2">
           {tab === "npl" ? (
             <ExportButton filename="nguyen-phu-lieu" headers={NPL_HEADERS} rows={nplExportRows} />

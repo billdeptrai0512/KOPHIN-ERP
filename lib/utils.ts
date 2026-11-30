@@ -18,6 +18,23 @@ export function parseJsonArray(raw: FormDataEntryValue | null): any[] {
   }
 }
 
+export function groupBy<T>(rows: T[], key: (row: T) => string): Map<string, T[]> {
+  const groups = new Map<string, T[]>();
+  for (const row of rows) {
+    const k = key(row);
+    const group = groups.get(k);
+    if (group) group.push(row);
+    else groups.set(k, [row]);
+  }
+  return groups;
+}
+
+export function countByStatus(rows: { status: string }[]) {
+  const counts: Record<string, number> = {};
+  for (const r of rows) counts[r.status] = (counts[r.status] ?? 0) + 1;
+  return counts;
+}
+
 // <input type="datetime-local"> gửi lên giờ "trần" không kèm múi giờ
 // ("2026-08-05T09:00"), Postgres timestamptz sẽ hiểu là UTC và người dùng
 // thấy lệch +7. Gắn thẳng offset Việt Nam vào.

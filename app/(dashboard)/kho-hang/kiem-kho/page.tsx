@@ -11,6 +11,9 @@ import { SearchBox } from "@/components/dashboard/SearchBox";
 import { StatusSelect, type StatusOption } from "@/components/dashboard/StatusSelect";
 import { StocktakeFormDialog } from "./StocktakeFormDialog";
 import { setStocktakeStatus } from "./actions";
+import { statusOptionsFor } from "@/lib/doc-status";
+import { countByStatus } from "@/lib/utils";
+import { UtilityIcons } from "@/components/dashboard/UtilityIcons";
 
 const STATUS_LABEL: Record<string, string> = {
   draft: "Đang tạo phiếu",
@@ -33,13 +36,6 @@ const STATUS_OPTIONS: StatusOption[] = [
   { slug: "completed", label: "Đã kiểm hàng", cls: "bg-secondary" },
   { slug: "cancelled", label: "Đã huỷ", cls: "bg-destructive" },
 ];
-const optionsFor = (status: string) =>
-  status === "cancelled"
-    ? STATUS_OPTIONS.filter((o) => o.slug === "cancelled")
-    : status === "completed"
-      ? STATUS_OPTIONS.filter((o) => o.slug === "completed" || o.slug === "cancelled")
-      : STATUS_OPTIONS.filter((o) => o.slug !== "completed");
-
 const TABS = [
   { slug: "all", label: "Tất cả" },
   { slug: "draft", label: "Đang tạo phiếu" },
@@ -94,8 +90,7 @@ export default async function Page({
   const categories = [...new Set(pickItems.map((p) => p.category).filter(Boolean))].sort();
   const all = (stocktakes.data ?? []).filter(matchesQuery);
 
-  const counts: Record<string, number> = { all: all.length, draft: 0, in_progress: 0, completed: 0, cancelled: 0 };
-  for (const s of all) counts[s.status] = (counts[s.status] ?? 0) + 1;
+  const counts: Record<string, number> = { all: all.length, ...countByStatus(all) };
 
   const rows = statusFilter === "all" ? all : all.filter((s: any) => s.status === statusFilter);
 
@@ -138,13 +133,7 @@ export default async function Page({
 
       <div className="flex items-center justify-between border-b pb-2">
         <span className="border-b-2 border-primary px-1 pb-2 text-sm font-medium text-primary">Kiểm kho</span>
-        <div className="flex gap-1 text-muted-foreground/50">
-          {UTILITY_ICONS.map((Icon, i) => (
-            <button key={i} type="button" disabled className="rounded p-1.5">
-              <Icon className="h-4 w-4" />
-            </button>
-          ))}
-        </div>
+        <UtilityIcons icons={UTILITY_ICONS} />
       </div>
 
       <FilterPills
@@ -185,7 +174,7 @@ export default async function Page({
           <StatusSelect
             key="s"
             value={s.status}
-            options={optionsFor(s.status)}
+            options={statusOptionsFor(STATUS_OPTIONS, s.status, "completed")}
             action={setStocktakeStatus.bind(null, s.id)}
             disabled={s.status === "cancelled"}
           />,

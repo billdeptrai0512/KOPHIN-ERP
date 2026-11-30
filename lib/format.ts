@@ -1,10 +1,10 @@
-export const vnd = (n: number | string | null | undefined) =>
-  new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(
-    Number(n ?? 0)
-  );
+// Dựng formatter một lần: bảng và nút Xuất gọi hai hàm này cho từng ô.
+const vndFormat = new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" });
+const numFormat = new Intl.NumberFormat("vi-VN");
 
-export const num = (n: number | string | null | undefined) =>
-  new Intl.NumberFormat("vi-VN").format(Number(n ?? 0));
+export const vnd = (n: number | string | null | undefined) => vndFormat.format(Number(n ?? 0));
+
+export const num = (n: number | string | null | undefined) => numFormat.format(Number(n ?? 0));
 
 export const vndate = (d: string | null | undefined) =>
   d ? new Date(d).toLocaleDateString("vi-VN") : "—";

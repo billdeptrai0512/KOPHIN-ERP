@@ -7,6 +7,8 @@ import { num, vntime } from "@/lib/format";
 import { ExportButton } from "@/components/dashboard/ExportButton";
 import { DocDetailDialog } from "@/components/dashboard/DocDetailDialog";
 import { ProductionOrderFormDialog } from "./ProductionOrderFormDialog";
+import { countByStatus, groupBy } from "@/lib/utils";
+import { FilterPills } from "@/components/dashboard/FilterPills";
 
 const ORDER_BOM_HEADERS = ["Nguyên phụ liệu", "Đơn vị", "Định mức / SP", "Tổng SL cần"];
 
@@ -45,8 +47,8 @@ const ORDER_HEADERS = [
 const STAT_HEADERS = ["Sản phẩm", "Mã sản phẩm", "Số lệnh", "SL kế hoạch", "Đã sản xuất", "Còn lại"];
 
 const VIEWS = [
-  { key: "lenh", label: "Quản lý sản xuất" },
-  { key: "thong-ke", label: "Thống kê" },
+  { slug: "lenh", label: "Quản lý sản xuất" },
+  { slug: "thong-ke", label: "Thống kê" },
 ] as const;
 
 export default async function Page({
@@ -69,12 +71,7 @@ export default async function Page({
     supabase.from("v_staff").select("id, email").order("email"),
   ]);
 
-  const variantsByProduct = new Map<string, { id: string; code: string }[]>();
-  for (const v of productVariants.data ?? []) {
-    const arr = variantsByProduct.get(v.product_id) ?? [];
-    arr.push({ id: v.id, code: v.code });
-    variantsByProduct.set(v.product_id, arr);
-  }
+  const variantsByProduct = groupBy(productVariants.data ?? [], (v) => v.product_id);
   type ProductPick = {
     key: string;
     product_id: string;
@@ -101,9 +98,7 @@ export default async function Page({
 
   // Lọc trong bộ nhớ: cần đếm cả 6 tab nên dù sao cũng phải tải hết lệnh.
   const allOrders = ordersRes.data ?? [];
-  const counts: Record<string, number> = { "": allOrders.length };
-  for (const o of allOrders) counts[o.status] = (counts[o.status] ?? 0) + 1;
-  const countByStatus = (s: string) => counts[s] ?? 0;
+  const counts: Record<string, number> = { "": allOrders.length, ...countByStatus(allOrders) };
   const orders = status === "" ? allOrders : allOrders.filter((o: any) => o.status === status);
 
   // Tab "Thống kê": gộp sản lượng theo sản phẩm, lệnh đã huỷ không tính vào.
@@ -131,20 +126,7 @@ export default async function Page({
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-3">
-        <div className="flex w-fit shrink-0 gap-1 rounded-lg bg-muted p-1 whitespace-nowrap">
-          {VIEWS.map((v) => (
-            <Link
-              key={v.key}
-              href={v.key === "lenh" ? "/san-xuat" : `/san-xuat?view=${v.key}`}
-              className={cn(
-                "rounded-md px-4 py-1.5 text-sm font-medium transition-colors",
-                view === v.key ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              {v.label}
-            </Link>
-          ))}
-        </div>
+        <FilterPills variant="segmented" pills={VIEWS} active={view} href={(key) => (key === "lenh" ? "/san-xuat" : `/san-xuat?view=${key}`)} />
         <div className="ml-auto flex gap-2">
           {view === "thong-ke" ? (
             <ExportButton
@@ -217,7 +199,7 @@ export default async function Page({
                 )}
               >
                 {t.label}
-                <span className="rounded bg-muted-foreground/15 px-1.5 text-xs">{countByStatus(t.key)}</span>
+                <span className="rounded bg-muted-foreground/15 px-1.5 text-xs">{counts[t.key] ?? 0}</span>
               </Link>
             ))}
           </div>

@@ -110,25 +110,6 @@ export default async function Page({
 
   const all = txs ?? [];
 
-  // Mã phiếu nguồn cho link ở cột "Chi tiết". Một câu cho mỗi loại bảng được
-  // nhắc tới, chạy song song — rẻ hơn nhiều so với join 8 bảng vào sổ kho.
-  const idsByTable = new Map<string, Set<string>>();
-  for (const t of all) {
-    if (!t.ref_table || !t.ref_id || !REF_ROUTE[t.ref_table]) continue;
-    (idsByTable.get(t.ref_table) ?? idsByTable.set(t.ref_table, new Set()).get(t.ref_table)!).add(t.ref_id);
-  }
-  const codeByRef = new Map<string, string>();
-  await Promise.all(
-    [...idsByTable].map(async ([table, ids]) => {
-      const { data } = await supabase.from(table).select("id, code").in("id", [...ids]);
-      for (const row of data ?? []) codeByRef.set(`${table}:${row.id}`, row.code);
-    })
-  );
-  const refLink = (t: any) => {
-    const code = codeByRef.get(`${t.ref_table}:${t.ref_id}`);
-    return code ? REF_ROUTE[t.ref_table](t.ref_id, code) : null;
-  };
-
   // Số dư luỹ kế phải chạy trên TOÀN BỘ lịch sử rồi mới lọc theo khoảng thời
   // gian — lọc trước thì cột tồn kho của dòng đầu tiên sẽ sai.
   const runningByItem = new Map<string, number>();
@@ -148,6 +129,25 @@ export default async function Page({
       return (!from || at >= from) && (!to || at < to);
     })
     .reverse();
+
+  // Mã phiếu nguồn cho link ở cột "Chi tiết". Một câu cho mỗi loại bảng được
+  // nhắc tới, chạy song song — rẻ hơn nhiều so với join 8 bảng vào sổ kho.
+  const idsByTable = new Map<string, Set<string>>();
+  for (const t of rows) {
+    if (!t.ref_table || !t.ref_id || !REF_ROUTE[t.ref_table]) continue;
+    (idsByTable.get(t.ref_table) ?? idsByTable.set(t.ref_table, new Set()).get(t.ref_table)!).add(t.ref_id);
+  }
+  const codeByRef = new Map<string, string>();
+  await Promise.all(
+    [...idsByTable].map(async ([table, ids]) => {
+      const { data } = await supabase.from(table).select("id, code").in("id", [...ids]);
+      for (const row of data ?? []) codeByRef.set(`${table}:${row.id}`, row.code);
+    })
+  );
+  const refLink = (t: any) => {
+    const code = codeByRef.get(`${t.ref_table}:${t.ref_id}`);
+    return code ? REF_ROUTE[t.ref_table](t.ref_id, code) : null;
+  };
 
   const totalIn = rows.reduce((s: number, t: any) => s + (t.delta > 0 ? t.delta : 0), 0);
   const totalOut = rows.reduce((s: number, t: any) => s + (t.delta < 0 ? t.delta : 0), 0);

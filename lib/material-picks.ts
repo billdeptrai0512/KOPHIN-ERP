@@ -1,3 +1,5 @@
+import { groupBy } from "@/lib/utils";
+
 type MaterialRow = { id: string; code: string; name: string; unit: string; image_url?: string | null };
 type VariantRow = { id: string; material_id: string; code: string; image_url?: string | null };
 type LotRow = {
@@ -40,12 +42,7 @@ export function buildMaterialPicks(materials: MaterialRow[], variants: VariantRo
     if (qty > 0 && !costByKey.has(key)) costByKey.set(key, Number(l.unit_cost ?? 0));
   }
 
-  const variantsByMaterial = new Map<string, VariantRow[]>();
-  for (const v of variants) {
-    const arr = variantsByMaterial.get(v.material_id) ?? [];
-    arr.push(v);
-    variantsByMaterial.set(v.material_id, arr);
-  }
+  const variantsByMaterial = groupBy(variants, (v) => v.material_id);
 
   return materials.flatMap((m): MaterialPick[] => {
     const vs = variantsByMaterial.get(m.id) ?? [];

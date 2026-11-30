@@ -13,6 +13,27 @@ const PATH = "/san-xuat/nguyen-phu-lieu";
 // gắn theo mẫu mã, nên NPL không mẫu mã là dữ liệu treo.
 const MIN_VARIANTS = "Mỗi nguyên phụ liệu phải có ít nhất 1 mẫu mã";
 
+const materialValues = (formData: FormData) => ({
+  code: String(formData.get("code")).trim(),
+  name: String(formData.get("name")).trim(),
+  unit: String(formData.get("unit")).trim(),
+  category: String(formData.get("category") ?? "").trim() || null,
+  material_type: String(formData.get("material_type") ?? "").trim() || null,
+  supplier_id: String(formData.get("supplier_id") ?? "").trim() || null,
+  note: String(formData.get("note") ?? "").trim() || null,
+  image_url: String(formData.get("image_url") ?? "").trim() || null,
+  low_stock_alert: formData.get("low_stock_alert") === "on",
+  low_stock_threshold: Number(formData.get("low_stock_threshold")) || 0,
+});
+
+const variantValues = (v: any) => ({
+  code: String(v.code),
+  barcode: v.barcode || null,
+  cost_price: v.cost_price ? Number(v.cost_price) : null,
+  sale_price: v.sale_price ? Number(v.sale_price) : null,
+  image_url: v.image_url || null,
+});
+
 export async function createMaterial(formData: FormData) {
   const supabase = await createClient();
   const attributes = parseJsonArray(formData.get("attributes"));
@@ -21,18 +42,7 @@ export async function createMaterial(formData: FormData) {
 
   const { data: material, error } = await supabase
     .from("materials")
-    .insert({
-      code: String(formData.get("code")).trim(),
-      name: String(formData.get("name")).trim(),
-      unit: String(formData.get("unit")).trim(),
-      category: String(formData.get("category") ?? "").trim() || null,
-      material_type: String(formData.get("material_type") ?? "").trim() || null,
-      supplier_id: String(formData.get("supplier_id") ?? "").trim() || null,
-      note: String(formData.get("note") ?? "").trim() || null,
-      image_url: String(formData.get("image_url") ?? "").trim() || null,
-      low_stock_alert: formData.get("low_stock_alert") === "on",
-      low_stock_threshold: Number(formData.get("low_stock_threshold")) || 0,
-    })
+    .insert(materialValues(formData))
     .select("id")
     .single();
   if (error) throw new Error(error.message);
@@ -48,19 +58,13 @@ export async function createMaterial(formData: FormData) {
     if (attrError) throw new Error(attrError.message);
   }
 
-  if (variants.length) {
-    const { error: variantsError } = await supabase.from("material_variants").insert(
-      variants.map((v: any) => ({
-        material_id: material.id,
-        code: String(v.code),
-        barcode: v.barcode || null,
-        cost_price: v.cost_price ? Number(v.cost_price) : null,
-        sale_price: v.sale_price ? Number(v.sale_price) : null,
-        image_url: v.image_url || null,
-      }))
-    );
-    if (variantsError) throw new Error(variantsError.message);
-  }
+  const { error: variantsError } = await supabase.from("material_variants").insert(
+    variants.map((v: any) => ({
+      material_id: material.id,
+      ...variantValues(v),
+    }))
+  );
+  if (variantsError) throw new Error(variantsError.message);
 
   revalidatePath(PATH);
 }
@@ -111,18 +115,7 @@ export async function updateMaterial(formData: FormData) {
 
   const { error } = await supabase
     .from("materials")
-    .update({
-      code: String(formData.get("code")).trim(),
-      name: String(formData.get("name")).trim(),
-      unit: String(formData.get("unit")).trim(),
-      category: String(formData.get("category") ?? "").trim() || null,
-      material_type: String(formData.get("material_type") ?? "").trim() || null,
-      supplier_id: String(formData.get("supplier_id") ?? "").trim() || null,
-      note: String(formData.get("note") ?? "").trim() || null,
-      image_url: String(formData.get("image_url") ?? "").trim() || null,
-      low_stock_alert: formData.get("low_stock_alert") === "on",
-      low_stock_threshold: Number(formData.get("low_stock_threshold")) || 0,
-    })
+    .update(materialValues(formData))
     .eq("id", id);
   if (error) throw new Error(error.message);
 
@@ -144,20 +137,14 @@ export async function updateMaterial(formData: FormData) {
     : removed);
   if (variantDeleteError) throw new Error(variantDeleteError.message);
 
-  if (variants.length) {
-    const { error: variantsError } = await supabase.from("material_variants").upsert(
-      variants.map((v: any) => ({
-        ...(v.id ? { id: v.id } : {}),
-        material_id: id,
-        code: String(v.code),
-        barcode: v.barcode || null,
-        cost_price: v.cost_price ? Number(v.cost_price) : null,
-        sale_price: v.sale_price ? Number(v.sale_price) : null,
-        image_url: v.image_url || null,
-      }))
-    );
-    if (variantsError) throw new Error(variantsError.message);
-  }
+  const { error: variantsError } = await supabase.from("material_variants").upsert(
+    variants.map((v: any) => ({
+      ...(v.id ? { id: v.id } : {}),
+      material_id: id,
+      ...variantValues(v),
+    }))
+  );
+  if (variantsError) throw new Error(variantsError.message);
 
   revalidatePath(PATH);
 }

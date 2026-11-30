@@ -14,17 +14,12 @@ export default async function Page({ params }: { params: Promise<{ lotId: string
     return <MaterialLotTrace id={lotId.slice(4)} />;
   }
 
-  const { data: lot } = await supabase
-    .from("product_lots")
-    .select("*, products(name, unit), production_orders(code)")
-    .eq("id", lotId)
-    .single();
-  if (!lot) notFound();
-
-  const [upstream, downstream] = await Promise.all([
+  const [{ data: lot }, upstream, downstream] = await Promise.all([
+    supabase.from("product_lots").select("*, products(name, unit), production_orders(code)").eq("id", lotId).single(),
     supabase.from("v_product_lot_upstream").select("*").eq("product_lot_id", lotId),
     supabase.from("v_product_lot_downstream").select("*").eq("product_lot_id", lotId),
   ]);
+  if (!lot) notFound();
 
   return (
     <div className="mx-auto max-w-4xl space-y-4">
@@ -79,18 +74,15 @@ export default async function Page({ params }: { params: Promise<{ lotId: string
 
 async function MaterialLotTrace({ id }: { id: string }) {
   const supabase = await createClient();
-  const { data: lot } = await supabase
-    .from("material_lots")
-    .select("*, materials(name, unit), suppliers(name)")
-    .eq("id", id)
-    .single();
-  if (!lot) notFound();
-
   // Downstream: which production orders consumed this lot → which product lots came out
-  const { data: consumptions } = await supabase
-    .from("production_order_consumptions")
-    .select("qty_consumed, production_orders(id, code, status, product_lots(id, lot_code, quantity_produced))")
-    .eq("material_lot_id", id);
+  const [{ data: lot }, { data: consumptions }] = await Promise.all([
+    supabase.from("material_lots").select("*, materials(name, unit), suppliers(name)").eq("id", id).single(),
+    supabase
+      .from("production_order_consumptions")
+      .select("qty_consumed, production_orders(id, code, status, product_lots(id, lot_code, quantity_produced))")
+      .eq("material_lot_id", id),
+  ]);
+  if (!lot) notFound();
 
   return (
     <div className="mx-auto max-w-4xl space-y-4">

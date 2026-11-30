@@ -3,10 +3,6 @@
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { TagInput } from "@/components/ui/tag-input";
 import { Thumb } from "@/components/dashboard/Thumb";
 import {
   Dialog,
@@ -15,26 +11,12 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DataTable } from "@/components/dashboard/DataTable";
 import { useServerAction } from "@/components/dashboard/useServerAction";
 import { cn } from "@/lib/utils";
 import { vnd, vndate } from "@/lib/format";
 import { getSupplierDetail, updateSupplier, type SupplierDetail } from "../actions";
-import { Field, StackedField } from "./Field";
-
-const BANKS = [
-  "Vietcombank",
-  "Techcombank",
-  "BIDV",
-  "ACB",
-  "MB Bank",
-  "VPBank",
-  "Agribank",
-  "Sacombank",
-  "TPBank",
-  "VietinBank",
-];
+import { SupplierFields } from "./SupplierFields";
 
 const RIGHT_TABS = [
   { slug: "cong-no", label: "Công nợ" },
@@ -83,7 +65,6 @@ export function SupplierDetailDialog({
   const [open, setOpen] = useState(false);
   const [detail, setDetail] = useState<SupplierDetail | null>(null);
   const [tab, setTab] = useState<(typeof RIGHT_TABS)[number]["slug"]>("cong-no");
-  const [status, setStatus] = useState(supplier.status);
   const { pending, error, run } = useServerAction();
 
   function onOpenChange(next: boolean) {
@@ -118,89 +99,7 @@ export function SupplierDetailDialog({
           <input type="hidden" name="id" value={supplier.id} />
 
           <div className="space-y-4">
-            <div className="space-y-1.5">
-              <Label className="text-sm text-muted-foreground">Trạng thái</Label>
-              <Select name="status" defaultValue={status} onValueChange={setStatus}>
-                <SelectTrigger className="w-full">
-                  <span
-                    className={cn(
-                      "mr-1 inline-block size-2 shrink-0 rounded-full",
-                      status === "active" ? "bg-secondary" : "bg-muted-foreground"
-                    )}
-                  />
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="active">Đang hoạt động</SelectItem>
-                  <SelectItem value="inactive">Ngừng hoạt động</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-3 rounded-xl border bg-card p-4">
-              <h4 className="text-sm font-semibold">Thông tin</h4>
-              <Field label="Mã nhà cung cấp">
-                <Input name="code" placeholder="Mã nhà cung cấp" defaultValue={supplier.code} />
-              </Field>
-              <Field label="Tên nhà cung cấp">
-                <Input name="name" placeholder="Tên nhà cung cấp" required defaultValue={supplier.name} />
-              </Field>
-              <Field label="Số điện thoại">
-                <Input name="phone" placeholder="SĐT" defaultValue={supplier.phone} />
-              </Field>
-              <Field label="Loại nhà cung cấp">
-                <Select name="type" defaultValue={supplier.type || "san_pham"}>
-                  <SelectTrigger className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="san_pham">Sản phẩm</SelectItem>
-                    <SelectItem value="npl">Nguyên phụ liệu</SelectItem>
-                  </SelectContent>
-                </Select>
-              </Field>
-              <StackedField label="Mô tả">
-                <Textarea name="description" placeholder="Mô tả nhà cung cấp" defaultValue={supplier.description} />
-              </StackedField>
-              <StackedField label="Hình ảnh (URL)">
-                <div className="flex items-center gap-2">
-                  <Thumb src={supplier.image_url} alt={supplier.name} />
-                  <Input name="image_url" placeholder="https://..." defaultValue={supplier.image_url} />
-                </div>
-              </StackedField>
-              <StackedField label="Thẻ">
-                <TagInput name="tags" placeholder="Thêm thẻ..." defaultValue={supplier.tags} />
-              </StackedField>
-            </div>
-
-            <div className="space-y-3 rounded-xl border bg-card p-4">
-              <h4 className="text-sm font-semibold">Thanh toán</h4>
-              <Field label="Ngân hàng">
-                <Select name="bank_name" defaultValue={supplier.bank_name || undefined}>
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Chọn ngân hàng" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {BANKS.map((b) => (
-                      <SelectItem key={b} value={b}>
-                        {b}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-              <Field label="Chủ tài khoản">
-                <Input name="bank_account_holder" placeholder="Chủ tài khoản" defaultValue={supplier.bank_account_holder} />
-              </Field>
-              <Field label="Số tài khoản">
-                <Input name="bank_account_number" placeholder="Số tài khoản" defaultValue={supplier.bank_account_number} />
-              </Field>
-            </div>
-
-            <div className="space-y-3 rounded-xl border bg-card p-4">
-              <h4 className="text-sm font-semibold">Địa chỉ</h4>
-              <Input name="address" placeholder="Địa chỉ" defaultValue={supplier.address} />
-            </div>
+            <SupplierFields supplier={supplier} cardClass="bg-card" />
           </div>
 
           <div className="space-y-4">

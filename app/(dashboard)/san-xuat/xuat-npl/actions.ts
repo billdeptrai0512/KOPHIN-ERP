@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { parseJsonArray, nextDocCode, vnLocalToIso } from "@/lib/utils";
 import { reverseMaterialWarehouseDoc } from "@/lib/warehouse-cancel";
+import { setDocStatus } from "@/lib/doc-status";
 
 const PATH = "/san-xuat/xuat-npl";
 
@@ -179,41 +180,16 @@ export async function confirmMaterialIssue(formData: FormData) {
 // Ô trạng thái ngay trên dòng. 'confirmed' cố tình không đi qua đây: xuất kho
 // là trừ lô thật theo FIFO, phải bấm "Đã nhập hàng" trong modal — cùng quy
 // ước với setMaterialReceiptStatus bên nhap-npl.
-const FREE_STATUSES = ["draft", "received"];
-
 export async function setMaterialIssueStatus(id: string, status: string) {
-  const supabase = await createClient();
-  const { data: doc } = await supabase
-    .from("material_issues")
-    .select("code, status")
-    .eq("id", id)
-    .single();
-  if (!doc) throw new Error("Không tìm thấy phiếu xuất");
-  if (doc.status === status) return;
-  if (doc.status === "cancelled") throw new Error("Phiếu đã huỷ");
-
-  if (status === "cancelled") {
-    if (doc.status === "confirmed") {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      await reverseMaterialWarehouseDoc(
-        supabase,
-        "material_issues",
-        id,
-        `Huỷ phiếu xuất NPL ${doc.code}`,
-        user?.email ?? null
-      );
-    }
-  } else if (doc.status === "confirmed" || !FREE_STATUSES.includes(status)) {
-    throw new Error("Trạng thái không hợp lệ");
-  }
-
-  const { error } = await supabase
-    .from("material_issues")
-    .update({ status, updated_at: new Date().toISOString() })
-    .eq("id", id);
-  if (error) throw new Error(error.message);
-
-  revalidatePath(PATH);
+  await setDocStatus({
+    table: "material_issues",
+    id,
+    status,
+    freeStatuses: ["draft", "received"],
+    notFound: "Không tìm thấy phiếu xuất",
+    cancelNote: "Huỷ phiếu xuất NPL",
+    reverse: reverseMaterialWarehouseDoc,
+    extra: { updated_at: new Date().toISOString() },
+    paths: [PATH],
+  });
 }

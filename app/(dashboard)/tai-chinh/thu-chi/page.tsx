@@ -10,6 +10,7 @@ import { StatusSelect, type StatusOption } from "@/components/dashboard/StatusSe
 import { vnd, vntime, vndate } from "@/lib/format";
 import { PaymentFormDialog } from "./PaymentFormDialog";
 import { setPaymentStatus } from "./actions";
+import { UtilityIcons } from "@/components/dashboard/UtilityIcons";
 
 const METHOD_LABEL: Record<string, string> = {
   cash: "Tiền mặt",
@@ -150,13 +151,7 @@ export default async function Page({
         <span className="border-b-2 border-primary px-1 pb-2 text-sm font-medium text-primary">
           Thu chi
         </span>
-        <div className="flex gap-1 text-muted-foreground/50">
-          {UTILITY_ICONS.map((Icon, i) => (
-            <button key={i} type="button" disabled className="rounded p-1.5">
-              <Icon className="h-4 w-4" />
-            </button>
-          ))}
-        </div>
+        <UtilityIcons icons={UTILITY_ICONS} />
       </div>
 
       <FilterPills

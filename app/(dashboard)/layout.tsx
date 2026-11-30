@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getUser } from "@/lib/supabase/server";
 import { AppSidebar } from "@/components/layout/AppSidebar";
 import { AppTopbar } from "@/components/layout/AppTopbar";
 import { BottomNav } from "@/components/layout/BottomNav";
@@ -17,7 +17,7 @@ export default async function DashboardLayout({
     },
     { count: newOrders },
   ] = await Promise.all([
-    supabase.auth.getUser(),
+    getUser(),
     supabase.from("orders").select("id", { count: "exact", head: true }).eq("status", "new"),
   ]);
 

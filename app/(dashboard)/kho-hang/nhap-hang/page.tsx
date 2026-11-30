@@ -2,7 +2,6 @@ import Link from "next/link";
 import { RefreshCw, Calendar, Tag, MapPin, Filter } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { DataTable } from "@/components/dashboard/DataTable";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { FilterPills, pillHref } from "@/components/dashboard/FilterPills";
@@ -11,35 +10,14 @@ import { buildProductPicks } from "@/lib/product-picks";
 import { RECEIPT_STATUS_LABEL as STATUS_LABEL } from "@/lib/receiptStatus";
 import { ExportButton } from "@/components/dashboard/ExportButton";
 import { SearchBox } from "@/components/dashboard/SearchBox";
-import { StatusSelect, type StatusOption } from "@/components/dashboard/StatusSelect";
+import { StatusSelect } from "@/components/dashboard/StatusSelect";
 import { ReceiptFormDialog } from "./ReceiptFormDialog";
 import { setProductReceiptStatus } from "./actions";
-
-const STATUS_CLASS: Record<string, string> = {
-  draft: "text-muted-foreground",
-  approved: "text-primary",
-  partial: "text-amber-600",
-  confirmed: "text-secondary",
-  cancelled: "text-destructive",
-};
-const KIND_LABEL: Record<string, string> = { phieu_chi: "Tạo phiếu chi", dieu_chinh: "Nhập điều chỉnh" };
-
-// Nút trạng thái đặc màu ngay trên dòng, như Pancake. Chỉ hiện những trạng thái
-// đi tới được: 'confirmed' phải chốt từ modal (mới sinh lô), phiếu đã nhập kho
-// chỉ còn đường huỷ, phiếu đã huỷ thì hết đường.
-const STATUS_OPTIONS: StatusOption[] = [
-  { slug: "draft", label: "Mới", cls: "bg-muted-foreground" },
-  { slug: "approved", label: "Đã xác nhận", cls: "bg-primary" },
-  { slug: "partial", label: "Nhập một phần", cls: "bg-amber-500" },
-  { slug: "confirmed", label: "Đã nhập hàng", cls: "bg-secondary" },
-  { slug: "cancelled", label: "Đã huỷ", cls: "bg-destructive" },
-];
-const optionsFor = (status: string) =>
-  status === "cancelled"
-    ? STATUS_OPTIONS.filter((o) => o.slug === "cancelled")
-    : status === "confirmed"
-      ? STATUS_OPTIONS.filter((o) => o.slug === "confirmed" || o.slug === "cancelled")
-      : STATUS_OPTIONS.filter((o) => o.slug !== "confirmed");
+import { statusOptionsFor } from "@/lib/doc-status";
+import { receiptFigures, RECEIPT_KIND_LABEL, RECEIPT_STATUS_OPTIONS } from "@/lib/receiptStatus";
+import { ReceiptStatusBadge } from "@/components/dashboard/ReceiptStatusBadge";
+import { countByStatus, groupBy } from "@/lib/utils";
+import { UtilityIcons } from "@/components/dashboard/UtilityIcons";
 
 const VIEWS = [
   { key: "phieu", label: "Theo phiếu nhập" },
@@ -128,54 +106,20 @@ export default async function Page({
     (lots.data ?? []).map((l: any) => [l.lot_code, Number(l.quantity_remaining)])
   );
 
-  const receiptQty = (r: any) =>
-    (r.product_receipt_lines ?? []).reduce((s: number, l: any) => s + Number(l.quantity), 0);
-  const receiptRemaining = (r: any) =>
-    (r.product_receipt_lines ?? []).reduce(
-      (s: number, l: any) => s + (remainingByLot.get(l.lot_code) ?? 0),
-      0
-    );
-  const receiptMoney = (r: any) =>
-    (r.product_receipt_lines ?? []).reduce(
-      (s: number, l: any) => s + Number(l.quantity) * Number(l.unit_cost ?? 0),
-      0
-    ) +
-    Number(r.shipping_fee ?? 0) -
-    Number(r.discount ?? 0);
-
   // Lọc trong bộ nhớ: cần đếm cả 6 tab nên dù sao cũng phải tải hết phiếu.
-  const counts: Record<string, number> = { "": all.length };
-  for (const r of all) counts[r.status] = (counts[r.status] ?? 0) + 1;
-  const countByStatus = (s: string) => counts[s] ?? 0;
+  const counts: Record<string, number> = { "": all.length, ...countByStatus(all) };
   const rows = (statusFilter === "" ? all : all.filter((r: any) => r.status === statusFilter)).map((r: any) => ({
     ...r,
-    qty: receiptQty(r),
-    remaining: receiptRemaining(r),
-    money: receiptMoney(r),
+    ...receiptFigures(r, r.product_receipt_lines ?? [], remainingByLot),
   }));
 
   const totalQty = rows.reduce((s: number, r: any) => s + r.qty, 0);
   const totalRemaining = rows.reduce((s: number, r: any) => s + r.remaining, 0);
   const totalMoney = rows.reduce((s: number, r: any) => s + r.money, 0);
-  // "Tổng tiền còn lại" = giá trị phần hàng chưa xuất khỏi kho, tính theo đơn
-  // giá nhập của chính dòng đó (không gánh phí vận chuyển / chiết khấu).
-  const totalRemainingMoney = rows.reduce(
-    (s: number, r: any) =>
-      s +
-      (r.product_receipt_lines ?? []).reduce(
-        (t: number, l: any) => t + (remainingByLot.get(l.lot_code) ?? 0) * Number(l.unit_cost ?? 0),
-        0
-      ),
-    0
-  );
+  const totalRemainingMoney = rows.reduce((s: number, r: any) => s + r.remainingMoney, 0);
 
   // Bấm vào dòng để mở modal sửa — gom sẵn dòng hàng theo từng phiếu.
-  const linesByReceipt = new Map<string, any[]>();
-  for (const l of lines.data ?? []) {
-    const arr = linesByReceipt.get(l.receipt_id) ?? [];
-    arr.push(l);
-    linesByReceipt.set(l.receipt_id, arr);
-  }
+  const linesByReceipt = groupBy<any>(lines.data ?? [], (l) => l.receipt_id);
   // Tab "Theo mẫu mã" cũng mở đúng phiếu chứa dòng đó, nên phải tra được phiếu
   // từ id — `rows` đã lọc theo trạng thái nên không dùng lại được.
   const receiptById = new Map((all as any[]).map((r) => [r.id, r]));
@@ -232,7 +176,7 @@ export default async function Page({
                 "Kho thành phẩm",
                 r.note ?? "",
                 r.suppliers?.name ?? "",
-                KIND_LABEL[r.kind] ?? r.kind,
+                RECEIPT_KIND_LABEL[r.kind] ?? r.kind,
                 r.qty,
                 r.remaining,
                 r.money,
@@ -253,7 +197,7 @@ export default async function Page({
                 l.products?.name ?? "",
                 l.products?.code ?? "",
                 "",
-                KIND_LABEL[l.product_receipts.kind] ?? l.product_receipts.kind,
+                RECEIPT_KIND_LABEL[l.product_receipts.kind] ?? l.product_receipts.kind,
                 l.note ?? "",
                 "Kho thành phẩm",
                 Number(l.quantity),
@@ -275,13 +219,7 @@ export default async function Page({
         <span className="border-b-2 border-primary px-1 pb-2 text-sm font-medium text-primary">
           {VIEWS.find((v) => v.key === view)?.label}
         </span>
-        <div className="flex gap-1 text-muted-foreground/50">
-          {UTILITY_ICONS.map((Icon, i) => (
-            <button key={i} type="button" disabled className="rounded p-1.5">
-              <Icon className="h-4 w-4" />
-            </button>
-          ))}
-        </div>
+        <UtilityIcons icons={UTILITY_ICONS} />
       </div>
 
       {view === "phieu" && (
@@ -290,7 +228,7 @@ export default async function Page({
             pills={TABS}
             active={statusFilter}
             href={statusHref}
-            count={countByStatus}
+            count={(s) => counts[s] ?? 0}
           />
 
           <DataTable
@@ -301,11 +239,7 @@ export default async function Page({
                 suppliers={suppliers.data ?? []}
                 pickItems={pickItems}
                 doc={{ ...rows[i], lines: linesByReceipt.get(rows[i].id) ?? [] }}
-                status={
-                  <Badge variant="outline" className={STATUS_CLASS[rows[i].status] ?? "text-muted-foreground"}>
-                    {STATUS_LABEL[rows[i].status] ?? rows[i].status}
-                  </Badge>
-                }
+                status={<ReceiptStatusBadge status={rows[i].status} />}
               >
                 {row}
               </ReceiptFormDialog>
@@ -318,7 +252,7 @@ export default async function Page({
               "Kho thành phẩm",
               r.note || "—",
               r.suppliers?.name ?? "—",
-              KIND_LABEL[r.kind] ?? r.kind,
+              RECEIPT_KIND_LABEL[r.kind] ?? r.kind,
               num(r.qty),
               num(r.remaining),
               vnd(r.money),
@@ -330,7 +264,7 @@ export default async function Page({
               <StatusSelect
                 key="s"
                 value={r.status}
-                options={optionsFor(r.status)}
+                options={statusOptionsFor(RECEIPT_STATUS_OPTIONS, r.status)}
                 action={setProductReceiptStatus.bind(null, r.id)}
                 disabled={r.status === "cancelled"}
               />,
@@ -369,11 +303,7 @@ export default async function Page({
                 suppliers={suppliers.data ?? []}
                 pickItems={pickItems}
                 doc={{ ...r, lines: linesByReceipt.get(r.id) ?? [] }}
-                status={
-                  <Badge variant="outline" className={STATUS_CLASS[r.status] ?? "text-muted-foreground"}>
-                    {STATUS_LABEL[r.status] ?? r.status}
-                  </Badge>
-                }
+                status={<ReceiptStatusBadge status={r.status} />}
               >
                 {row}
               </ReceiptFormDialog>
@@ -390,20 +320,14 @@ export default async function Page({
               // ponytail: product_receipt_lines chưa có product_variant_id —
               // xem lib/product-picks.ts, tồn kho thành phẩm không tách mẫu mã.
               "—",
-              KIND_LABEL[l.product_receipts.kind] ?? l.product_receipts.kind,
+              RECEIPT_KIND_LABEL[l.product_receipts.kind] ?? l.product_receipts.kind,
               l.note || "—",
               "Kho thành phẩm",
               num(l.quantity),
               remaining == null ? "—" : num(remaining),
               vnd(l.unit_cost ?? 0),
               vntime(l.product_receipts.created_at),
-              <Badge
-                key="s"
-                variant="outline"
-                className={STATUS_CLASS[l.product_receipts.status] ?? "text-muted-foreground"}
-              >
-                {STATUS_LABEL[l.product_receipts.status] ?? l.product_receipts.status}
-              </Badge>,
+              <ReceiptStatusBadge key="s" status={l.product_receipts.status} />,
             ];
           })}
           footer={[

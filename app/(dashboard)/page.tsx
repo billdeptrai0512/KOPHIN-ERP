@@ -17,17 +17,22 @@ export default async function DashboardPage({
   const { range, m } = await searchParams;
   const supabase = await createClient();
 
-  const [orders, products, productLots, productionOrders, debt] = await Promise.all([
+  const [orders, recent, products, productLots, productionOrders, debt] = await Promise.all([
+    supabase.from("orders").select("status, total_amount, order_date").order("created_at", { ascending: false }),
     supabase
       .from("orders")
-      .select("id, code, status, total_amount, order_date, created_at, customers(name)")
-      .order("created_at", { ascending: false }),
+      .select("id, code, status, total_amount, order_date, customers(name)")
+      .order("created_at", { ascending: false })
+      .limit(5),
     supabase
       .from("products")
       .select("id, code, name, unit, sale_price, low_stock_alert, low_stock_threshold")
       .eq("is_active", true),
     supabase.from("product_lots").select("product_id, quantity_remaining"),
-    supabase.from("production_orders").select("status"),
+    supabase
+      .from("production_orders")
+      .select("id", { count: "exact", head: true })
+      .in("status", ["draft", "in_progress"]),
     supabase.from("v_customer_debt").select("debt_balance"),
   ]);
 
@@ -70,12 +75,10 @@ export default async function DashboardPage({
   }
   lowStock.sort((a, b) => a.stock - b.stock);
 
-  const activeProduction = (productionOrders.data ?? []).filter(
-    (p) => p.status === "in_progress" || p.status === "draft"
-  ).length;
+  const activeProduction = productionOrders.count ?? 0;
   const totalDebt = (debt.data ?? []).reduce((s, d) => s + Number(d.debt_balance), 0);
 
-  const recentOrders = allOrders.slice(0, 5);
+  const recentOrders = recent.data ?? [];
 
   return (
     <div className="space-y-3 md:space-y-6">

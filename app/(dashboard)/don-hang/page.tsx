@@ -6,7 +6,7 @@ import { DataTable } from "@/components/dashboard/DataTable";
 import { StatusSelect, type StatusOption } from "@/components/dashboard/StatusSelect";
 import { ExportButton } from "@/components/dashboard/ExportButton";
 import { SearchBox } from "@/components/dashboard/SearchBox";
-import { ALL_ORDER_STATUSES, ORDER_STATUSES, SHIPPING_LABEL, countOrdersByStatus } from "@/lib/orderStatus";
+import { ALL_ORDER_STATUSES, ORDER_STATUSES, SHIPPING_LABEL } from "@/lib/orderStatus";
 import { buildStockByProduct } from "@/lib/product-picks";
 import { buildCustomerPicks } from "@/lib/customer-picks";
 import { orderProductLines } from "@/lib/order-lines";
@@ -16,6 +16,8 @@ import { SortSelect } from "@/components/dashboard/SortSelect";
 import { vnd, vndate, vntime } from "@/lib/format";
 import { OrderEditDialog } from "./OrderEditDialog";
 import { bulkUpdateOrderStatus, setOrderStatus } from "./actions";
+import { countByStatus } from "@/lib/utils";
+import { UtilityIcons } from "@/components/dashboard/UtilityIcons";
 
 const UTILITY_ICONS = [RefreshCw, Calendar, LayoutGrid, List, Filter, Save, Trash2];
 
@@ -119,7 +121,7 @@ export default async function Page({
   const all = (orders ?? []).filter(matchesQuery);
 
   const pills = [{ slug: "all", label: "Tất cả" }, ...ALL_ORDER_STATUSES];
-  const counts = countOrdersByStatus(all);
+  const counts = countByStatus(all);
   counts.all = all.length;
 
   const rows = statusFilter === "all" ? all : all.filter((o: any) => o.status === statusFilter);
@@ -200,13 +202,7 @@ export default async function Page({
           <span className="pb-2 text-muted-foreground/50">Trễ giao</span>
           <span className="pb-2 text-muted-foreground/50">Vị trí</span>
         </div>
-        <div className="flex gap-1 text-muted-foreground/50">
-          {UTILITY_ICONS.map((Icon, i) => (
-            <button key={i} type="button" disabled className="rounded p-1.5">
-              <Icon className="h-4 w-4" />
-            </button>
-          ))}
-        </div>
+        <UtilityIcons icons={UTILITY_ICONS} />
       </div>
 
       <BulkSelect>

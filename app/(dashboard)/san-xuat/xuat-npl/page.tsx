@@ -9,6 +9,8 @@ import { ExportButton } from "@/components/dashboard/ExportButton";
 import { StatusSelect, type StatusOption } from "@/components/dashboard/StatusSelect";
 import { IssueFormDialog } from "./IssueFormDialog";
 import { setMaterialIssueStatus } from "./actions";
+import { statusOptionsFor } from "@/lib/doc-status";
+import { countByStatus } from "@/lib/utils";
 
 const STATUS_LABEL: Record<string, string> = {
   draft: "Mới",
@@ -32,13 +34,6 @@ const STATUS_OPTIONS: StatusOption[] = [
   { slug: "confirmed", label: "Đã nhập hàng", cls: "bg-secondary" },
   { slug: "cancelled", label: "Đã huỷ", cls: "bg-destructive" },
 ];
-const optionsFor = (status: string) =>
-  status === "cancelled"
-    ? STATUS_OPTIONS.filter((o) => o.slug === "cancelled")
-    : status === "confirmed"
-      ? STATUS_OPTIONS.filter((o) => o.slug === "confirmed" || o.slug === "cancelled")
-      : STATUS_OPTIONS.filter((o) => o.slug !== "confirmed");
-
 function issueStatusBadge(status: string) {
   return (
     <Badge variant="outline" className={STATUS_CLASS[status] ?? "text-muted-foreground"}>
@@ -103,9 +98,7 @@ export default async function Page({
 
   // Lọc trong bộ nhớ: cần đếm cả 5 tab nên dù sao cũng phải tải hết phiếu.
   const allIssues = issues.data ?? [];
-  const counts: Record<string, number> = { "": allIssues.length };
-  for (const i of allIssues) counts[i.status] = (counts[i.status] ?? 0) + 1;
-  const countByStatus = (s: string) => counts[s] ?? 0;
+  const counts: Record<string, number> = { "": allIssues.length, ...countByStatus(allIssues) };
 
   const issueQty = (i: any) =>
     (i.material_issue_lines ?? []).reduce((s: number, l: any) => s + Number(l.quantity), 0);
@@ -152,7 +145,7 @@ export default async function Page({
             )}
           >
             {t.label}
-            <span className="rounded bg-muted-foreground/15 px-1.5 text-xs">{countByStatus(t.key)}</span>
+            <span className="rounded bg-muted-foreground/15 px-1.5 text-xs">{counts[t.key] ?? 0}</span>
           </Link>
         ))}
       </div>
@@ -189,7 +182,7 @@ export default async function Page({
           <StatusSelect
             key="s"
             value={i.status}
-            options={optionsFor(i.status)}
+            options={statusOptionsFor(STATUS_OPTIONS, i.status)}
             action={setMaterialIssueStatus.bind(null, i.id)}
             disabled={i.status === "cancelled"}
           />,

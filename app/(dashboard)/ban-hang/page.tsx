@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getUser } from "@/lib/supabase/server";
 import { buildStockByProduct } from "@/lib/product-picks";
 import { buildCustomerPicks } from "@/lib/customer-picks";
 import { OrderBuilder } from "./OrderBuilder";
@@ -27,7 +27,7 @@ export default async function Page({
       .select(
         "customer_id, recipient_name, recipient_phone, recipient_address, status, total_amount, order_date"
       ),
-    supabase.auth.getUser(),
+    getUser(),
   ]);
 
   const stockByProduct = buildStockByProduct(lots.data ?? []);

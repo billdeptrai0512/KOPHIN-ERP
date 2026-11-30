@@ -11,6 +11,9 @@ import { SearchBox } from "@/components/dashboard/SearchBox";
 import { StatusSelect, type StatusOption } from "@/components/dashboard/StatusSelect";
 import { IssueFormDialog } from "./IssueFormDialog";
 import { setProductIssueStatus } from "./actions";
+import { statusOptionsFor } from "@/lib/doc-status";
+import { countByStatus } from "@/lib/utils";
+import { UtilityIcons } from "@/components/dashboard/UtilityIcons";
 
 // ponytail: 'in_transit' ("Đang chuyển hàng") chưa có writer — xem 0019.
 const STATUS_LABEL: Record<string, string> = {
@@ -35,13 +38,6 @@ const STATUS_OPTIONS: StatusOption[] = [
   { slug: "confirmed", label: "Hoàn thành", cls: "bg-secondary" },
   { slug: "cancelled", label: "Đã huỷ", cls: "bg-destructive" },
 ];
-const optionsFor = (status: string) =>
-  status === "cancelled"
-    ? STATUS_OPTIONS.filter((o) => o.slug === "cancelled")
-    : status === "confirmed"
-      ? STATUS_OPTIONS.filter((o) => o.slug === "confirmed" || o.slug === "cancelled")
-      : STATUS_OPTIONS.filter((o) => o.slug !== "confirmed");
-
 // slug rỗng = tab "Tất cả"
 const TABS = [
   { slug: "", label: "Tất cả" },
@@ -103,9 +99,7 @@ export default async function Page({
     ) - Number(i.discount ?? 0);
 
   // Lọc trong bộ nhớ: cần đếm cả 5 tab nên dù sao cũng phải tải hết phiếu.
-  const counts: Record<string, number> = { "": all.length };
-  for (const i of all) counts[i.status] = (counts[i.status] ?? 0) + 1;
-  const countByStatus = (s: string) => counts[s] ?? 0;
+  const counts: Record<string, number> = { "": all.length, ...countByStatus(all) };
   const rows = (statusFilter === "" ? all : all.filter((i: any) => i.status === statusFilter)).map((i: any) => ({
     ...i,
     qty: issueQty(i),
@@ -152,20 +146,14 @@ export default async function Page({
 
       <div className="flex items-center justify-between border-b pb-2">
         <span className="border-b-2 border-primary px-1 pb-2 text-sm font-medium text-primary">Xuất hàng</span>
-        <div className="flex gap-1 text-muted-foreground/50">
-          {UTILITY_ICONS.map((Icon, i) => (
-            <button key={i} type="button" disabled className="rounded p-1.5">
-              <Icon className="h-4 w-4" />
-            </button>
-          ))}
-        </div>
+        <UtilityIcons icons={UTILITY_ICONS} />
       </div>
 
       <FilterPills
         pills={TABS}
         active={statusFilter}
         href={(slug) => pillHref("/kho-hang/xuat-hang", "status", slug, q ? { q } : {})}
-        count={countByStatus}
+        count={(s) => counts[s] ?? 0}
       />
 
       <DataTable
@@ -201,7 +189,7 @@ export default async function Page({
           <StatusSelect
             key="s"
             value={i.status}
-            options={optionsFor(i.status)}
+            options={statusOptionsFor(STATUS_OPTIONS, i.status)}
             action={setProductIssueStatus.bind(null, i.id)}
             disabled={i.status === "cancelled"}
           />,

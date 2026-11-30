@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { createProduct, updateProduct } from "./actions";
+import { Field } from "@/components/dashboard/Field";
 
 type Supplier = { id: string; name: string };
 
@@ -135,15 +136,6 @@ function editsFromVariants(variants: ProductVariantEdit[]): VariantEdits {
         image_url: v.image_url,
       },
     ])
-  );
-}
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="space-y-1.5">
-      <Label className="text-sm text-muted-foreground">{label}</Label>
-      {children}
-    </div>
   );
 }
 

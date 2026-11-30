@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { parseJsonArray, nextDocCode, vnLocalToIso } from "@/lib/utils";
 import { reverseMaterialWarehouseDoc } from "@/lib/warehouse-cancel";
+import { setDocStatus } from "@/lib/doc-status";
 
 const PATH = "/san-xuat/nhap-npl";
 
@@ -145,42 +146,16 @@ export async function confirmMaterialReceipt(formData: FormData) {
 
 // Ô trạng thái ngay trên dòng. 'confirmed' cố tình không đi qua đây: nhập kho
 // là sinh lô từ dòng hàng, phải bấm "Đã xác nhận" trong modal.
-const FREE_STATUSES = ["draft", "approved", "partial"];
-
 export async function setMaterialReceiptStatus(id: string, status: string) {
-  const supabase = await createClient();
-  const { data: doc } = await supabase
-    .from("material_receipts")
-    .select("code, status")
-    .eq("id", id)
-    .single();
-  if (!doc) throw new Error("Không tìm thấy phiếu nhập");
-  if (doc.status === status) return;
-  if (doc.status === "cancelled") throw new Error("Phiếu đã huỷ");
-
-  if (status === "cancelled") {
-    if (doc.status === "confirmed") {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      await reverseMaterialWarehouseDoc(
-        supabase,
-        "material_receipts",
-        id,
-        `Huỷ phiếu nhập NPL ${doc.code}`,
-        user?.email ?? null
-      );
-    }
-  } else if (doc.status === "confirmed" || !FREE_STATUSES.includes(status)) {
-    throw new Error("Trạng thái không hợp lệ");
-  }
-
-  const { error } = await supabase
-    .from("material_receipts")
-    .update({ status, updated_at: new Date().toISOString() })
-    .eq("id", id);
-  if (error) throw new Error(error.message);
-
-  revalidatePath(PATH);
-  revalidatePath("/kho-hang/xuat-nhap-kho");
+  await setDocStatus({
+    table: "material_receipts",
+    id,
+    status,
+    freeStatuses: ["draft", "approved", "partial"],
+    notFound: "Không tìm thấy phiếu nhập",
+    cancelNote: "Huỷ phiếu nhập NPL",
+    reverse: reverseMaterialWarehouseDoc,
+    extra: { updated_at: new Date().toISOString() },
+    paths: [PATH, "/kho-hang/xuat-nhap-kho"],
+  });
 }
