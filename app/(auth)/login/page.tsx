@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ArrowRight, Eye, EyeOff, Lock, Mail } from "lucide-react";
+import { Eye, EyeOff, Lock, Mail } from "lucide-react";
 
 const field = "h-12 rounded-xl bg-muted/50 pl-11 text-base";
 
@@ -46,7 +46,7 @@ export default function LoginPage() {
     <div className="flex min-h-dvh justify-center bg-white px-5 pt-14 pb-8 md:items-center md:bg-muted/40 md:p-4">
       <div className="w-full max-w-[300px] md:max-w-sm md:rounded-xl md:border md:bg-card md:p-8 md:shadow-sm">
         <h1 className="sr-only">KOPOS ERP – Phần mềm quản trị toàn diện</h1>
-        <Image src="/kopos-wordmark.png" alt="" width={600} height={234} preload className="mb-10 h-auto w-full md:mb-6" />
+        <Image src="/kopos-wordmark.png" alt="" width={600} height={234} preload className="mx-auto mb-10 h-auto w-52 md:mb-6 md:w-full" />
 
         <form onSubmit={signInWithEmail} className="space-y-5">
           <div className="space-y-2">
@@ -94,10 +94,9 @@ export default function LoginPage() {
           <Button
             type="submit"
             disabled={loading}
-            className="relative h-12 w-full rounded-xl bg-[#f37b4d] text-base font-semibold text-white shadow-sm hover:bg-[#e86a3a]"
+            className="h-12 w-full rounded-xl bg-[#f37b4d] text-base font-semibold text-white shadow-sm hover:bg-[#e86a3a]"
           >
             {loading ? "Đang đăng nhập..." : "Đăng nhập"}
-            <ArrowRight className="absolute right-4 size-5" />
           </Button>
         </form>
 
