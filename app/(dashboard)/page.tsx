@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { Suspense } from "react";
 import { MobileStats } from "./MobileStats";
 import Loading from "./loading";
+import { HScroll } from "@/components/dashboard/HScroll";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { StatusBadge } from "@/components/dashboard/StatusBadge";
 import { ALL_ORDER_STATUSES } from "@/lib/orderStatus";
@@ -135,7 +136,7 @@ async function Overview() {
       {/* Mobile: một thẻ, lưới 4 cột với số ở trên nhãn; desktop: hàng nút như cũ. */}
       <section className="max-md:rounded-xl max-md:border max-md:bg-card max-md:p-4">
         <h3 className="mb-2 border-b pb-3 font-semibold md:hidden">Trạng thái đơn hàng</h3>
-        <div className="grid grid-cols-4 gap-1 md:flex md:gap-2 md:overflow-x-auto md:[scrollbar-width:none]">
+        <HScroll className="grid grid-cols-4 gap-1 md:flex md:gap-2 md:overflow-x-auto md:[scrollbar-width:none]">
           {statusPills.map((s) => (
             <Link
               key={s.slug}
@@ -148,7 +149,7 @@ async function Overview() {
               {s.label} <span className="font-semibold max-md:text-lg">{statusCounts[s.slug] ?? 0}</span>
             </Link>
           ))}
-        </div>
+        </HScroll>
       </section>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">

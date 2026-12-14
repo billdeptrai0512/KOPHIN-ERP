@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/dashboard/DataTable";
 import { StatusSelect, type StatusOption } from "@/components/dashboard/StatusSelect";
 import { ExportButton } from "@/components/dashboard/ExportButton";
+import { UtilityIcons } from "@/components/dashboard/UtilityIcons";
 import { SearchBox } from "@/components/dashboard/SearchBox";
 import { ALL_ORDER_STATUSES, ORDER_STATUSES, SHIPPING_LABEL } from "@/lib/orderStatus";
 import { buildStockByProduct } from "@/lib/product-picks";
@@ -17,10 +18,8 @@ import { vnd, vndate, vntime } from "@/lib/format";
 import { OrderEditDialog } from "./OrderEditDialog";
 import { bulkUpdateOrderStatus, setOrderStatus } from "./actions";
 import { countByStatus } from "@/lib/utils";
-import { UtilityIcons } from "@/components/dashboard/UtilityIcons";
 import { AutoSubmitForm } from "@/components/dashboard/AutoSubmitForm";
 
-const UTILITY_ICONS = [RefreshCw, Calendar, LayoutGrid, List, Filter, Save, Trash2];
 
 const PAYMENT_METHOD_LABEL: Record<string, string> = {
   cash: "Tiền mặt",
@@ -67,6 +66,8 @@ const ORDER_HEADERS = [
   "Cập nhật TT",
   "Trạng thái",
 ];
+
+const UTILITY_ICONS = [RefreshCw, Calendar, LayoutGrid, List, Filter, Save, Trash2];
 
 export default async function Page({
   searchParams,
@@ -149,11 +150,9 @@ export default async function Page({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2 max-md:rounded-xl max-md:border max-md:bg-card max-md:p-3">
-        {/* Mobile: hàng 1 là ô tìm + sắp xếp, hàng 2 là 2 nút. */}
-        <div className="flex items-center gap-3 max-md:w-full max-md:gap-2 max-md:[&>form]:flex-1">
-          <span className="shrink-0 max-md:hidden border-b-2 border-primary px-1 pb-2 text-sm font-medium whitespace-nowrap text-primary">
-            Tất cả
-          </span>
+        {/* Mobile: hàng 1 là ô tìm + sắp xếp, hàng 2 là khoảng ngày. */}
+        {/* Ô tìm giãn theo chỗ trống (tới max-w-md) cho placeholder hiện đủ. */}
+        <div className="flex flex-1 items-center gap-3 max-md:w-full max-md:gap-2 [&>form]:flex-1 md:[&>form]:max-w-md">
           <SearchBox
             action="/don-hang"
             hidden={{ status, from, to }}
@@ -171,57 +170,49 @@ export default async function Page({
           <span className="text-muted-foreground">–</span>
           <input type="date" name="to" aria-label="Đến ngày" defaultValue={to} className="h-9 min-w-0 rounded-lg border bg-muted px-2 max-md:h-10 max-md:flex-1" />
         </AutoSubmitForm>
-        <div className="flex gap-2 max-md:w-full max-md:[&>*]:h-10 max-md:[&>*]:flex-1">
-          <Button variant="outline" disabled>
-            Chọn đơn
-          </Button>
-          <Button variant="outline" disabled>
-            Vận hành
-          </Button>
-          <Button variant="outline" disabled>
-            Xuất
-          </Button>
-          <Button variant="outline" disabled>
-            Nhập
-          </Button>
-          <ExportButton
-            filename="don-hang"
-            headers={ORDER_HEADERS}
-            rows={rowsWithProducts.map(({ o, products: lineProducts }) => [
-              o.code,
-              o.note_invoice ?? "",
-              vntime(o.created_at),
-              PAYMENT_METHOD_LABEL[o.payment_method] ?? "",
-              o.customers?.name ?? "",
-              taxCodeByCustomer.get(o.customer_id) || "",
-              o.customers?.phone ?? "",
-              o.recipient_address ?? "",
-              lineProducts.map(([name, qty]) => `${name} x ${qty}`).join("; "),
-              o.total_amount,
-              vndate(o.expected_delivery_at),
-              o.shipping_unit ? (SHIPPING_LABEL[o.shipping_unit] ?? o.shipping_unit) : "",
-              vndate(o.handover_deadline_at),
-              vntime(o.updated_at),
-              o.status,
-            ])}
-          />
-          <Button asChild>
-            <Link href="/ban-hang">
-              <Plus className="size-4" /> Tạo đơn
-            </Link>
-          </Button>
-        </div>
       </div>
 
-      {/* Hàng tab/icon này toàn chỗ giữ chỗ — mobile giấu cho gọn. */}
-      <div className="flex items-center justify-between max-md:hidden">
-        <div className="flex gap-4 text-sm">
+      {/* Tab/icon là chỗ giữ chỗ — mobile chỉ giữ 2 nút Xuất / Tạo đơn. */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex gap-4 text-sm max-md:hidden">
           <span className="border-b-2 border-primary pb-2 font-medium text-primary">Đơn hàng</span>
           <span className="pb-2 text-muted-foreground/50">Cần xử lý</span>
           <span className="pb-2 text-muted-foreground/50">Trễ giao</span>
           <span className="pb-2 text-muted-foreground/50">Vị trí</span>
         </div>
-        <UtilityIcons icons={UTILITY_ICONS} />
+        <div className="flex items-center gap-3 max-md:w-full">
+          <div className="max-md:hidden">
+            <UtilityIcons icons={UTILITY_ICONS} />
+          </div>
+          <div className="flex gap-2 max-md:w-full max-md:[&>*]:h-10 max-md:[&>*]:flex-1">
+            <ExportButton
+              filename="don-hang"
+              headers={ORDER_HEADERS}
+              rows={rowsWithProducts.map(({ o, products: lineProducts }) => [
+                o.code,
+                o.note_invoice ?? "",
+                vntime(o.created_at),
+                PAYMENT_METHOD_LABEL[o.payment_method] ?? "",
+                o.customers?.name ?? "",
+                taxCodeByCustomer.get(o.customer_id) || "",
+                o.customers?.phone ?? "",
+                o.recipient_address ?? "",
+                lineProducts.map(([name, qty]) => `${name} x ${qty}`).join("; "),
+                o.total_amount,
+                vndate(o.expected_delivery_at),
+                o.shipping_unit ? (SHIPPING_LABEL[o.shipping_unit] ?? o.shipping_unit) : "",
+                vndate(o.handover_deadline_at),
+                vntime(o.updated_at),
+                o.status,
+              ])}
+            />
+            <Button asChild>
+              <Link href="/ban-hang">
+                <Plus className="size-4" /> Tạo đơn
+              </Link>
+            </Button>
+          </div>
+        </div>
       </div>
 
       <BulkSelect>

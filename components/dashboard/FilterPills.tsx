@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { HScroll } from "./HScroll";
 
 export type Pill = { slug: string; label: string };
 
@@ -22,10 +23,10 @@ export function FilterPills({
   variant?: "scroll" | "segmented";
 }) {
   return (
-    <div
+    <HScroll
       className={cn(
         "flex gap-1 rounded-lg bg-muted p-1",
-        variant === "scroll" ? "overflow-x-auto" : "w-fit shrink-0 whitespace-nowrap"
+        variant === "scroll" ? "overflow-x-auto [scrollbar-width:none]" : "w-fit shrink-0 whitespace-nowrap"
       )}
     >
       {pills.map((p) => (
@@ -54,7 +55,7 @@ export function FilterPills({
           )}
         </Link>
       ))}
-    </div>
+    </HScroll>
   );
 }
 
