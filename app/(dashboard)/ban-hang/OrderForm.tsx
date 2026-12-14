@@ -37,6 +37,7 @@ import { ORDER_STATUSES } from "@/lib/orderStatus";
 import { Row } from "@/components/dashboard/Row";
 import { Panel } from "@/components/dashboard/Panel";
 import { PaymentQr } from "@/components/dashboard/PaymentQr";
+import { ShareInvoiceButton } from "@/components/dashboard/ShareInvoiceButton";
 import { Avatar } from "@/components/dashboard/Avatar";
 import { type CustomerPick } from "@/lib/customer-picks";
 import { CustomerDetailDialog } from "../khach-hang/CustomerDetailDialog";
@@ -198,6 +199,7 @@ export function OrderForm({
         pending={pending}
         onSave={save}
         embedded={!!orderId}
+        orderId={orderId}
         primaryStatus={(currentStatus as (typeof ORDER_STATUSES)[number]["slug"]) ?? "new"}
       />
     </div>
@@ -802,9 +804,11 @@ function FooterBar({
   pending,
   onSave,
   embedded,
+  orderId,
   primaryStatus,
 }: {
   totalDue: number;
+  orderId?: string;
   pending: boolean;
   onSave: (status: (typeof ORDER_STATUSES)[number]["slug"]) => void;
   embedded?: boolean;
@@ -825,6 +829,7 @@ function FooterBar({
         <p className="text-muted-foreground">COD: {vnd(totalDue)}</p>
       </div>
       <div className="flex gap-2">
+        {orderId && <ShareInvoiceButton id={orderId} />}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button type="button" variant="outline">
@@ -834,7 +839,12 @@ function FooterBar({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            {["Hóa đơn bán hàng", "Phiếu giao hàng", "Tem vận đơn"].map((t) => (
+            {/* Đơn chưa lưu thì chưa có id để in. ponytail: Phiếu giao hàng / Tem
+                vận đơn chờ mẫu in ở Cấu hình (feedback mục V). */}
+            <DropdownMenuItem disabled={!orderId} onClick={() => window.open(`/in/${orderId}`, "_blank")}>
+              Hóa đơn bán hàng
+            </DropdownMenuItem>
+            {["Phiếu giao hàng", "Tem vận đơn"].map((t) => (
               <DropdownMenuItem key={t} disabled>
                 {t}
               </DropdownMenuItem>
