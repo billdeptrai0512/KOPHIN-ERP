@@ -2,7 +2,6 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { DAY, METRICS, RANGES, daysAgo, delta, forecast, isoDay, periods, summarize, type Metric, type StatOrder } from "@/lib/stats";
-import { buildStockByProduct } from "@/lib/product-picks";
 import { AutoSubmitForm } from "@/components/dashboard/AutoSubmitForm";
 import { num, vnd } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -162,17 +161,18 @@ export async function MobileStats({
   );
 }
 
-async function Forecast() {
+// Dự báo đặt hàng NPL (cà phê nhân, bao bì...) cho xưởng: tốc độ tiêu hao NPL
+// theo lệnh sản xuất FORECAST_WINDOW ngày qua so với tồn lô NPL hiện có.
+export async function Forecast() {
   const supabase = await createClient();
   const since = daysAgo(FORECAST_WINDOW);
-  // Hàng đã bán trong FORECAST_WINDOW ngày, bỏ đơn huỷ. Lật trang như trên.
-  const rows: { quantity: number | string; product_lots: { product_id: string } | null }[] = [];
+  // ponytail: chỉ tính NPL đã ghi tiêu hao vào lệnh SX; xuất NPL rời không tính.
+  const rows: { qty_consumed: number | string; material_lots: { material_id: string } | null }[] = [];
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await supabase
-      .from("order_items")
-      .select("quantity, product_lots(product_id), orders!inner(status, created_at)")
-      .gte("orders.created_at", since)
-      .neq("orders.status", "cancelled")
+      .from("production_order_consumptions")
+      .select("qty_consumed, material_lots(material_id)")
+      .gte("created_at", since)
       .order("id")
       .range(from, from + PAGE - 1);
     if (error) {
@@ -181,30 +181,30 @@ async function Forecast() {
     rows.push(...(data as unknown as typeof rows));
     if (data.length < PAGE) break;
   }
-  const [products, lots] = await Promise.all([
-    supabase.from("products").select("id, name, unit").eq("is_active", true),
-    supabase.from("product_lots").select("product_id, quantity_remaining"),
+  const [materials, lots] = await Promise.all([
+    supabase.from("materials").select("id, name, unit"),
+    supabase.from("material_lots").select("material_id, quantity_remaining"),
   ]);
 
-  const sold = new Map<string, number>();
+  const used = new Map<string, number>();
   for (const r of rows) {
-    const id = r.product_lots?.product_id;
-    if (id) sold.set(id, (sold.get(id) ?? 0) + Number(r.quantity));
+    const id = r.material_lots?.material_id;
+    if (id) used.set(id, (used.get(id) ?? 0) + Number(r.qty_consumed));
   }
-  const byId = new Map((products.data ?? []).map((p) => [p.id, p]));
-  const list = forecast(sold, buildStockByProduct(lots.data ?? []), FORECAST_WINDOW, FORECAST_COVER).filter((f) =>
-    byId.has(f.id)
-  );
-  const days = (d: number) => (d <= 0 ? "Hết hàng" : `Đủ bán ${d >= 999 ? "> 999" : num(Math.floor(d))} ngày`);
+  const stock = new Map<string, number>();
+  for (const l of lots.data ?? []) stock.set(l.material_id, (stock.get(l.material_id) ?? 0) + Number(l.quantity_remaining));
+  const byId = new Map((materials.data ?? []).map((p) => [p.id, p]));
+  const list = forecast(used, stock, FORECAST_WINDOW, FORECAST_COVER).filter((f) => byId.has(f.id));
+  const days = (d: number) => (d <= 0 ? "Hết hàng" : `Đủ dùng ${d >= 999 ? "> 999" : num(Math.floor(d))} ngày`);
 
   return (
     <section className="rounded-xl border bg-card p-4">
-      <h2 className="border-b pb-3 text-base font-medium">Dự báo đặt hàng</h2>
+      <h2 className="border-b pb-3 text-base font-semibold">Dự báo đặt hàng</h2>
       <p className="py-2 text-xs text-muted-foreground">
-        Theo tốc độ bán {FORECAST_WINDOW} ngày qua · gợi ý bổ sung đủ bán {FORECAST_COVER} ngày tới
+        Nguyên phụ liệu · theo tiêu hao sản xuất {FORECAST_WINDOW} ngày qua · gợi ý nhập đủ dùng {FORECAST_COVER} ngày tới
       </p>
       {list.length === 0 ? (
-        <p className="py-6 text-center text-sm text-muted-foreground">Chưa có đơn bán trong {FORECAST_WINDOW} ngày qua</p>
+        <p className="py-6 text-center text-sm text-muted-foreground">Chưa có tiêu hao NPL trong {FORECAST_WINDOW} ngày qua</p>
       ) : (
         <ul className="divide-y text-sm">
           {list.map((f) => {
@@ -213,10 +213,10 @@ async function Forecast() {
               <li key={f.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 py-2.5">
                 <span className="truncate font-medium">{p.name}</span>
                 <span className={cn("text-right font-semibold", f.suggest > 0 ? "text-destructive" : "text-secondary")}>
-                  {f.suggest > 0 ? `Cần thêm ${num(f.suggest)} ${p.unit}` : "Đủ hàng"}
+                  {f.suggest > 0 ? `Cần nhập ${num(f.suggest)} ${p.unit}` : "Đủ hàng"}
                 </span>
                 <span className="text-xs text-muted-foreground">
-                  Bán ~{num(+f.perDay.toFixed(2))} {p.unit}/ngày · tồn {num(f.stock)} {p.unit}
+                  Dùng ~{num(+f.perDay.toFixed(2))} {p.unit}/ngày · tồn {num(f.stock)} {p.unit}
                 </span>
                 <span className="text-right text-xs text-muted-foreground">{days(f.daysLeft)}</span>
               </li>

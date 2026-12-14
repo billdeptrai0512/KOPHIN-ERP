@@ -2,15 +2,13 @@ import Link from "next/link";
 import { AlertTriangle, CheckCircle2, Factory, Package, Wallet } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { Suspense } from "react";
-import { MobileStats } from "./MobileStats";
+import { Forecast, MobileStats } from "./MobileStats";
 import Loading from "./loading";
-import { HScroll } from "@/components/dashboard/HScroll";
 import { StatCard } from "@/components/dashboard/StatCard";
-import { StatusBadge } from "@/components/dashboard/StatusBadge";
-import { ALL_ORDER_STATUSES } from "@/lib/orderStatus";
 import { buildStockByProduct } from "@/lib/product-picks";
+import { vnd, num } from "@/lib/format";
+import { ALL_ORDER_STATUSES, ORDER_STATUS_BG } from "@/lib/orderStatus";
 import { cn } from "@/lib/utils";
-import { vnd, num, vndate } from "@/lib/format";
 
 export default async function DashboardPage({
   searchParams,
@@ -36,13 +34,8 @@ export default async function DashboardPage({
 async function Overview() {
   const supabase = await createClient();
 
-  const [orders, recent, products, productLots, productionOrders, debt] = await Promise.all([
+  const [orders, products, productLots, productionOrders, debt] = await Promise.all([
     supabase.from("orders").select("status, total_amount, order_date").order("created_at", { ascending: false }),
-    supabase
-      .from("orders")
-      .select("id, code, status, total_amount, order_date, customers(name)")
-      .order("created_at", { ascending: false })
-      .limit(5),
     supabase
       .from("products")
       .select("id, code, name, unit, sale_price, low_stock_alert, low_stock_threshold")
@@ -58,8 +51,8 @@ async function Overview() {
   const allOrders = orders.data ?? [];
   const today = new Date().toISOString().slice(0, 10);
 
-  // Một lượt duy nhất qua allOrders cho mọi số liệu đơn hàng (đếm theo trạng
-  // thái, doanh thu hôm nay/tổng) thay vì filter/reduce riêng cho từng số.
+  // Một lượt duy nhất qua allOrders cho đếm trạng thái, doanh thu hôm nay/tổng
+  // thay vì filter/reduce riêng cho từng số.
   const statusCounts: Record<string, number> = {};
   let revenue = 0;
   let todayOrderCount = 0;
@@ -73,7 +66,6 @@ async function Overview() {
       todayRevenue += Number(o.total_amount);
     }
   }
-  const statusPills = ALL_ORDER_STATUSES;
 
   const stockByProduct = buildStockByProduct(productLots.data ?? []);
   const stockQty = (productLots.data ?? []).reduce((s, l) => s + Number(l.quantity_remaining), 0);
@@ -97,7 +89,6 @@ async function Overview() {
   const activeProduction = productionOrders.count ?? 0;
   const totalDebt = (debt.data ?? []).reduce((s, d) => s + Number(d.debt_balance), 0);
 
-  const recentOrders = recent.data ?? [];
 
   return (
     <>
@@ -133,58 +124,40 @@ async function Overview() {
         />
       </div>
 
-      {/* Mobile: một thẻ, lưới 4 cột với số ở trên nhãn; desktop: hàng nút như cũ. */}
-      <section className="max-md:rounded-xl max-md:border max-md:bg-card max-md:p-4">
-        <h3 className="mb-2 border-b pb-3 font-semibold md:hidden">Trạng thái đơn hàng</h3>
-        <HScroll className="grid grid-cols-4 gap-1 md:flex md:gap-2 md:overflow-x-auto md:[scrollbar-width:none]">
-          {statusPills.map((s) => (
-            <Link
-              key={s.slug}
-              href={`/don-hang?status=${s.slug}`}
-              className={cn(
-                "flex items-center rounded-lg text-sm hover:bg-muted max-md:flex-col-reverse max-md:justify-end max-md:gap-0.5 max-md:py-2 max-md:text-center max-md:text-xs max-md:leading-tight md:shrink-0 md:gap-1.5 md:whitespace-nowrap md:border md:bg-card md:px-3 md:py-1.5",
-                (statusCounts[s.slug] ?? 0) === 0 && "text-muted-foreground/50"
-              )}
-            >
-              {s.label} <span className="font-semibold max-md:text-lg">{statusCounts[s.slug] ?? 0}</span>
-            </Link>
-          ))}
-        </HScroll>
+
+      {/* Điện thoại: lưới 4 cột, số trên nhãn. Desktop: ô một dòng có chấm màu
+          trạng thái, nhãn trái số phải — 9 cột chen chúc làm nhãn gãy dòng. */}
+      <section className="rounded-xl border bg-card p-4">
+        <h3 className="mb-2 border-b pb-3 font-semibold md:mb-3">Trạng thái đơn hàng</h3>
+        <div className="grid grid-cols-4 gap-1 md:grid-cols-3 md:gap-2 xl:grid-cols-5">
+          {ALL_ORDER_STATUSES.map((s) => {
+            const n = statusCounts[s.slug] ?? 0;
+            return (
+              <Link
+                key={s.slug}
+                href={`/don-hang?status=${s.slug}`}
+                className={cn(
+                  "flex flex-col-reverse justify-end gap-0.5 rounded-lg py-2 text-center text-xs leading-tight hover:bg-muted",
+                  "md:flex-row md:items-center md:justify-start md:gap-2 md:border md:px-3 md:text-left md:text-sm",
+                  n === 0 && "text-muted-foreground/50"
+                )}
+              >
+                <span className={cn("size-2 shrink-0 rounded-full max-md:hidden", n ? ORDER_STATUS_BG[s.slug] : "bg-muted-foreground/30")} />
+                <span className="md:flex-1 md:truncate">{s.label}</span>
+                <span className="text-lg font-semibold md:text-base">{n}</span>
+              </Link>
+            );
+          })}
+        </div>
       </section>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <section className="rounded-xl border bg-card p-4">
-          <h3 className="mb-3 font-semibold">Đơn hàng gần đây</h3>
-          {recentOrders.length === 0 ? (
-            <p className="py-6 text-center text-sm text-muted-foreground">Chưa có đơn hàng</p>
-          ) : (
-            <div className="divide-y border-t text-sm">
-              {recentOrders.map((o: any) => (
-                // Lưới 2×2 (mã + khách | tiền, ngày | trạng thái) ở mọi màn: cột
-                // nửa trang trên desktop cũng không đủ chỗ cho một hàng ngang.
-                <Link
-                  key={o.id}
-                  href={`/don-hang?order=${o.id}`}
-                  className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 py-3 md:-mx-2 md:rounded-lg md:px-2 md:py-2.5 md:hover:bg-muted"
-                >
-                  <span className="min-w-0 truncate">
-                    <span className="font-medium text-primary">{o.code}</span>{" "}
-                    <span className="text-muted-foreground">· {o.customers?.name ?? "—"}</span>
-                  </span>
-                  <span className="order-3 self-center text-xs text-muted-foreground">
-                    {vndate(o.order_date)}
-                  </span>
-                  <span className="order-2 text-right font-semibold">
-                    {vnd(o.total_amount)}
-                  </span>
-                  <span className="order-4 text-right">
-                    <StatusBadge status={o.status} />
-                  </span>
-                </Link>
-              ))}
-            </div>
-          )}
-        </section>
+        {/* Mobile đã có card này trong MobileStats. */}
+        <div className="max-md:hidden">
+          <Suspense fallback={<div className="h-40 animate-pulse rounded-xl bg-muted" />}>
+            <Forecast />
+          </Suspense>
+        </div>
 
         <section className="rounded-xl border bg-card p-4">
           <h3 className="mb-3 flex items-center gap-1.5 font-semibold">

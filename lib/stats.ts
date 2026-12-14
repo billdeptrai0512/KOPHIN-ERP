@@ -84,8 +84,8 @@ export function summarize(orders: StatOrder[], start: number, days: number) {
 // % thay đổi; null khi kỳ trước bằng 0 (không có gì để so).
 export const delta = (cur: number, prev: number) => (prev === 0 ? null : ((cur - prev) / prev) * 100);
 
-// Dự báo đặt hàng: tốc độ bán trung bình/ngày trong `window` ngày qua, số ngày
-// tồn kho còn đủ bán, và lượng cần bổ sung để đủ bán `cover` ngày tới.
+// Dự báo đặt hàng: tốc độ dùng trung bình/ngày trong `window` ngày qua, số ngày
+// tồn kho còn đủ dùng, và lượng cần nhập để đủ dùng `cover` ngày tới.
 // ponytail: trung bình phẳng, không tính mùa vụ/xu hướng — đủ để biết món nào
 // sắp hết; cần chính xác hơn thì dùng trung bình có trọng số theo tuần.
 export function forecast(
