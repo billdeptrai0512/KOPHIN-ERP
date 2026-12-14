@@ -1,16 +1,19 @@
 import { cn } from "@/lib/utils";
+import type { TableLayout } from "@/lib/tableLayout";
+import { TableLayoutControls } from "./TableLayoutControls";
 
 export function DataTable({
-  headers,
-  rows,
+  headers: rawHeaders,
+  rows: rawRows,
   empty,
   stickyLastColumn,
   stickyFirstColumn,
-  footer,
+  footer: rawFooter,
   rowWrapper,
   tableId,
-  columnKeys,
+  columnKeys: rawKeys,
   mobileHide,
+  layout,
 }: {
   // ReactNode chứ không phải string: cột đầu có thể là ô tick "chọn tất cả".
   headers: React.ReactNode[];
@@ -31,11 +34,32 @@ export function DataTable({
   columnKeys?: string[];
   // Dưới md mỗi dòng thành một thẻ; liệt kê tên cột phụ để thẻ không quá dài.
   mobileHide?: string[];
+  // Có prop này (đọc bằng getTableLayout(tableId)) thì người dùng kéo được độ
+  // rộng và thứ tự cột. Ô tick đầu và cột ghim cuối luôn đứng yên.
+  layout?: TableLayout;
 }) {
-  const lastIndex = headers.length - 1;
+  const lastIndex = rawHeaders.length - 1;
   // Cột "Trạng thái" luôn ghim bên phải như Pancake — bật sẵn ở đây thay vì bắt
   // từng bảng nhớ truyền stickyLastColumn (cột này luôn đứng cuối).
-  const sticky = stickyLastColumn || headers[lastIndex] === "Trạng thái";
+  const sticky = stickyLastColumn || rawHeaders[lastIndex] === "Trạng thái";
+  const movable = rawHeaders
+    .map((h, i) => (typeof h === "string" && !(sticky && i === lastIndex) ? i : -1))
+    .filter((i) => i >= 0);
+  const rank = (i: number) => {
+    const at = layout?.o?.indexOf(rawHeaders[i] as string) ?? -1;
+    return at < 0 ? 1000 + i : at;
+  };
+  const sorted = movable.toSorted((a, b) => rank(a) - rank(b));
+  const perm = rawHeaders.map((_, i) => (movable.includes(i) ? sorted.shift()! : i));
+  const pick = <T,>(arr: T[]) => perm.map((i) => arr[i]);
+  const headers = pick(rawHeaders);
+  const rows = rawRows.map(pick);
+  const footer = rawFooter && pick(rawFooter);
+  const columnKeys = rawKeys && pick(rawKeys);
+  const widthStyle = (label?: string) => {
+    const w = label ? layout?.w?.[label] : undefined;
+    return w ? { width: w, minWidth: w, maxWidth: w } : undefined;
+  };
   const stickyCls = "sticky right-0 z-10 border-l";
   const firstCls = "sticky left-0 z-10 border-r";
   // Ô nào cần ghim, và nền gì. Nền ô ghim buộc phải đục, nếu không nội dung
@@ -54,6 +78,7 @@ export function DataTable({
   const cell = (c: React.ReactNode, i: number, bg: string) => {
     const h = headers[i];
     const label = typeof h === "string" ? h : undefined;
+    const ws = widthStyle(label);
     return (
       <td
         key={i}
@@ -62,27 +87,47 @@ export function DataTable({
         data-mobile={label && mobileHide?.includes(label) ? "hide" : undefined}
         className={cn("whitespace-nowrap px-4 py-2.5", pin(i, bg))}
       >
-        <div>{c}</div>
+        <div style={ws} className={cn(ws && "overflow-hidden text-ellipsis")}>
+          {c}
+        </div>
       </td>
     );
   };
   return (
-    <div id={tableId && `dt-${tableId}`} className="mobile-cards overflow-x-auto rounded-xl border bg-card">
+    <div id={tableId && `dt-${tableId}`} className="mobile-cards relative overflow-x-auto rounded-xl border bg-card">
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b bg-muted text-left">
-            {headers.map((h, i) => (
-              <th
-                key={i}
-                data-col={columnKeys?.[i]}
-                className={cn(
-                  "whitespace-nowrap px-4 py-2.5 font-medium",
-                  pin(i, "bg-muted")
-                )}
-              >
-                {h}
-              </th>
-            ))}
+            {headers.map((h, i) => {
+              const label = typeof h === "string" ? h : undefined;
+              const can = !!layout && movable.includes(perm[i]);
+              const ws = widthStyle(label);
+              return (
+                <th
+                  key={i}
+                  data-col={columnKeys?.[i]}
+                  data-label={label}
+                  draggable={can || undefined}
+                  title={can ? "Kéo để đổi chỗ cột" : undefined}
+                  className={cn(
+                    "whitespace-nowrap px-4 py-2.5 font-medium",
+                    can && "relative cursor-grab active:cursor-grabbing",
+                    pin(i, "bg-muted")
+                  )}
+                >
+                  <div style={ws} className={cn(ws && "overflow-hidden text-ellipsis")}>
+                    {h}
+                  </div>
+                  {can && (
+                    <span
+                      data-resize
+                      title="Kéo để đổi độ rộng, nhấp đúp để về mặc định"
+                      className="absolute inset-y-0 -right-1 z-20 w-2 cursor-col-resize after:absolute after:inset-y-2 after:left-1/2 after:w-px after:bg-border hover:after:bg-primary max-md:hidden"
+                    />
+                  )}
+                </th>
+              );
+            })}
           </tr>
         </thead>
         <tbody>
@@ -113,6 +158,7 @@ export function DataTable({
           </tfoot>
         )}
       </table>
+      {layout && tableId && <TableLayoutControls tableId={tableId} />}
     </div>
   );
 }

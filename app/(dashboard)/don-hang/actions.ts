@@ -88,3 +88,26 @@ export async function updateOrder(orderId: string, payload: SaveOrderPayload) {
   revalidatePath("/khach-hang");
   revalidatePath("/kho-hang/xuat-nhap-kho");
 }
+
+// Gắn/bỏ thẻ ngay trên dòng danh sách, không phải mở modal sửa cả đơn.
+export async function setOrderTags(orderId: string, tags: string[]) {
+  const clean = [...new Set(tags.map((t) => t.trim()).filter(Boolean))].slice(0, 20);
+  const supabase = await createClient();
+  const { error } = await supabase.from("orders").update({ tags: clean }).eq("id", orderId);
+  if (error) throw new Error(error.message);
+  revalidatePath("/don-hang");
+}
+
+// Tạo thẻ mới ngay từ dropdown (khách tự đặt tên); màu suy từ tên, đổi ở Cấu hình.
+const TAG_COLORS = ["#0f766e", "#2563eb", "#0891b2", "#ea580c", "#16a34a", "#9333ea", "#db2777", "#ca8a04", "#64748b"];
+export async function createOrderTag(name: string) {
+  const clean = name.trim().slice(0, 40);
+  if (!clean) throw new Error("Tên thẻ không được trống");
+  const color = TAG_COLORS[[...clean].reduce((h, c) => h + c.charCodeAt(0), 0) % TAG_COLORS.length];
+  const supabase = await createClient();
+  const { error } = await supabase.from("order_tags").upsert({ name: clean, color }, { onConflict: "name", ignoreDuplicates: true });
+  if (error) throw new Error(error.message);
+  revalidatePath("/don-hang");
+  revalidatePath("/cau-hinh");
+  return { name: clean, color };
+}

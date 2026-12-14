@@ -5,7 +5,7 @@ import { Label } from "@/components/ui/label";
 import { Panel } from "@/components/dashboard/Panel";
 import { BANKS, vietQrUrl } from "@/lib/bank";
 import { getSettings } from "@/lib/settings";
-import { saveBankSettings, saveShopSettings, saveWarehouse } from "./actions";
+import { saveBankSettings, saveShopSettings, saveWarehouse, saveOrderTag, deleteOrderTag } from "./actions";
 
 function Field({ name, label, initial, ...rest }: { name: string; label: string; initial?: string | null } & React.ComponentProps<"input">) {
   return (
@@ -23,10 +23,11 @@ function Saved({ show }: { show: boolean }) {
 export default async function Page({ searchParams }: { searchParams: Promise<{ saved?: string }> }) {
   const { saved } = await searchParams;
   const supabase = await createClient();
-  const [s, warehouses, staff] = await Promise.all([
+  const [s, warehouses, staff, tags] = await Promise.all([
     getSettings(),
     supabase.from("warehouses").select("id, name").order("created_at"),
     supabase.from("v_staff").select("id, email"),
+    supabase.from("order_tags").select("name, color").order("created_at"),
   ]);
   const qr = vietQrUrl(s);
 
@@ -95,6 +96,35 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
           <form action={saveWarehouse} className="flex gap-2 border-t pt-3">
             <Input name="name" placeholder="Tên kho mới" aria-label="Tên kho mới" required />
             <Button type="submit">Thêm kho</Button>
+          </form>
+        </div>
+      </Panel>
+
+      <Panel title="Thẻ đơn hàng" divider="body">
+        <div className="space-y-2">
+          {tags.error && <p className="text-sm text-destructive">Cần chạy migration 0038_order_tags.sql trên Supabase.</p>}
+          {(tags.data ?? []).map((t) => (
+            <div key={t.name} className="flex items-center gap-2">
+              <form action={saveOrderTag} className="flex flex-1 items-center gap-2">
+                <input type="hidden" name="name" value={t.name} />
+                <input type="color" name="color" defaultValue={t.color} aria-label={`Màu thẻ ${t.name}`} className="size-9 shrink-0 cursor-pointer rounded border bg-card p-1" />
+                <span className="flex-1 truncate text-sm">{t.name}</span>
+                <Button type="submit" variant="outline" size="sm">
+                  Lưu màu
+                </Button>
+              </form>
+              <form action={deleteOrderTag}>
+                <input type="hidden" name="name" value={t.name} />
+                <Button type="submit" variant="outline" size="sm" className="text-destructive">
+                  Xoá
+                </Button>
+              </form>
+            </div>
+          ))}
+          <form action={saveOrderTag} className="flex gap-2 border-t pt-3">
+            <input type="color" name="color" defaultValue="#2563eb" aria-label="Màu thẻ mới" className="size-9 shrink-0 cursor-pointer rounded border bg-card p-1" />
+            <Input name="name" placeholder="Tên thẻ mới" aria-label="Tên thẻ mới" maxLength={40} required />
+            <Button type="submit">Thêm thẻ</Button>
           </form>
         </div>
       </Panel>

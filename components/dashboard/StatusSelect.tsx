@@ -1,7 +1,8 @@
 "use client";
 
 import { useTransition } from "react";
-import { ChevronDown } from "lucide-react";
+import { Car, Check, ChevronDown, Clock, Gift, ShieldCheck, Wallet, XCircle, Zap, type LucideIcon } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { toast } from "@/lib/toast";
 
@@ -11,8 +12,19 @@ export type StatusOption = { slug: string; label: string; cls: string };
 
 // Ô trạng thái trong bảng, theo Pancake: nút đặc màu theo trạng thái, chữ căn
 // trái, mũi tên bên phải, đổi được ngay tại dòng.
-// ponytail: <select> thường thay vì dropdown tự dựng — có sẵn bàn phím, a11y,
-// và menu native; đổi khi cần icon/màu trong từng option.
+// Menu Radix (bàn phím, a11y có sẵn) thay <select> native vì cần icon từng dòng.
+// Icon theo slug (icon là component, không truyền được từ server page sang).
+const ICONS: Record<string, LucideIcon> = {
+  pending: Clock,
+  priority: Zap,
+  confirmed: ShieldCheck,
+  packing: Gift,
+  awaiting_shipment: Check,
+  shipped: Car,
+  paid: Wallet,
+  cancelled: XCircle,
+};
+
 export function StatusSelect({
   value,
   options,
@@ -30,46 +42,53 @@ export function StatusSelect({
   const current = options.find((o) => o.slug === value);
   const locked = disabled || pending;
 
+  // Đổi trạng thái có thể bị chối chính đáng (huỷ phiếu nhập mà hàng đã bán mất
+  // một phần). Không bắt ở đây thì lỗi từ server action nổi lên error boundary
+  // và sập cả trang vì một thao tác hỏng.
+  const change = (next: string) =>
+    startTransition(async () => {
+      try {
+        await action(next);
+      } catch (err) {
+        toast("Không đổi được trạng thái", err instanceof Error ? err.message : undefined, "error");
+      }
+    });
+
   return (
     // Cả <tr> là trigger mở modal nên phải chặn click nổi lên.
-    <span
-      onClick={(e) => e.stopPropagation()}
-      className={cn(
-        "relative inline-flex w-[150px] rounded-md text-xs font-medium text-white",
-        current?.cls,
-        pending && "opacity-60"
-      )}
-    >
-      <select
-        value={value}
-        disabled={locked}
-        onChange={(e) => {
-          const next = e.target.value;
-          // Đổi trạng thái có thể bị chối chính đáng (huỷ phiếu nhập mà hàng đã
-          // bán mất một phần). Không bắt ở đây thì lỗi từ server action nổi lên
-          // error boundary và sập cả trang vì một thao tác hỏng.
-          startTransition(async () => {
-            try {
-              await action(next);
-            } catch (err) {
-              toast("Không đổi được trạng thái", err instanceof Error ? err.message : undefined, "error");
-            }
-          });
-        }}
-        className={cn(
-          "w-full appearance-none rounded-md bg-transparent py-1 pl-2 pr-6 outline-none",
-          locked ? "cursor-default" : "cursor-pointer"
-        )}
-      >
-        {options.map((o) => (
-          <option key={o.slug} value={o.slug} className="bg-card text-foreground">
-            {o.label}
-          </option>
-        ))}
-      </select>
-      {!disabled && (
-        <ChevronDown className="pointer-events-none absolute right-1.5 top-1/2 h-3 w-3 -translate-y-1/2" />
-      )}
+    <span onClick={(e) => e.stopPropagation()} className="inline-flex">
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger
+          disabled={locked}
+          className={cn(
+            "flex w-[150px] items-center justify-between gap-1 rounded-md py-1 pl-2 pr-1.5 text-left text-xs font-medium text-white outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+            current?.cls,
+            pending && "opacity-60",
+            locked ? "cursor-default" : "cursor-pointer"
+          )}
+        >
+          <span className="truncate">{current?.label ?? value}</span>
+          {!disabled && <ChevronDown className="size-3 shrink-0" />}
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="w-auto min-w-52 rounded-xl p-1.5">
+          {options
+            .filter((o) => o.slug !== value)
+            .map((o) => {
+              const Icon = ICONS[o.slug];
+              return (
+                <DropdownMenuItem
+                  key={o.slug}
+                  variant={o.slug === "cancelled" ? "destructive" : "default"}
+                  onSelect={() => change(o.slug)}
+                  className="gap-3 rounded-lg px-3 py-2 text-sm focus:bg-primary/10 focus:text-primary"
+                >
+                  {Icon && <Icon className="size-4" />}
+                  {o.label}
+                </DropdownMenuItem>
+              );
+            })}
+        </DropdownMenuContent>
+      </DropdownMenu>
     </span>
   );
 }

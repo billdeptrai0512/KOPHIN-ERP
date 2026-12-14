@@ -201,6 +201,7 @@
       "check code total"
       "customer customer phone"
       "product product product"
+      "tags tags tags"
       "time time status";
     align-items: center;
     gap: 0.375rem 0.75rem;
@@ -242,6 +243,9 @@
   #dt-don-hang td[data-label="Sản phẩm"] {
     grid-area: product;
     color: var(--muted-foreground);
+  }
+  #dt-don-hang tbody td[data-label="Thẻ"] {
+    grid-area: tags;
   }
   #dt-don-hang td[data-label="Thời gian tạo"] {
     grid-area: time;

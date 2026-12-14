@@ -61,3 +61,24 @@ export async function saveWarehouse(form: FormData) {
   if (error) throw new Error(error.message);
   revalidatePath("/cau-hinh");
 }
+
+// Thẻ đơn hàng: thêm / đổi màu / xoá. Xoá thì trigger 0038 gỡ thẻ khỏi các đơn.
+export async function saveOrderTag(form: FormData) {
+  const name = String(form.get("name") ?? "").trim().slice(0, 40);
+  const color = String(form.get("color") ?? "");
+  if (!name) throw new Error("Tên thẻ không được trống");
+  if (!/^#[0-9a-f]{6}$/i.test(color)) throw new Error("Màu không hợp lệ");
+  const supabase = await createClient();
+  const { error } = await supabase.from("order_tags").upsert({ name, color }, { onConflict: "name" });
+  if (error) throw new Error(error.message);
+  revalidatePath("/cau-hinh");
+  revalidatePath("/don-hang");
+}
+
+export async function deleteOrderTag(form: FormData) {
+  const supabase = await createClient();
+  const { error } = await supabase.from("order_tags").delete().eq("name", String(form.get("name") ?? ""));
+  if (error) throw new Error(error.message);
+  revalidatePath("/cau-hinh");
+  revalidatePath("/don-hang");
+}

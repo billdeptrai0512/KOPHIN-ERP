@@ -4,10 +4,12 @@ import { createClient } from "@/lib/supabase/server";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/dashboard/DataTable";
 import { StatusSelect, type StatusOption } from "@/components/dashboard/StatusSelect";
+import { OrderTags, type TagDef } from "./OrderTags";
+import { getTableLayout } from "@/lib/tableLayout";
 import { ExportButton } from "@/components/dashboard/ExportButton";
 import { UtilityIcons } from "@/components/dashboard/UtilityIcons";
 import { SearchBox } from "@/components/dashboard/SearchBox";
-import { ALL_ORDER_STATUSES, ORDER_STATUSES, SHIPPING_LABEL } from "@/lib/orderStatus";
+import { ALL_ORDER_STATUSES, ORDER_STATUSES, ORDER_STATUS_BG, SHIPPING_LABEL } from "@/lib/orderStatus";
 import { buildStockByProduct } from "@/lib/product-picks";
 import { buildCustomerPicks } from "@/lib/customer-picks";
 import { orderProductLines } from "@/lib/order-lines";
@@ -38,15 +40,15 @@ const SORTS = [
 // "cancelled" luôn có mặt để huỷ đơn từ dòng, thay cho nút Huỷ ở trang chi
 // tiết cũ (đã xoá); đơn đã huỷ thì khoá hẳn (StatusSelect disabled).
 const ORDER_STATUS_OPTIONS: StatusOption[] = [
-  { slug: "new", label: "Mới", cls: "bg-muted-foreground" },
-  { slug: "pending", label: "Chờ hàng", cls: "bg-muted-foreground" },
-  { slug: "priority", label: "Ưu tiên xuất đơn", cls: "bg-accent" },
-  { slug: "confirmed", label: "Xác nhận đơn hàng", cls: "bg-secondary" },
-  { slug: "packing", label: "Đang đóng hàng", cls: "bg-primary" },
-  { slug: "awaiting_shipment", label: "Chờ chuyển hàng", cls: "bg-primary" },
-  { slug: "shipped", label: "Gửi hàng đi", cls: "bg-secondary" },
-  { slug: "paid", label: "Đã thu tiền", cls: "bg-secondary" },
-  { slug: "cancelled", label: "Đã huỷ", cls: "bg-destructive" },
+  { slug: "new", label: "Mới", cls: ORDER_STATUS_BG.new },
+  { slug: "pending", label: "Chờ hàng", cls: ORDER_STATUS_BG.pending },
+  { slug: "priority", label: "Ưu tiên xuất đơn", cls: ORDER_STATUS_BG.priority },
+  { slug: "confirmed", label: "Xác nhận đơn hàng", cls: ORDER_STATUS_BG.confirmed },
+  { slug: "packing", label: "Đang đóng hàng", cls: ORDER_STATUS_BG.packing },
+  { slug: "awaiting_shipment", label: "Chờ chuyển hàng", cls: ORDER_STATUS_BG.awaiting_shipment },
+  { slug: "shipped", label: "Gửi hàng đi", cls: ORDER_STATUS_BG.shipped },
+  { slug: "paid", label: "Đã thu tiền", cls: ORDER_STATUS_BG.paid },
+  { slug: "cancelled", label: "Đã huỷ", cls: ORDER_STATUS_BG.cancelled },
 ];
 
 const ORDER_HEADERS = [
@@ -62,8 +64,8 @@ const ORDER_HEADERS = [
   "Tổng tiền",
   "Dự kiến nhận hàng",
   "Vận chuyển",
-  "Hạn bàn giao",
   "Cập nhật TT",
+  "Thẻ",
   "Trạng thái",
 ];
 
@@ -81,7 +83,7 @@ export default async function Page({
   // products/lots/staff phục vụ modal sửa đơn (mở lại form bán hàng ngay trên
   // danh sách), order_items lấy thêm unit_price/product_id để dựng lại các
   // dòng hàng — xem draftFromOrder.
-  const [{ data: orders }, productRes, lotRes, staffRes, customerRes] = await Promise.all([
+  const [{ data: orders }, productRes, lotRes, staffRes, customerRes, tagRes] = await Promise.all([
     supabase
       .from("orders")
       .select(
@@ -97,7 +99,10 @@ export default async function Page({
     supabase.from("v_staff").select("id, email").order("email"),
     // select("*"): thẻ khách trong modal sửa đơn cần cả bộ cột để mở modal hồ sơ.
     supabase.from("customers").select("*").order("name"),
+    // Bảng từ migration 0038 — chưa chạy thì lỗi, coi như danh mục rỗng.
+    supabase.from("order_tags").select("name, color").order("created_at"),
   ]);
+  const tagCatalog: TagDef[] = tagRes.data ?? [];
 
   const stockByProduct = buildStockByProduct(lotRes.data ?? []);
   const products = (productRes.data ?? []).map((p) => ({
@@ -119,7 +124,7 @@ export default async function Page({
   const term = q.trim().toLowerCase();
   const matchesQuery = (o: any) =>
     !term ||
-    `${o.code} ${o.customers?.name ?? ""} ${o.customers?.phone ?? ""} ${o.note_internal ?? ""}`
+    `${o.code} ${o.customers?.name ?? ""} ${o.customers?.phone ?? ""} ${o.note_internal ?? ""} ${(o.tags ?? []).join(" ")}`
       .toLowerCase()
       .includes(term);
   // Lọc theo ngày đặt (order_date dạng YYYY-MM-DD nên so chuỗi là đủ).
@@ -201,8 +206,8 @@ export default async function Page({
                 o.total_amount,
                 vndate(o.expected_delivery_at),
                 o.shipping_unit ? (SHIPPING_LABEL[o.shipping_unit] ?? o.shipping_unit) : "",
-                vndate(o.handover_deadline_at),
                 vntime(o.updated_at),
+                (o.tags ?? []).join("; "),
                 o.status,
               ])}
             />
@@ -234,6 +239,7 @@ export default async function Page({
         <DataTable
           // Mobile: bố cục thẻ riêng theo #dt-don-hang trong globals.css.
           tableId="don-hang"
+          layout={await getTableLayout("don-hang")}
           mobileHide={[
             "Hoá đơn",
             "Hình thức thanh toán",
@@ -241,7 +247,6 @@ export default async function Page({
             "Địa chỉ nhận hàng",
             "Dự kiến nhận hàng",
             "Vận chuyển",
-            "Hạn bàn giao",
             "Cập nhật TT",
           ]}
           headers={[<BulkCheckAll key="all" ids={rowIds} />, ...ORDER_HEADERS]}
@@ -295,8 +300,8 @@ export default async function Page({
               ) : (
                 "—"
               ),
-              vndate(o.handover_deadline_at),
               vntime(o.updated_at),
+              <OrderTags key="tags" id={o.id} tags={o.tags ?? []} catalog={tagCatalog} />,
               <StatusSelect
                 key="s"
                 value={o.status}

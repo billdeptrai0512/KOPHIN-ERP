@@ -19,13 +19,6 @@ import { Label } from "@/components/ui/label";
 import { MoneyInput, SpinnerInput } from "@/components/dashboard/MoneyInput";
 import { Textarea } from "@/components/ui/textarea";
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -510,19 +503,6 @@ function InfoPanel({
             onChange={(v) => patch({ careStaffId: v })}
           />
         </FieldRow>
-        <Dialog>
-          <DialogTrigger asChild>
-            <Button type="button" variant="outline" size="sm">
-              + Thêm thẻ
-            </Button>
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Quản lý thẻ</DialogTitle>
-            </DialogHeader>
-            <p className="text-sm text-muted-foreground">Tính năng gắn thẻ đang phát triển.</p>
-          </DialogContent>
-        </Dialog>
       </div>
     </Panel>
   );
