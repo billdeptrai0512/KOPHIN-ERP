@@ -88,6 +88,6 @@ from order_items oi join orders o on o.id = oi.order_id
 where o.code = 'DH-250710-01';
 
 -- ===== Thu 1 phần (còn công nợ) =====
-insert into payments (customer_id, order_id, direction, amount, method, paid_at, note)
-select o.customer_id, o.id, 'thu', 3000000, 'bank_transfer', '2026-07-12', 'Thanh toán đợt 1'
+insert into payments (code, customer_id, order_id, direction, amount, method, paid_at, note)
+select next_doc_code('PT', 'payments_code_seq'), o.customer_id, o.id, 'thu', 3000000, 'bank_transfer', '2026-07-12', 'Thanh toán đợt 1'
 from orders o where o.code = 'DH-250710-01';
