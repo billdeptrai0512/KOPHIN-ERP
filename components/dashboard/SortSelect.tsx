@@ -42,7 +42,9 @@ export function SortSelect({
           <SelectValue />
         </SelectTrigger>
       )}
-      <SelectContent>
+      {/* Nút icon ở góc header: kiểu item-aligned mặc định đẩy menu ra ngoài màn
+          hình, nên xổ xuống ngay dưới nút, căn mép phải. */}
+      <SelectContent {...(icon && { position: "popper", align: "end" } as const)}>
         {options.map((o) => (
           <SelectItem key={o.value} value={o.value}>
             {o.label}

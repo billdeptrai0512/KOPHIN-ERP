@@ -1,8 +1,9 @@
+import Form from "next/form";
 import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 
-// Ô "Mã / Ghi chú" của Pancake. Form GET thuần nên không cần "use client":
-// submit là điều hướng bình thường, searchParams của trang tự nhận `q`.
+// Ô "Mã / Ghi chú" của Pancake. Form GET qua next/form: submit là điều hướng
+// phía client (không tải lại cả trang), searchParams của trang tự nhận `q`.
 // `hidden` giữ lại các tham số khác (tab/trạng thái) để tìm kiếm không làm
 // văng người dùng về tab mặc định.
 //
@@ -21,7 +22,7 @@ export function SearchBox({
   placeholder?: string;
 }) {
   return (
-    <form action={action} className="relative w-full md:max-w-xs">
+    <Form action={action} className="relative w-full md:max-w-xs">
       {Object.entries(hidden)
         .filter(([, v]) => v)
         .map(([k, v]) => (
@@ -35,6 +36,6 @@ export function SearchBox({
         <Search className="size-4" />
       </button>
       <Input name="q" defaultValue={defaultValue} placeholder={placeholder} className="h-9 pl-8 max-md:h-10 max-md:placeholder:text-sm" />
-    </form>
+    </Form>
   );
 }

@@ -78,11 +78,13 @@ export default async function Page({
 }: {
   searchParams: Promise<{ status?: string; q?: string; order?: string; sort?: string; from?: string; to?: string }>;
 }) {
-  // Mặc định xem đơn hôm nay; xoá ô ngày (from= rỗng trên URL) là xem tất cả.
+  // Vào thẳng /don-hang (URL trống) thì xem đơn hôm nay; có param bất kỳ (lọc trạng
+  // thái từ Tổng quan, tìm kiếm khi đã xoá ngày…) mà thiếu from/to là xem mọi ngày.
+  const params = await searchParams;
   // eslint-disable-next-line react-hooks/purity -- server component, mỗi request render một lần
-  const today = isoDay(Date.now());
+  const today = Object.keys(params).length ? "" : isoDay(Date.now());
   const { status: statusFilter = "all", q = "", order: openId = "", sort = SORTS[0].value, from = today, to = today } =
-    await searchParams;
+    params;
   const supabase = await createClient();
 
   // products/lots/staff phục vụ modal sửa đơn (mở lại form bán hàng ngay trên
@@ -139,8 +141,7 @@ export default async function Page({
   const all = (orders ?? []).filter((o) => matchesQuery(o) && matchesDate(o));
   const status = statusFilter === "all" ? "" : statusFilter;
   // Giữ tìm kiếm + khoảng ngày khi bấm tab trạng thái / tìm kiếm.
-  // from/to giữ cả khi rỗng: bỏ đi thì quay về mặc định "hôm nay".
-  const keep = { ...(q ? { q } : {}), from, to };
+  const keep = Object.fromEntries(Object.entries({ q, from, to }).filter(([, v]) => v));
   const dateHidden = { status, q, sort: sort === SORTS[0].value ? "" : sort };
 
   const pills = [{ slug: "all", label: "Tất cả" }, ...ALL_ORDER_STATUSES];

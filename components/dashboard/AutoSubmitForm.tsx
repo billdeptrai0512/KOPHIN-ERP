@@ -1,14 +1,16 @@
 "use client";
 
-// Form GET tự gửi khi đổi một ô — chọn ngày xong là tải luôn, không cần nút.
+import Form from "next/form";
+
+// Form GET (next/form: điều hướng client, không tải lại trang) tự gửi khi đổi một ô — chọn ngày xong là tải luôn, không cần nút.
 // `hidden` giữ các tham số lọc khác trên URL (giá trị rỗng thì bỏ), như SearchBox.
 export function AutoSubmitForm({
   hidden = {},
   children,
   ...props
-}: Omit<React.ComponentProps<"form">, "hidden"> & { hidden?: Record<string, string> }) {
+}: Omit<React.ComponentProps<typeof Form>, "hidden"> & { hidden?: Record<string, string> }) {
   return (
-    <form
+    <Form
       {...props}
       // Ô ngày ẩn icon lịch → bấm vào đâu cũng mở lịch (Chrome desktop không tự mở).
       onClick={(e) => {
@@ -32,6 +34,6 @@ export function AutoSubmitForm({
           <input key={k} type="hidden" name={k} value={v} />
         ))}
       {children}
-    </form>
+    </Form>
   );
 }

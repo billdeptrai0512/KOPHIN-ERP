@@ -54,7 +54,7 @@ export function AppTopbar({ userEmail, newOrders = 0 }: { userEmail?: string; ne
       <div id="topbar-slot" className="flex min-w-0 flex-1 gap-2" />
       {!orders && (
       <Link
-        href="/don-hang?status=new&from=&to="
+        href="/don-hang?status=new"
         aria-label={`${newOrders} đơn mới`}
         className="relative flex size-10 shrink-0 items-center justify-center rounded-full bg-card shadow-sm"
       >

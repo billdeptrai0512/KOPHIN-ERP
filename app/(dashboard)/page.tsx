@@ -9,6 +9,7 @@ import { buildStockByProduct } from "@/lib/product-picks";
 import { vnd, num } from "@/lib/format";
 import { ALL_ORDER_STATUSES, ORDER_STATUS_BG } from "@/lib/orderStatus";
 import { cn } from "@/lib/utils";
+import { isoDay } from "@/lib/stats";
 
 export default async function DashboardPage({
   searchParams,
@@ -51,7 +52,9 @@ async function Overview() {
   ]);
 
   const allOrders = orders.data ?? [];
-  const today = new Date().toISOString().slice(0, 10);
+  // Ngày theo giờ VN (order_date là ngày VN) — toISOString là UTC, trước 7h sáng sẽ lệch về hôm qua.
+  // eslint-disable-next-line react-hooks/purity -- server component, mỗi request render một lần
+  const today = isoDay(Date.now());
 
   // Một lượt duy nhất qua allOrders cho đếm trạng thái, doanh thu hôm nay/tổng
   // thay vì filter/reduce riêng cho từng số.
@@ -143,8 +146,7 @@ async function Overview() {
             return (
               <Link
                 key={s.slug}
-                // from=&to= rỗng: xem mọi ngày, khớp số đếm (toàn bộ đơn) — bỏ đi thì Đơn hàng lọc mặc định hôm nay.
-                href={`/don-hang?status=${s.slug}&from=&to=`}
+                href={`/don-hang?status=${s.slug}`}
                 className={cn(
                   "flex flex-col-reverse justify-end gap-0.5 rounded-lg bg-muted py-2 text-center text-xs leading-tight transition-colors hover:bg-border",
                   "md:flex-row md:items-center md:justify-start md:gap-2 md:px-3 md:text-left md:text-sm",
