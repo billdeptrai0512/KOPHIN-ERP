@@ -24,7 +24,7 @@ export function ShareInvoiceButton({ id, code = "hoa-don" }: { id: string; code?
         a.href = URL.createObjectURL(file);
         a.download = file.name;
         a.click();
-        URL.revokeObjectURL(a.href);
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
       }
     } catch (e) {
       // Người dùng tự đóng bảng chia sẻ thì không phải lỗi.

@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
 import { getInvoice } from "@/lib/invoice";
-import { vietQrUrl, type BankSettings } from "@/lib/bank";
+import { vietQrUrl } from "@/lib/bank";
+import { getSettings } from "@/lib/settings";
+import { ShopHeader } from "./ShopHeader";
 import { num, vnd, vntime } from "@/lib/format";
 import { PrintActions } from "./PrintActions";
 
@@ -14,31 +15,14 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const inv = await getInvoice(id);
   if (!inv) notFound();
 
-  const { data: bank } = await (await createClient())
-    .from("app_settings")
-    .select("bank_bin, bank_account, bank_account_name")
-    .eq("id", 1)
-    .maybeSingle<BankSettings>();
-  const qr = inv.remaining > 0 ? vietQrUrl(bank, inv.remaining, inv.code) : null;
-
-  const rows: [string, number][] = [
-    ["Tổng tiền hàng", inv.subtotal],
-    ["Giảm giá", -inv.discount],
-    ["Phí vận chuyển + phụ thu", inv.extra],
-    ["Thuế", inv.tax],
-  ];
+  const settings = await getSettings();
+  const qr = inv.remaining > 0 ? vietQrUrl(settings, inv.remaining, inv.code) : null;
 
   return (
     <div className="mx-auto max-w-md bg-white p-6 text-sm text-black print:max-w-none print:p-0">
       <PrintActions id={id} code={inv.code} />
 
-      <header className="mb-4 border-b border-dashed border-black pb-3 text-center">
-        <p className="text-lg font-bold">KOPOS ERP</p>
-        <h1 className="mt-1 text-base font-bold uppercase">Hoá đơn bán hàng</h1>
-        <p>
-          {inv.code} · {vntime(inv.createdAt)}
-        </p>
-      </header>
+      <ShopHeader settings={settings} title="Hoá đơn bán hàng" sub={`${inv.code} · ${vntime(inv.createdAt)}`} />
 
       <section className="mb-3 space-y-0.5">
         <p>
@@ -72,14 +56,12 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       </table>
 
       <section className="ml-auto max-w-64 space-y-0.5">
-        {rows
-          .filter(([, v]) => v !== 0)
-          .map(([label, v]) => (
-            <p key={label} className="flex justify-between">
-              <span>{label}</span>
-              <span>{vnd(v)}</span>
-            </p>
-          ))}
+        {inv.totals.map(([label, v]) => (
+          <p key={label} className="flex justify-between">
+            <span>{label}</span>
+            <span>{vnd(v)}</span>
+          </p>
+        ))}
         <p className="flex justify-between border-t border-black pt-1 text-base font-bold">
           <span>Tổng cộng</span>
           <span>{vnd(inv.total)}</span>
@@ -102,7 +84,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         </div>
       )}
 
-      <p className="mt-4 text-center italic">Cảm ơn quý khách!</p>
+      <p className="mt-4 text-center italic">{settings?.invoice_footer || "Cảm ơn quý khách!"}</p>
     </div>
   );
 }

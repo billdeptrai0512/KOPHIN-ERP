@@ -15,15 +15,17 @@ export function DebtTotals({
   payable: number;
   outstanding: Record<string, { kind: string; amount: number }>;
 }) {
-  const selected = useBulkSelected();
+  // Lọc lại theo bảng hiện tại: dòng đã tick rồi bị bộ lọc giấu đi (hoặc công
+  // nợ đã huỷ) thì không tính.
+  const selected = useBulkSelected().filter((id) => id in outstanding);
   let r = receivable;
   let p = payable;
   if (selected.length) {
     r = p = 0;
     for (const id of selected) {
       const d = outstanding[id];
-      if (d?.kind === "phai_thu") r += d.amount;
-      else if (d) p += d.amount;
+      if (d.kind === "phai_thu") r += d.amount;
+      else p += d.amount;
     }
   }
 

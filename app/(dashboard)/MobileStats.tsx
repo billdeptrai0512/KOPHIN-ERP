@@ -91,9 +91,7 @@ export async function MobileStats({
           })}
         </nav>
         {custom && (
-          <AutoSubmitForm action="/" className="flex gap-2 text-sm">
-            <input type="hidden" name="range" value="custom" />
-            <input type="hidden" name="m" value={m} />
+          <AutoSubmitForm action="/" hidden={{ range: "custom", m }} className="flex gap-2 text-sm">
             <label className="min-w-0 flex-1">
               <span className="text-xs text-muted-foreground">Từ ngày</span>
               <input type="date" name="from" defaultValue={fromDay} required className="h-9 w-full rounded-lg border bg-muted px-2" />

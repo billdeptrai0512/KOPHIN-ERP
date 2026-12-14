@@ -13,12 +13,6 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (!inv) return new Response("Không tìm thấy đơn hàng", { status: 404 });
 
   const line = { display: "flex", justifyContent: "space-between" } as const;
-  const totals: [string, number][] = [
-    ["Tổng tiền hàng", inv.subtotal],
-    ["Giảm giá", -inv.discount],
-    ["Phí vận chuyển + phụ thu", inv.extra],
-    ["Thuế", inv.tax],
-  ];
 
   return new ImageResponse(
     (
@@ -49,14 +43,12 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
         ))}
 
         <div style={{ display: "flex", flexDirection: "column", marginTop: 16 }}>
-          {totals
-            .filter(([, v]) => v !== 0)
-            .map(([label, v]) => (
-              <div key={label} style={line}>
-                <span>{label}</span>
-                <span>{vnd(v)}</span>
-              </div>
-            ))}
+          {inv.totals.map(([label, v]) => (
+            <div key={label} style={line}>
+              <span>{label}</span>
+              <span>{vnd(v)}</span>
+            </div>
+          ))}
           <div style={{ ...line, borderTop: "2px solid #111", marginTop: 8, paddingTop: 8, fontSize: 30, fontWeight: 700 }}>
             <span>Tổng cộng</span>
             <span>{vnd(inv.total)}</span>

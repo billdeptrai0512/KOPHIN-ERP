@@ -26,5 +26,38 @@ export async function saveBankSettings(form: FormData) {
   if (error) throw new Error(error.message);
 
   revalidatePath("/cau-hinh");
-  redirect("/cau-hinh?saved=1");
+  redirect("/cau-hinh?saved=bank");
+}
+
+// Mẫu in: thông tin cửa hàng ở đầu hoá đơn / phiếu giao hàng (cột từ 0037).
+export async function saveShopSettings(form: FormData) {
+  const text = (k: string) => String(form.get(k) ?? "").trim() || null;
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("app_settings")
+    .update({
+      shop_name: text("shop_name"),
+      shop_address: text("shop_address"),
+      shop_phone: text("shop_phone"),
+      invoice_footer: text("invoice_footer"),
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", 1);
+  if (error) throw new Error(error.message);
+  revalidatePath("/cau-hinh");
+  redirect("/cau-hinh?saved=shop");
+}
+
+// Kho hàng: thêm / đổi tên. ponytail: chưa cho xoá — phiếu nhập/xuất và lệnh
+// sản xuất trỏ tới kho (khoá ngoại); cần thì làm "ngừng dùng" thay vì xoá.
+export async function saveWarehouse(form: FormData) {
+  const id = String(form.get("id") ?? "");
+  const name = String(form.get("name") ?? "").trim();
+  if (!name) throw new Error("Tên kho không được trống");
+  const supabase = await createClient();
+  const { error } = id
+    ? await supabase.from("warehouses").update({ name }).eq("id", id)
+    : await supabase.from("warehouses").insert({ name });
+  if (error) throw new Error(error.message);
+  revalidatePath("/cau-hinh");
 }

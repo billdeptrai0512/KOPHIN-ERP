@@ -839,16 +839,17 @@ function FooterBar({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            {/* Đơn chưa lưu thì chưa có id để in. ponytail: Phiếu giao hàng / Tem
-                vận đơn chờ mẫu in ở Cấu hình (feedback mục V). */}
-            <DropdownMenuItem disabled={!orderId} onClick={() => window.open(`/in/${orderId}`, "_blank")}>
-              Hóa đơn bán hàng
-            </DropdownMenuItem>
-            {["Phiếu giao hàng", "Tem vận đơn"].map((t) => (
-              <DropdownMenuItem key={t} disabled>
-                {t}
+            {/* Đơn chưa lưu thì chưa có id để in. ponytail: Tem vận đơn do đơn vị
+                vận chuyển cấp — chờ tích hợp GHN/GHTK. */}
+            {[
+              ["Hóa đơn bán hàng", ""],
+              ["Phiếu giao hàng", "/giao-hang"],
+            ].map(([label, path]) => (
+              <DropdownMenuItem key={label} disabled={!orderId} onClick={() => window.open(`/in/${orderId}${path}`, "_blank")}>
+                {label}
               </DropdownMenuItem>
             ))}
+            <DropdownMenuItem disabled>Tem vận đơn</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
 

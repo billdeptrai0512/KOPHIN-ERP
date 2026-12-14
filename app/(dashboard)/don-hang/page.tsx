@@ -122,7 +122,9 @@ export default async function Page({
       .toLowerCase()
       .includes(term);
   // Lọc theo ngày đặt (order_date dạng YYYY-MM-DD nên so chuỗi là đủ).
-  const matchesDate = (o: { order_date: string }) => (!from || o.order_date >= from) && (!to || o.order_date <= to);
+  // Chọn ngược (từ > đến) thì đổi chỗ, như Thống kê.
+  const [lo, hi] = from && to && from > to ? [to, from] : [from, to];
+  const matchesDate = (o: { order_date: string }) => (!lo || o.order_date >= lo) && (!hi || o.order_date <= hi);
   const all = (orders ?? []).filter((o) => matchesQuery(o) && matchesDate(o));
   const status = statusFilter === "all" ? "" : statusFilter;
   // Giữ tìm kiếm + khoảng ngày khi bấm tab trạng thái / tìm kiếm.
@@ -160,12 +162,11 @@ export default async function Page({
           />
           <SortSelect options={SORTS} />
         </div>
-        <AutoSubmitForm action="/don-hang" className="flex items-center gap-2 text-sm max-md:w-full">
-          {Object.entries({ status, q, sort: sort === SORTS[0].value ? "" : sort })
-            .filter(([, v]) => v)
-            .map(([k, v]) => (
-              <input key={k} type="hidden" name={k} value={v} />
-            ))}
+        <AutoSubmitForm
+          action="/don-hang"
+          hidden={{ status, q, sort: sort === SORTS[0].value ? "" : sort }}
+          className="flex items-center gap-2 text-sm max-md:w-full"
+        >
           <input type="date" name="from" aria-label="Từ ngày" defaultValue={from} className="h-9 min-w-0 rounded-lg border bg-muted px-2 max-md:h-10 max-md:flex-1" />
           <span className="text-muted-foreground">–</span>
           <input type="date" name="to" aria-label="Đến ngày" defaultValue={to} className="h-9 min-w-0 rounded-lg border bg-muted px-2 max-md:h-10 max-md:flex-1" />

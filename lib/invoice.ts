@@ -7,7 +7,7 @@ export async function getInvoice(id: string) {
   const { data: o } = await supabase
     .from("orders")
     .select(
-      "code, created_at, recipient_name, recipient_phone, recipient_address, subtotal, discount_amount, shipping_fee, surcharge, tax_amount, total_amount, cash_received, bank_transfer_amount, note_print, customers(name, phone), order_items(quantity, unit_price, product_lots(products(name, unit)))"
+      "code, status, created_at, recipient_name, recipient_phone, recipient_address, subtotal, discount_amount, shipping_fee, surcharge, tax_amount, total_amount, cash_received, bank_transfer_amount, note_print, shipping_unit, tracking_code, expected_delivery_at, customers(name, phone), order_items(quantity, unit_price, product_lots(products(name, unit)))"
     )
     .eq("id", id)
     .maybeSingle();
@@ -36,13 +36,22 @@ export async function getInvoice(id: string) {
     phone: o.recipient_phone || customer?.phone || "",
     address: o.recipient_address ?? "",
     items,
-    subtotal: Number(o.subtotal),
-    discount: Number(o.discount_amount),
-    extra: Number(o.shipping_fee) + Number(o.surcharge),
-    tax: Number(o.tax_amount),
     total,
-    remaining: Math.max(0, total - paid),
+    // Đơn "Đã thu tiền" coi như thu đủ dù chưa nhập tiền khách đưa / chuyển khoản.
+    remaining: o.status === "paid" ? 0 : Math.max(0, total - paid),
+    // Các dòng cộng/trừ trước "Tổng cộng" — dòng bằng 0 không in.
+    totals: (
+      [
+        ["Tổng tiền hàng", Number(o.subtotal)],
+        ["Giảm giá", -Number(o.discount_amount)],
+        ["Phí vận chuyển + phụ thu", Number(o.shipping_fee) + Number(o.surcharge)],
+        ["Thuế", Number(o.tax_amount)],
+      ] as [string, number][]
+    ).filter(([, v]) => v !== 0),
     note: (o.note_print as string | null) ?? "",
+    shippingUnit: (o.shipping_unit as string | null) ?? "",
+    trackingCode: (o.tracking_code as string | null) ?? "",
+    expectedAt: (o.expected_delivery_at as string | null) ?? "",
   };
 }
 

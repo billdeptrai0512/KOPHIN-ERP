@@ -50,12 +50,13 @@ export default async function Page({
   const term = q.trim().toLowerCase();
   const byKind = (debts.data ?? []).filter((d: any) => kindFilter === "all" || d.kind === kindFilter);
   // partner = "c:<id>" (khách) hoặc "s:<id>" (nhà cung cấp); ngày so theo giờ VN.
+  const [lo, hi] = from && to && from > to ? [to, from] : [from, to]; // chọn ngược thì đổi chỗ
   const all = byKind.filter((d) => {
     const day = isoDay(Date.parse(d.created_at));
     return (
       (!term || `${d.suppliers?.name ?? ""} ${d.customers?.name ?? ""}`.toLowerCase().includes(term)) &&
-      (!from || day >= from) &&
-      (!to || day <= to) &&
+      (!lo || day >= lo) &&
+      (!hi || day <= hi) &&
       (!partner || partner === `c:${d.customer_id}` || partner === `s:${d.supplier_id}`)
     );
   });
@@ -124,10 +125,7 @@ export default async function Page({
           </div>
         </div>
 
-        <AutoSubmitForm action="/tai-chinh/cong-no" className="flex flex-wrap items-center gap-2 text-sm">
-          {Object.entries(keep("from", "to", "partner")).map(([k, v]) => (
-            <input key={k} type="hidden" name={k} value={v} />
-          ))}
+        <AutoSubmitForm action="/tai-chinh/cong-no" hidden={keep("from", "to", "partner")} className="flex flex-wrap items-center gap-2 text-sm">
           <input type="date" name="from" aria-label="Từ ngày" defaultValue={from} className="h-9 min-w-0 rounded-lg border bg-muted px-2 max-md:flex-1" />
           <span className="text-muted-foreground">–</span>
           <input type="date" name="to" aria-label="Đến ngày" defaultValue={to} className="h-9 min-w-0 rounded-lg border bg-muted px-2 max-md:flex-1" />

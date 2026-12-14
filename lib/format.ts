@@ -6,12 +6,16 @@ export const vnd = (n: number | string | null | undefined) => vndFormat.format(N
 
 export const num = (n: number | string | null | undefined) => numFormat.format(Number(n ?? 0));
 
+// timeZone cố định giờ VN: các trang render trên server (chạy UTC khi deploy)
+// không thì lệch 7 tiếng. Ngày dạng "YYYY-MM-DD" là 0h UTC = 7h VN, vẫn đúng ngày.
+const TZ = "Asia/Ho_Chi_Minh";
+
 export const vndate = (d: string | null | undefined) =>
-  d ? new Date(d).toLocaleDateString("vi-VN") : "—";
+  d ? new Date(d).toLocaleDateString("vi-VN", { timeZone: TZ }) : "—";
 
 export const vntime = (d: string | null | undefined) =>
   d
-    ? new Date(d).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })
+    ? new Date(d).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", timeZone: TZ })
     : "—";
 
 export const vndatetime = (d: Date = new Date()) => {

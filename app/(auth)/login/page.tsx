@@ -43,7 +43,7 @@ export default function LoginPage() {
       <div className="w-full max-w-sm rounded-xl border bg-card p-8 shadow-sm">
         <div className="mb-6 rounded-lg bg-[#00324b] px-4 py-3">
           <h1 className="sr-only">KOPOS ERP – Phần mềm quản trị toàn diện</h1>
-          <Image src="/logo-wide.png" alt="" width={480} height={205} priority className="h-auto w-full" />
+          <Image src="/logo-wide.png" alt="" width={480} height={205} preload className="h-auto w-full" />
         </div>
 
         <form onSubmit={signInWithEmail} className="space-y-4">
