@@ -165,7 +165,7 @@ function SidebarHeader() {
 
 export function AppSidebar() {
   return (
-    <aside className="hidden w-60 shrink-0 flex-col border-r bg-sidebar md:flex">
+    <aside className="hidden w-48 shrink-0 flex-col border-r bg-sidebar md:flex">
       <SidebarHeader />
       <NavLinks />
     </aside>

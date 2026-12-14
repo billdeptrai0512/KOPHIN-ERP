@@ -135,13 +135,13 @@ async function Overview() {
       {/* Mobile: một thẻ, lưới 4 cột với số ở trên nhãn; desktop: hàng nút như cũ. */}
       <section className="max-md:rounded-xl max-md:border max-md:bg-card max-md:p-4">
         <h3 className="mb-2 border-b pb-3 font-semibold md:hidden">Trạng thái đơn hàng</h3>
-        <div className="grid grid-cols-4 gap-1 md:flex md:flex-wrap md:gap-2">
+        <div className="grid grid-cols-4 gap-1 md:flex md:gap-2 md:overflow-x-auto md:[scrollbar-width:none]">
           {statusPills.map((s) => (
             <Link
               key={s.slug}
               href={`/don-hang?status=${s.slug}`}
               className={cn(
-                "flex items-center rounded-lg text-sm hover:bg-muted max-md:flex-col-reverse max-md:justify-end max-md:gap-0.5 max-md:py-2 max-md:text-center max-md:text-xs max-md:leading-tight md:gap-1.5 md:border md:bg-card md:px-3 md:py-1.5",
+                "flex items-center rounded-lg text-sm hover:bg-muted max-md:flex-col-reverse max-md:justify-end max-md:gap-0.5 max-md:py-2 max-md:text-center max-md:text-xs max-md:leading-tight md:shrink-0 md:gap-1.5 md:whitespace-nowrap md:border md:bg-card md:px-3 md:py-1.5",
                 (statusCounts[s.slug] ?? 0) === 0 && "text-muted-foreground/50"
               )}
             >
@@ -157,26 +157,26 @@ async function Overview() {
           {recentOrders.length === 0 ? (
             <p className="py-6 text-center text-sm text-muted-foreground">Chưa có đơn hàng</p>
           ) : (
-            <div className="text-sm max-md:divide-y max-md:border-t md:space-y-2">
+            <div className="divide-y border-t text-sm">
               {recentOrders.map((o: any) => (
-                // Mobile: lưới 2×2 (mã + khách | tiền, ngày | trạng thái) vì một hàng
-                // ngang không đủ chỗ, chữ đè lên nhau.
+                // Lưới 2×2 (mã + khách | tiền, ngày | trạng thái) ở mọi màn: cột
+                // nửa trang trên desktop cũng không đủ chỗ cho một hàng ngang.
                 <Link
                   key={o.id}
                   href={`/don-hang?order=${o.id}`}
-                  className="max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-x-3 max-md:gap-y-1.5 max-md:py-3 md:flex md:items-center md:justify-between md:gap-2 md:rounded-lg md:px-2 md:py-1.5 md:hover:bg-muted"
+                  className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 py-3 md:-mx-2 md:rounded-lg md:px-2 md:py-2.5 md:hover:bg-muted"
                 >
-                  <span className="min-w-0 max-md:truncate md:flex-1">
+                  <span className="min-w-0 truncate">
                     <span className="font-medium text-primary">{o.code}</span>{" "}
                     <span className="text-muted-foreground">· {o.customers?.name ?? "—"}</span>
                   </span>
-                  <span className="shrink-0 text-muted-foreground max-md:order-3 max-md:self-center max-md:text-xs">
+                  <span className="order-3 self-center text-xs text-muted-foreground">
                     {vndate(o.order_date)}
                   </span>
-                  <span className="shrink-0 font-semibold max-md:order-2 max-md:text-right md:font-medium">
+                  <span className="order-2 text-right font-semibold">
                     {vnd(o.total_amount)}
                   </span>
-                  <span className="shrink-0 max-md:order-4 max-md:text-right">
+                  <span className="order-4 text-right">
                     <StatusBadge status={o.status} />
                   </span>
                 </Link>
