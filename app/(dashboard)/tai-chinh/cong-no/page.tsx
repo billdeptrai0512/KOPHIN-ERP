@@ -8,6 +8,10 @@ import { StatusSelect } from "@/components/dashboard/StatusSelect";
 import { vnd, vndate } from "@/lib/format";
 import { DebtFormDialog } from "./DebtFormDialog";
 import { setDebtStatus } from "./actions";
+import { DebtTotals } from "./DebtTotals";
+import { AutoSubmitForm } from "@/components/dashboard/AutoSubmitForm";
+import { BulkSelect, BulkCheckAll, BulkCheckbox } from "@/components/dashboard/BulkSelect";
+import { isoDay } from "@/lib/stats";
 
 const KINDS = [
   { slug: "phai_thu", label: "Phải thu" },
@@ -28,9 +32,10 @@ const HEADERS = ["ID", "Đối tác", "Số điện thoại", "Mã đơn hàng",
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; kind?: string; q?: string }>;
+  searchParams: Promise<{ status?: string; kind?: string; q?: string; from?: string; to?: string; partner?: string }>;
 }) {
-  const { status: statusFilter = "all", kind: kindFilter = "all", q = "" } = await searchParams;
+  const { status: statusFilter = "all", kind: kindFilter = "all", q = "", from = "", to = "", partner = "" } =
+    await searchParams;
   const supabase = await createClient();
 
   const [debts, suppliers, customers] = await Promise.all([
@@ -44,10 +49,27 @@ export default async function Page({
 
   const term = q.trim().toLowerCase();
   const byKind = (debts.data ?? []).filter((d: any) => kindFilter === "all" || d.kind === kindFilter);
-  const all = byKind.filter(
-    (d: any) =>
-      !term || `${d.suppliers?.name ?? ""} ${d.customers?.name ?? ""}`.toLowerCase().includes(term)
-  );
+  // partner = "c:<id>" (khách) hoặc "s:<id>" (nhà cung cấp); ngày so theo giờ VN.
+  const all = byKind.filter((d) => {
+    const day = isoDay(Date.parse(d.created_at));
+    return (
+      (!term || `${d.suppliers?.name ?? ""} ${d.customers?.name ?? ""}`.toLowerCase().includes(term)) &&
+      (!from || day >= from) &&
+      (!to || day <= to) &&
+      (!partner || partner === `c:${d.customer_id}` || partner === `s:${d.supplier_id}`)
+    );
+  });
+  // Giữ các bộ lọc khác khi bấm tab / tìm kiếm / đổi bộ lọc.
+  const params = {
+    q,
+    from,
+    to,
+    partner,
+    status: statusFilter === "all" ? "" : statusFilter,
+    kind: kindFilter === "all" ? "" : kindFilter,
+  };
+  const keep = (...drop: (keyof typeof params)[]) =>
+    Object.fromEntries(Object.entries(params).filter(([k, v]) => v && !drop.includes(k as keyof typeof params)));
   const counts: Record<string, number> = { all: all.length };
   for (const s of STATUSES) counts[s.slug] = 0;
   for (const d of all) counts[d.status] = (counts[d.status] ?? 0) + 1;
@@ -57,118 +79,130 @@ export default async function Page({
   // phần chưa tất toán (tổng - đã trả/thu), khớp 2 số ở chân bảng Pancake.
   let receivable = 0;
   let payable = 0;
+  const outstanding: Record<string, { kind: string; amount: number }> = {};
   for (const d of rows) {
     if (d.status === "da_huy") continue;
-    const outstanding = Number(d.total_amount) - Number(d.paid_amount);
-    if (d.kind === "phai_thu") receivable += outstanding;
-    else payable += outstanding;
+    const amount = Number(d.total_amount) - Number(d.paid_amount);
+    outstanding[d.id] = { kind: d.kind, amount };
+    if (d.kind === "phai_thu") receivable += amount;
+    else payable += amount;
   }
+  const rowIds = rows.map((d) => d.id as string);
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-3">
-          <h2 className="shrink-0 text-lg font-semibold">Công nợ</h2>
-          <SearchBox
-            action="/tai-chinh/cong-no"
-            hidden={{
-              status: statusFilter === "all" ? "" : statusFilter,
-              kind: kindFilter === "all" ? "" : kindFilter,
-            }}
-            defaultValue={q}
-            placeholder="Tên khách hàng / nhà cung cấp"
+    <BulkSelect>
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-3">
+            <h2 className="shrink-0 text-lg font-semibold">Công nợ</h2>
+            <SearchBox
+              action="/tai-chinh/cong-no"
+              hidden={keep("q")}
+              defaultValue={q}
+              placeholder="Tên khách hàng / nhà cung cấp"
+            />
+          </div>
+          <div className="flex gap-2">
+            <Button variant="outline" disabled>
+              Nhập
+            </Button>
+            <ExportButton
+              filename="cong-no"
+              headers={HEADERS}
+              rows={rows.map((d: any) => [
+                d.code,
+                d.suppliers?.name ?? d.customers?.name ?? "",
+                d.suppliers?.phone ?? d.customers?.phone ?? "",
+                d.ref_code ?? "",
+                d.total_amount,
+                d.paid_amount,
+                vndate(d.created_at),
+                STATUSES.find((s) => s.slug === d.status)?.label ?? d.status,
+              ])}
+            />
+            <DebtFormDialog suppliers={suppliers.data ?? []} customers={customers.data ?? []} />
+          </div>
+        </div>
+
+        <AutoSubmitForm action="/tai-chinh/cong-no" className="flex flex-wrap items-center gap-2 text-sm">
+          {Object.entries(keep("from", "to", "partner")).map(([k, v]) => (
+            <input key={k} type="hidden" name={k} value={v} />
+          ))}
+          <input type="date" name="from" aria-label="Từ ngày" defaultValue={from} className="h-9 min-w-0 rounded-lg border bg-muted px-2 max-md:flex-1" />
+          <span className="text-muted-foreground">–</span>
+          <input type="date" name="to" aria-label="Đến ngày" defaultValue={to} className="h-9 min-w-0 rounded-lg border bg-muted px-2 max-md:flex-1" />
+          <select name="partner" aria-label="Đối tác" defaultValue={partner} className="h-9 rounded-lg border bg-muted px-2 max-md:w-full md:w-56">
+            <option value="">Tất cả đối tác</option>
+            <optgroup label="Khách hàng">
+              {(customers.data ?? []).map((c) => (
+                <option key={c.id} value={`c:${c.id}`}>
+                  {c.name}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="Nhà cung cấp">
+              {(suppliers.data ?? []).map((s) => (
+                <option key={s.id} value={`s:${s.id}`}>
+                  {s.name}
+                </option>
+              ))}
+            </optgroup>
+          </select>
+        </AutoSubmitForm>
+
+        <DebtTotals receivable={receivable} payable={payable} outstanding={outstanding} />
+
+        <div className="flex flex-wrap items-center gap-2">
+          <FilterPills
+            variant="segmented"
+            pills={KIND_TABS}
+            active={kindFilter}
+            href={(slug) => pillHref("/tai-chinh/cong-no", "kind", slug, keep("kind"))}
+          />
+          <FilterPills
+            pills={TABS}
+            active={statusFilter}
+            href={(slug) => pillHref("/tai-chinh/cong-no", "status", slug, keep("status"))}
+            count={(slug) => counts[slug] ?? 0}
           />
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" disabled>
-            Nhập
-          </Button>
-          <ExportButton
-            filename="cong-no"
-            headers={HEADERS}
-            rows={rows.map((d: any) => [
-              d.code,
-              d.suppliers?.name ?? d.customers?.name ?? "",
-              d.suppliers?.phone ?? d.customers?.phone ?? "",
-              d.ref_code ?? "",
-              d.total_amount,
-              d.paid_amount,
-              vndate(d.created_at),
-              STATUSES.find((s) => s.slug === d.status)?.label ?? d.status,
-            ])}
-          />
-          <DebtFormDialog suppliers={suppliers.data ?? []} customers={customers.data ?? []} />
-        </div>
-      </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <FilterPills
-          variant="segmented"
-          pills={KIND_TABS}
-          active={kindFilter}
-          href={(slug) =>
-            pillHref("/tai-chinh/cong-no", "kind", slug, {
-              ...(q ? { q } : {}),
-              ...(statusFilter !== "all" ? { status: statusFilter } : {}),
-            })
-          }
-        />
-        <FilterPills
-          pills={TABS}
-          active={statusFilter}
-          href={(slug) =>
-            pillHref("/tai-chinh/cong-no", "status", slug, {
-              ...(q ? { q } : {}),
-              ...(kindFilter !== "all" ? { kind: kindFilter } : {}),
-            })
-          }
-          count={(slug) => counts[slug] ?? 0}
+        <DataTable
+          headers={[<BulkCheckAll key="all" ids={rowIds} />, ...HEADERS]}
+          rowWrapper={(row, i) => (
+            <DebtFormDialog
+              key={rows[i].id}
+              suppliers={suppliers.data ?? []}
+              customers={customers.data ?? []}
+              debt={rows[i]}
+            >
+              {row}
+            </DebtFormDialog>
+          )}
+          rows={rows.map((d: any) => [
+            <BulkCheckbox key="sel" id={d.id} />,
+            <span key="c" className="font-medium text-primary">
+              {d.code}
+            </span>,
+            <span key="p" className="flex items-center gap-1.5">
+              {d.suppliers?.name ?? d.customers?.name ?? "—"}
+              <span className="text-xs text-muted-foreground">({KIND_LABEL[d.kind] ?? d.kind})</span>
+            </span>,
+            d.suppliers?.phone ?? d.customers?.phone ?? "—",
+            d.ref_code || "—",
+            vnd(d.total_amount),
+            vnd(d.paid_amount),
+            vndate(d.created_at),
+            <StatusSelect
+              key="s"
+              value={d.status}
+              options={STATUSES}
+              action={setDebtStatus.bind(null, d.id)}
+            />,
+          ])}
+          empty="Trống"
         />
       </div>
-
-      <DataTable
-        headers={HEADERS}
-        rowWrapper={(row, i) => (
-          <DebtFormDialog
-            key={rows[i].id}
-            suppliers={suppliers.data ?? []}
-            customers={customers.data ?? []}
-            debt={rows[i]}
-          >
-            {row}
-          </DebtFormDialog>
-        )}
-        rows={rows.map((d: any) => [
-          <span key="c" className="font-medium text-primary">
-            {d.code}
-          </span>,
-          <span key="p" className="flex items-center gap-1.5">
-            {d.suppliers?.name ?? d.customers?.name ?? "—"}
-            <span className="text-xs text-muted-foreground">({KIND_LABEL[d.kind] ?? d.kind})</span>
-          </span>,
-          d.suppliers?.phone ?? d.customers?.phone ?? "—",
-          d.ref_code || "—",
-          vnd(d.total_amount),
-          vnd(d.paid_amount),
-          vndate(d.created_at),
-          <StatusSelect
-            key="s"
-            value={d.status}
-            options={STATUSES}
-            action={setDebtStatus.bind(null, d.id)}
-          />,
-        ])}
-        empty="Trống"
-      />
-
-      <div className="flex flex-wrap gap-x-6 gap-y-1 rounded-xl border bg-card px-4 py-2.5 text-sm">
-        <span>
-          Tổng công nợ phải thu: <span className="font-medium text-secondary">{vnd(receivable)}</span>
-        </span>
-        <span>
-          Tổng công nợ phải trả: <span className="font-medium text-destructive">{vnd(payable)}</span>
-        </span>
-      </div>
-    </div>
+    </BulkSelect>
   );
 }

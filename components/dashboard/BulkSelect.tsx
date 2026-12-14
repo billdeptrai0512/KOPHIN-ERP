@@ -22,6 +22,9 @@ function useBulk() {
   return ctx;
 }
 
+// Các id đang tick — cho component khác (vd. tổng công nợ đã chọn) đọc.
+export const useBulkSelected = () => useBulk().selected;
+
 export function BulkSelect({ children }: { children: React.ReactNode }) {
   const [selected, setSelected] = useState<string[]>([]);
   return (
