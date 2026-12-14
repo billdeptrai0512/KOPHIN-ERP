@@ -1,8 +1,8 @@
 export const ORDER_STATUSES = [
-  { slug: "new", label: "Mới" },
+  { slug: "new", label: "Đơn mới" },
   { slug: "pending", label: "Chờ hàng" },
   { slug: "priority", label: "Ưu tiên xuất đơn" },
-  { slug: "confirmed", label: "Xác nhận đơn hàng" },
+  { slug: "confirmed", label: "Đã xác nhận" },
   { slug: "packing", label: "Đang đóng hàng" },
   { slug: "awaiting_shipment", label: "Chờ chuyển hàng" },
   { slug: "shipped", label: "Gửi hàng đi" },

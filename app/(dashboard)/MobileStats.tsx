@@ -1,10 +1,11 @@
-import { Suspense } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { DAY, METRICS, RANGES, daysAgo, delta, forecast, isoDay, periods, summarize, type Metric, type StatOrder } from "@/lib/stats";
 import { AutoSubmitForm } from "@/components/dashboard/AutoSubmitForm";
 import { num, vnd } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { ChartLine, Truck } from "lucide-react";
+import { CardHeader } from "@/components/dashboard/StatCard";
 
 const PAGE = 1000;
 
@@ -105,21 +106,8 @@ export async function MobileStats({
       </div>
 
       <section className="rounded-xl border bg-card p-4">
-        <h2 className="mb-3 border-b pb-3 text-base font-medium">Hàng chốt</h2>
-        <div className="space-y-2 text-sm font-semibold">
-          {(["sales", "qty"] as const).map((k) => (
-            <p key={k} className="flex justify-between gap-2">
-              {format(k, cur.total[k])}
-              {k === "qty" && " Sản phẩm"}
-              <Delta value={delta(cur.total[k], prev.total[k])} />
-            </p>
-          ))}
-        </div>
-      </section>
-
-      <section className="rounded-xl border bg-card">
-        <h2 className="border-b p-4 text-base font-medium">Thống kê chung</h2>
-        <div className="flex overflow-x-auto border-b">
+        <CardHeader label="Thống kê chung" icon={<ChartLine className="h-5 w-5" />} className="mb-3" />
+        <div className="grid grid-cols-3 gap-2">
           {METRICS.map((x) => (
             <Link
               key={x.slug}
@@ -127,8 +115,8 @@ export async function MobileStats({
               scroll={false}
               aria-current={x.slug === m ? "page" : undefined}
               className={cn(
-                "flex-1 whitespace-nowrap border-b-2 border-transparent px-3 py-2",
-                x.slug === m && "border-primary"
+                "rounded-lg bg-muted px-3 py-2 transition-colors hover:bg-border",
+                x.slug === m && "bg-primary/10 hover:bg-primary/15"
               )}
             >
               <span className="block text-sm text-muted-foreground">{x.label}</span>
@@ -141,8 +129,10 @@ export async function MobileStats({
             </Link>
           ))}
         </div>
-        <LineChart current={cur.series[m]} previous={prev.series[m]} labels={labels} />
-        <div className="flex justify-center gap-4 border-t p-3 text-xs text-muted-foreground">
+        <div className="mt-3">
+          <LineChart current={cur.series[m]} previous={prev.series[m]} labels={labels} />
+        </div>
+        <div className="flex justify-center gap-4 pt-1 text-xs text-muted-foreground">
           <span className="flex items-center gap-1.5">
             <span className="w-6 border-t-2 border-primary" />
             {currentLabel}
@@ -154,9 +144,6 @@ export async function MobileStats({
         </div>
       </section>
 
-      <Suspense fallback={<div className="h-40 animate-pulse rounded-xl bg-muted" />}>
-        <Forecast />
-      </Suspense>
     </div>
   );
 }
@@ -199,10 +186,7 @@ export async function Forecast() {
 
   return (
     <section className="rounded-xl border bg-card p-4">
-      <h2 className="border-b pb-3 text-base font-semibold">Dự báo đặt hàng</h2>
-      <p className="py-2 text-xs text-muted-foreground">
-        Nguyên phụ liệu · theo tiêu hao sản xuất {FORECAST_WINDOW} ngày qua · gợi ý nhập đủ dùng {FORECAST_COVER} ngày tới
-      </p>
+      <CardHeader label="Dự báo đặt hàng" icon={<Truck className="h-5 w-5" />} iconClass="bg-secondary/10 text-secondary" />
       {list.length === 0 ? (
         <p className="py-6 text-center text-sm text-muted-foreground">Chưa có tiêu hao NPL trong {FORECAST_WINDOW} ngày qua</p>
       ) : (
@@ -285,3 +269,4 @@ function LineChart({
     </svg>
   );
 }
+

@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { AlertTriangle, CheckCircle2, Factory, Package, Wallet } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ClipboardList, Factory, Package, Wallet } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { Suspense } from "react";
 import { Forecast, MobileStats } from "./MobileStats";
 import Loading from "./loading";
-import { StatCard } from "@/components/dashboard/StatCard";
+import { CardHeader, StatCard } from "@/components/dashboard/StatCard";
 import { buildStockByProduct } from "@/lib/product-picks";
 import { vnd, num } from "@/lib/format";
 import { ALL_ORDER_STATUSES, ORDER_STATUS_BG } from "@/lib/orderStatus";
@@ -17,8 +17,10 @@ export default async function DashboardPage({
 }) {
   const { range, m, from, to } = await searchParams;
   // Hai phần tự truy vấn song song; phần nào xong trước hiện trước.
+  // flex + order: trên điện thoại các card của Overview xếp lại theo thứ tự
+  // riêng (lưới của chúng thành `contents`), desktop giữ bố cục lưới.
   return (
-    <div className="space-y-3 md:space-y-6">
+    <div className="flex flex-col gap-3 md:gap-6">
       <div className="md:hidden">
         <Suspense fallback={<Loading />}>
           <MobileStats range={range} metric={m} from={from} to={to} />
@@ -93,7 +95,7 @@ async function Overview() {
   return (
     <>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 max-md:contents sm:grid-cols-2 xl:grid-cols-4">
         <div className="max-md:hidden">
           <StatCard
             label="Doanh thu hôm nay"
@@ -103,33 +105,39 @@ async function Overview() {
             iconClass="bg-secondary/10 text-secondary"
           />
         </div>
-        <StatCard
-          label="Công nợ phải thu"
-          value={vnd(totalDebt)}
-          icon={<Wallet className="h-5 w-5" />}
-          iconClass="bg-accent/15 text-accent"
-        />
-        <StatCard
+        <div className="max-md:order-1">
+          <StatCard
+            label="Công nợ phải thu"
+            value={vnd(totalDebt)}
+            icon={<Wallet className="h-5 w-5" />}
+            iconClass="bg-accent/15 text-accent"
+          />
+        </div>
+        <div className="max-md:order-3">
+          <StatCard
           label="Tồn kho thành phẩm"
           value={`${num(stockQty)} kg`}
           sub={`Giá trị (giá bán): ${vnd(stockValue)}`}
           icon={<Package className="h-5 w-5" />}
           iconClass="bg-primary/10 text-primary"
-        />
-        <StatCard
-          label="Lệnh SX đang mở"
-          value={String(activeProduction)}
-          icon={<Factory className="h-5 w-5" />}
-          iconClass="bg-primary/10 text-primary"
-        />
+          />
+        </div>
+        <div className="max-md:order-5">
+          <StatCard
+            label="Lệnh SX đang mở"
+            value={String(activeProduction)}
+            icon={<Factory className="h-5 w-5" />}
+            iconClass="bg-primary/10 text-primary"
+          />
+        </div>
       </div>
 
 
       {/* Điện thoại: lưới 4 cột, số trên nhãn. Desktop: ô một dòng có chấm màu
           trạng thái, nhãn trái số phải — 9 cột chen chúc làm nhãn gãy dòng. */}
-      <section className="rounded-xl border bg-card p-4">
-        <h3 className="mb-2 border-b pb-3 font-semibold md:mb-3">Trạng thái đơn hàng</h3>
-        <div className="grid grid-cols-4 gap-1 md:grid-cols-3 md:gap-2 xl:grid-cols-5">
+      <section className="rounded-xl border bg-card p-4 max-md:order-2">
+        <CardHeader label="Trạng thái đơn hàng" icon={<ClipboardList className="h-5 w-5" />} className="mb-3" />
+        <div className="grid grid-cols-3 gap-1 md:gap-2">
           {ALL_ORDER_STATUSES.map((s) => {
             const n = statusCounts[s.slug] ?? 0;
             return (
@@ -137,8 +145,8 @@ async function Overview() {
                 key={s.slug}
                 href={`/don-hang?status=${s.slug}`}
                 className={cn(
-                  "flex flex-col-reverse justify-end gap-0.5 rounded-lg py-2 text-center text-xs leading-tight hover:bg-muted",
-                  "md:flex-row md:items-center md:justify-start md:gap-2 md:border md:px-3 md:text-left md:text-sm",
+                  "flex flex-col-reverse justify-end gap-0.5 rounded-lg bg-muted py-2 text-center text-xs leading-tight transition-colors hover:bg-border",
+                  "md:flex-row md:items-center md:justify-start md:gap-2 md:px-3 md:text-left md:text-sm",
                   n === 0 && "text-muted-foreground/50"
                 )}
               >
@@ -151,18 +159,20 @@ async function Overview() {
         </div>
       </section>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {/* Mobile đã có card này trong MobileStats. */}
-        <div className="max-md:hidden">
+      <div className="grid gap-4 max-md:contents lg:grid-cols-2">
+        <div className="max-md:order-4">
           <Suspense fallback={<div className="h-40 animate-pulse rounded-xl bg-muted" />}>
             <Forecast />
           </Suspense>
         </div>
 
-        <section className="rounded-xl border bg-card p-4">
-          <h3 className="mb-3 flex items-center gap-1.5 font-semibold">
-            <AlertTriangle className="h-4 w-4 text-destructive" /> Cảnh báo tồn kho thấp
-          </h3>
+        <section className="rounded-xl border bg-card p-4 max-md:order-6">
+          <CardHeader
+            label="Cảnh báo tồn kho thấp"
+            icon={<AlertTriangle className="h-5 w-5" />}
+            iconClass="bg-destructive/10 text-destructive"
+            className="mb-3"
+          />
           {lowStock.length === 0 ? (
             <p className="py-6 text-center text-sm text-muted-foreground">
               Không có sản phẩm nào dưới ngưỡng cảnh báo

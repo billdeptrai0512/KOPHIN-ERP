@@ -40,10 +40,10 @@ const SORTS = [
 // "cancelled" luôn có mặt để huỷ đơn từ dòng, thay cho nút Huỷ ở trang chi
 // tiết cũ (đã xoá); đơn đã huỷ thì khoá hẳn (StatusSelect disabled).
 const ORDER_STATUS_OPTIONS: StatusOption[] = [
-  { slug: "new", label: "Mới", cls: ORDER_STATUS_BG.new },
+  { slug: "new", label: "Đơn mới", cls: ORDER_STATUS_BG.new },
   { slug: "pending", label: "Chờ hàng", cls: ORDER_STATUS_BG.pending },
   { slug: "priority", label: "Ưu tiên xuất đơn", cls: ORDER_STATUS_BG.priority },
-  { slug: "confirmed", label: "Xác nhận đơn hàng", cls: ORDER_STATUS_BG.confirmed },
+  { slug: "confirmed", label: "Đã xác nhận", cls: ORDER_STATUS_BG.confirmed },
   { slug: "packing", label: "Đang đóng hàng", cls: ORDER_STATUS_BG.packing },
   { slug: "awaiting_shipment", label: "Chờ chuyển hàng", cls: ORDER_STATUS_BG.awaiting_shipment },
   { slug: "shipped", label: "Gửi hàng đi", cls: ORDER_STATUS_BG.shipped },

@@ -1,8 +1,14 @@
 "use client";
 
-import { useTransition } from "react";
-import { Car, Check, ChevronDown, Clock, Gift, ShieldCheck, Wallet, XCircle, Zap, type LucideIcon } from "lucide-react";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Fragment, useTransition } from "react";
+import { Car, Check, ChevronDown, Clock, Gift, ShieldCheck, Sparkles, Wallet, XCircle, Zap, type LucideIcon } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { toast } from "@/lib/toast";
 
@@ -14,7 +20,15 @@ export type StatusOption = { slug: string; label: string; cls: string };
 // trái, mũi tên bên phải, đổi được ngay tại dòng.
 // Menu Radix (bàn phím, a11y có sẵn) thay <select> native vì cần icon từng dòng.
 // Icon theo slug (icon là component, không truyền được từ server page sang).
+// Trong menu là hành động ("Xác nhận đơn hàng"); ngoài nút vẫn hiện trạng thái
+// ("Đã xác nhận") lấy từ label của option.
+const ACTION_LABEL: Record<string, string> = { confirmed: "Xác nhận đơn hàng" };
+// Nhóm trong menu, ngăn bằng divider: xác nhận lên đầu, rồi trước xử lý, đang
+// giao, huỷ. Slug không có ở đây (trạng thái của module khác) xếp nhóm cuối.
+const GROUPS = [["confirmed"], ["new", "pending", "priority"], ["packing", "awaiting_shipment", "shipped", "paid"], ["cancelled"]];
+
 const ICONS: Record<string, LucideIcon> = {
+  new: Sparkles,
   pending: Clock,
   priority: Zap,
   confirmed: ShieldCheck,
@@ -54,6 +68,12 @@ export function StatusSelect({
       }
     });
 
+  const rest = options.filter((o) => o.slug !== value);
+  const groups = [
+    ...GROUPS.map((g) => g.flatMap((slug) => rest.filter((o) => o.slug === slug))),
+    rest.filter((o) => !GROUPS.flat().includes(o.slug)),
+  ].filter((g) => g.length);
+
   return (
     // Cả <tr> là trigger mở modal nên phải chặn click nổi lên.
     <span onClick={(e) => e.stopPropagation()} className="inline-flex">
@@ -71,22 +91,25 @@ export function StatusSelect({
           {!disabled && <ChevronDown className="size-3 shrink-0" />}
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-auto min-w-52 rounded-xl p-1.5">
-          {options
-            .filter((o) => o.slug !== value)
-            .map((o) => {
-              const Icon = ICONS[o.slug];
-              return (
-                <DropdownMenuItem
-                  key={o.slug}
-                  variant={o.slug === "cancelled" ? "destructive" : "default"}
-                  onSelect={() => change(o.slug)}
-                  className="gap-3 rounded-lg px-3 py-2 text-sm focus:bg-primary/10 focus:text-primary"
-                >
-                  {Icon && <Icon className="size-4" />}
-                  {o.label}
-                </DropdownMenuItem>
-              );
-            })}
+          {groups.map((g, gi) => (
+            <Fragment key={gi}>
+              {gi > 0 && <DropdownMenuSeparator />}
+              {g.map((o) => {
+                const Icon = ICONS[o.slug];
+                return (
+                  <DropdownMenuItem
+                    key={o.slug}
+                    variant={o.slug === "cancelled" ? "destructive" : "default"}
+                    onSelect={() => change(o.slug)}
+                    className="gap-3 rounded-lg px-3 py-2 text-sm focus:bg-primary/10 focus:text-primary"
+                  >
+                    {Icon && <Icon className="size-4" />}
+                    {ACTION_LABEL[o.slug] ?? o.label}
+                  </DropdownMenuItem>
+                );
+              })}
+            </Fragment>
+          ))}
         </DropdownMenuContent>
       </DropdownMenu>
     </span>

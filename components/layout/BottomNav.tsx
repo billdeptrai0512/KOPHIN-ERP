@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { ChartLine, ClipboardList, LogOut, Menu, Package } from "lucide-react";
-import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { ChartLine, ClipboardList, LogOut, Menu, Package, X } from "lucide-react";
+import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { NavLinks } from "./AppSidebar";
 
@@ -17,7 +17,7 @@ const TABS = [
 const tabCls = (active: boolean) =>
   cn("flex flex-1 flex-col items-center gap-1 py-2 text-xs font-medium", active ? "text-primary" : "text-muted-foreground");
 
-// Footer của giao diện mobile; mọi module còn lại nằm trong tờ "Menu".
+// Footer của giao diện mobile; mọi module còn lại nằm trong tờ "Điều hướng".
 export function BottomNav({ userEmail }: { userEmail?: string }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -40,21 +40,31 @@ export function BottomNav({ userEmail }: { userEmail?: string }) {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogTrigger className={tabCls(inMenu)}>
           <Menu className="size-5" />
-          Menu
+          Điều hướng
         </DialogTrigger>
         <DialogContent
           aria-describedby={undefined}
+          showCloseButton={false}
           className="top-auto bottom-0 flex max-h-[80dvh] max-w-full translate-y-0 flex-col gap-0 rounded-b-none p-0 pb-[env(safe-area-inset-bottom)] sm:max-w-full"
         >
-          <DialogTitle className="border-b p-4">Menu</DialogTitle>
-          <NavLinks onNavigate={() => setOpen(false)} />
-          <form action="/auth/signout" method="POST" className="border-t p-3">
+          {/* Tài khoản lên đầu; tiêu đề "Điều hướng" và nút đóng ở hàng dưới cùng. */}
+          <form action="/auth/signout" method="POST" className="border-b p-3">
             <button type="submit" className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-muted">
               <LogOut className="size-4 shrink-0" />
               <span className="shrink-0">Đăng xuất</span>
               {userEmail && <span className="ml-auto truncate text-muted-foreground">{userEmail}</span>}
             </button>
           </form>
+          <NavLinks onNavigate={() => setOpen(false)} />
+          {/* Nút đóng nằm đúng chỗ nút "Điều hướng" ở footer: mở/đóng cùng một vị trí. */}
+          <div className="flex h-14 shrink-0 border-t">
+            <DialogTitle className="flex flex-[3] items-center px-4">Điều hướng</DialogTitle>
+            <DialogClose aria-label="Đóng" className="flex flex-1 items-center justify-center">
+              <span className="flex size-9 items-center justify-center rounded-full border">
+                <X className="size-5" />
+              </span>
+            </DialogClose>
+          </div>
         </DialogContent>
       </Dialog>
     </footer>
