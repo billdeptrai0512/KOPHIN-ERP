@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { Columns3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,13 +24,11 @@ export function ColumnVisibilityMenu({
   const storageKey = `dt-hidden-cols:${tableId}`;
   const [hidden, setHidden] = useState<string[]>([]);
 
-  // localStorage không có trên server — đọc sau khi mount thay vì trong lazy
-  // initializer của useState để tránh SSR ném lỗi `localStorage is not
-  // defined` (component này render trong 1 cây Server Component). Đây đúng là
-  // trường hợp effect cần đồng bộ state với 1 hệ thống ngoài (localStorage),
-  // không phải state suy ra được ngay lúc render.
+  // localStorage không có trên server → đọc sau mount (effect đồng bộ hệ thống
+  // ngoài). Layout effect để áp trước khi vẽ, không chớp cột; lần tải SSR đầu
+  // vẫn chớp vì server không biết cột nào ẩn.
   /* eslint-disable react-hooks/set-state-in-effect */
-  useEffect(() => {
+  useLayoutEffect(() => {
     try {
       setHidden(JSON.parse(localStorage.getItem(storageKey) ?? "[]"));
     } catch {

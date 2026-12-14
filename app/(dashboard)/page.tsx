@@ -143,7 +143,8 @@ async function Overview() {
             return (
               <Link
                 key={s.slug}
-                href={`/don-hang?status=${s.slug}`}
+                // from=&to= rỗng: xem mọi ngày, khớp số đếm (toàn bộ đơn) — bỏ đi thì Đơn hàng lọc mặc định hôm nay.
+                href={`/don-hang?status=${s.slug}&from=&to=`}
                 className={cn(
                   "flex flex-col-reverse justify-end gap-0.5 rounded-lg bg-muted py-2 text-center text-xs leading-tight transition-colors hover:bg-border",
                   "md:flex-row md:items-center md:justify-start md:gap-2 md:px-3 md:text-left md:text-sm",

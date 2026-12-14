@@ -6,6 +6,7 @@ import { DataTable } from "@/components/dashboard/DataTable";
 import { StatusSelect, type StatusOption } from "@/components/dashboard/StatusSelect";
 import { OrderTags, type TagDef } from "./OrderTags";
 import { getTableLayout } from "@/lib/tableLayout";
+import { HeaderDateRange } from "@/components/dashboard/HeaderDateRange";
 import { ExportButton } from "@/components/dashboard/ExportButton";
 import { UtilityIcons } from "@/components/dashboard/UtilityIcons";
 import { SearchBox } from "@/components/dashboard/SearchBox";
@@ -21,6 +22,7 @@ import { OrderEditDialog } from "./OrderEditDialog";
 import { bulkUpdateOrderStatus, setOrderStatus } from "./actions";
 import { countByStatus } from "@/lib/utils";
 import { AutoSubmitForm } from "@/components/dashboard/AutoSubmitForm";
+import { isoDay } from "@/lib/stats";
 
 
 const PAYMENT_METHOD_LABEL: Record<string, string> = {
@@ -76,7 +78,10 @@ export default async function Page({
 }: {
   searchParams: Promise<{ status?: string; q?: string; order?: string; sort?: string; from?: string; to?: string }>;
 }) {
-  const { status: statusFilter = "all", q = "", order: openId = "", sort = SORTS[0].value, from = "", to = "" } =
+  // Mặc định xem đơn hôm nay; xoá ô ngày (from= rỗng trên URL) là xem tất cả.
+  // eslint-disable-next-line react-hooks/purity -- server component, mỗi request render một lần
+  const today = isoDay(Date.now());
+  const { status: statusFilter = "all", q = "", order: openId = "", sort = SORTS[0].value, from = today, to = today } =
     await searchParams;
   const supabase = await createClient();
 
@@ -134,7 +139,9 @@ export default async function Page({
   const all = (orders ?? []).filter((o) => matchesQuery(o) && matchesDate(o));
   const status = statusFilter === "all" ? "" : statusFilter;
   // Giữ tìm kiếm + khoảng ngày khi bấm tab trạng thái / tìm kiếm.
-  const keep = Object.fromEntries(Object.entries({ q, from, to }).filter(([, v]) => v));
+  // from/to giữ cả khi rỗng: bỏ đi thì quay về mặc định "hôm nay".
+  const keep = { ...(q ? { q } : {}), from, to };
+  const dateHidden = { status, q, sort: sort === SORTS[0].value ? "" : sort };
 
   const pills = [{ slug: "all", label: "Tất cả" }, ...ALL_ORDER_STATUSES];
   const counts = countByStatus(all);
@@ -154,31 +161,50 @@ export default async function Page({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2 max-md:rounded-xl max-md:border max-md:bg-card max-md:p-3">
-        {/* Mobile: hàng 1 là ô tìm + sắp xếp, hàng 2 là khoảng ngày. */}
+      {/* Mobile: dải trắng tràn mép + divider dưới, như hàng kỳ ở Tổng quan (MobileStats). */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2 max-md:-mx-3 max-md:-mt-3 max-md:bg-card max-md:p-3">
+        {/* Mobile: ô tìm + nút Tạo đơn vuông 44px; sắp xếp và ngày nằm trên header. */}
         {/* Ô tìm giãn theo chỗ trống (tới max-w-md) cho placeholder hiện đủ. */}
-        <div className="flex flex-1 items-center gap-3 max-md:w-full max-md:gap-2 [&>form]:flex-1 md:[&>form]:max-w-md">
+        <div className="flex flex-1 items-center gap-3 max-md:w-full max-md:gap-2 [&>form]:flex-1 md:[&>form]:max-w-md max-md:[&_input]:h-11">
           <SearchBox
             action="/don-hang"
             hidden={{ status, from, to }}
             defaultValue={q}
-            placeholder="Mã đơn / Khách hàng / SĐT / Ghi chú"
+            placeholder="Tìm mã đơn, khách, SĐT"
           />
-          <SortSelect options={SORTS} />
+          <div className="max-md:hidden">
+            <SortSelect options={SORTS} />
+          </div>
+          <Button asChild size="icon" className="size-11 shrink-0 md:hidden">
+            <Link href="/ban-hang" aria-label="Tạo đơn">
+              <Plus className="size-5" />
+            </Link>
+          </Button>
         </div>
+        {/* Mobile: ô ngày nằm trên header (HeaderDateRange), desktop giữ ở đây. */}
+        <HeaderDateRange
+          action="/don-hang"
+          hidden={dateHidden}
+          from={from}
+          to={to}
+        >
+          <SortSelect options={SORTS} icon />
+        </HeaderDateRange>
         <AutoSubmitForm
           action="/don-hang"
-          hidden={{ status, q, sort: sort === SORTS[0].value ? "" : sort }}
-          className="flex items-center gap-2 text-sm max-md:w-full"
+          hidden={dateHidden}
+          className="flex items-center gap-2 text-sm max-md:hidden"
         >
-          <input type="date" name="from" aria-label="Từ ngày" defaultValue={from} className="h-9 min-w-0 rounded-lg border bg-muted px-2 max-md:h-10 max-md:flex-1" />
+          <input type="date" name="from" aria-label="Từ ngày" defaultValue={from} className="h-9 min-w-0 rounded-lg border bg-muted px-2" />
           <span className="text-muted-foreground">–</span>
-          <input type="date" name="to" aria-label="Đến ngày" defaultValue={to} className="h-9 min-w-0 rounded-lg border bg-muted px-2 max-md:h-10 max-md:flex-1" />
+          <input type="date" name="to" aria-label="Đến ngày" defaultValue={to} className="h-9 min-w-0 rounded-lg border bg-muted px-2" />
         </AutoSubmitForm>
       </div>
 
-      {/* Tab/icon là chỗ giữ chỗ — mobile chỉ giữ 2 nút Xuất / Tạo đơn. */}
-      <div className="flex items-center justify-between gap-2">
+      {/* Tab/icon là chỗ giữ chỗ — mobile chỉ còn nút Xuất (Tạo đơn lên cạnh ô tìm).
+          Nút Xuất bị tắt (không có đơn) thì globals.css ẩn nó → ẩn cả hàng, khỏi
+          để hàng rỗng ăn thêm một khoảng space-y. */}
+      <div className="flex items-center justify-between gap-2 max-md:has-[button:disabled_.lucide-download]:hidden">
         <div className="flex gap-4 text-sm max-md:hidden">
           <span className="border-b-2 border-primary pb-2 font-medium text-primary">Đơn hàng</span>
           <span className="pb-2 text-muted-foreground/50">Cần xử lý</span>
@@ -211,7 +237,7 @@ export default async function Page({
                 o.status,
               ])}
             />
-            <Button asChild>
+            <Button asChild className="max-md:hidden">
               <Link href="/ban-hang">
                 <Plus className="size-4" /> Tạo đơn
               </Link>

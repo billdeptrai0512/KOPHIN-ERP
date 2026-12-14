@@ -31,16 +31,30 @@ const TITLES: [string, string][] = [
 export function AppTopbar({ userEmail, newOrders = 0 }: { userEmail?: string; newOrders?: number }) {
   const pathname = usePathname();
   const title = TITLES.find(([p]) => pathname.startsWith(p))?.[1] ?? "Tổng quan";
+  // Đơn hàng: header chật vì có thêm nút lọc → bỏ chuông (đang ở đúng trang đơn rồi).
+  const orders = pathname.startsWith("/don-hang");
+  // Trang gắn ô ngày vào #topbar-slot: quyết theo pathname chứ không theo slot
+  // có con hay chưa — slot chỉ có con sau khi client mount, nên dựa vào nó thì
+  // tên trang chớp hiện rồi mới mất.
+  const slotted = pathname === "/" || orders || pathname === "/san-pham";
 
   return (
     <>
-    <header className="flex shrink-0 items-center justify-between gap-3 bg-linear-to-b from-sky-400 to-sky-200 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 md:hidden">
-      <div className="flex min-w-0 items-center gap-2 rounded-lg bg-card px-3 py-2 shadow-sm">
-        <Image src="/kopos-mark.png" alt="" width={24} height={24} className="size-6 shrink-0 rounded-md" />
-        <p className="truncate text-sm font-semibold">KOPOS · {title}</p>
-      </div>
+    {/* Mobile: logo (Tổng quan, Đơn hàng) hoặc tên trang; #topbar-slot cho trang
+        tự gắn nội dung (ô ngày, nút lọc) và giãn hết chỗ trống; chuông thông
+        báo đơn mới sát phải (trừ Đơn hàng). */}
+    <header className="flex shrink-0 items-center gap-2 bg-linear-to-b from-sky-400 to-sky-200 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 md:hidden">
+      {slotted ? (
+        <Link href="/" aria-label="Tổng quan" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-card shadow-sm">
+          <Image src="/kopos-mark.png" alt="" width={24} height={24} className="size-6 rounded-md" />
+        </Link>
+      ) : (
+        <p className="min-w-0 truncate rounded-lg bg-card px-3 py-2 text-sm font-semibold shadow-sm">{title}</p>
+      )}
+      <div id="topbar-slot" className="flex min-w-0 flex-1 gap-2" />
+      {!orders && (
       <Link
-        href="/don-hang?status=new"
+        href="/don-hang?status=new&from=&to="
         aria-label={`${newOrders} đơn mới`}
         className="relative flex size-10 shrink-0 items-center justify-center rounded-full bg-card shadow-sm"
       >
@@ -51,6 +65,7 @@ export function AppTopbar({ userEmail, newOrders = 0 }: { userEmail?: string; ne
           </span>
         )}
       </Link>
+      )}
     </header>
     <header className="hidden h-14 items-center gap-3 border-b bg-card px-4 md:flex">
       <h1 className="flex-1 truncate text-lg font-semibold">{title}</h1>

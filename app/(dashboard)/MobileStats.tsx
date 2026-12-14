@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { DAY, METRICS, RANGES, daysAgo, delta, forecast, isoDay, periods, summarize, type Metric, type StatOrder } from "@/lib/stats";
-import { AutoSubmitForm } from "@/components/dashboard/AutoSubmitForm";
 import { num, vnd } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { HeaderDateRange } from "@/components/dashboard/HeaderDateRange";
 import { ChartLine, Truck } from "lucide-react";
 import { CardHeader } from "@/components/dashboard/StatCard";
 
@@ -73,9 +73,12 @@ export async function MobileStats({
   return (
     <div className="space-y-3">
       <div className="-mx-3 -mt-3 space-y-2 border-b bg-card p-3">
-        <nav aria-label="Khoảng thời gian" className="grid grid-cols-5 gap-1.5">
-          {[...RANGES, { slug: "custom", label: "Tuỳ chỉnh" }].map((x) => {
-            const active = custom ? x.slug === "custom" : x.slug === preset.slug;
+        {/* Ô ngày luôn hiện trên header (đang xem kỳ nào thì hiện ngày của kỳ đó);
+            sửa ngày là chuyển sang khoảng tuỳ chỉnh, nên không cần nút "Tuỳ chỉnh". */}
+        <HeaderDateRange action="/" hidden={{ range: "custom", m }} from={fromDay} to={toDay} />
+        <nav aria-label="Khoảng thời gian" className="grid grid-cols-4 gap-1.5">
+          {RANGES.map((x) => {
+            const active = !custom && x.slug === preset.slug;
             return (
               <Link
                 key={x.slug}
@@ -91,18 +94,6 @@ export async function MobileStats({
             );
           })}
         </nav>
-        {custom && (
-          <AutoSubmitForm action="/" hidden={{ range: "custom", m }} className="flex gap-2 text-sm">
-            <label className="min-w-0 flex-1">
-              <span className="text-xs text-muted-foreground">Từ ngày</span>
-              <input type="date" name="from" defaultValue={fromDay} required className="h-9 w-full rounded-lg border bg-muted px-2" />
-            </label>
-            <label className="min-w-0 flex-1">
-              <span className="text-xs text-muted-foreground">Đến ngày</span>
-              <input type="date" name="to" defaultValue={toDay} required className="h-9 w-full rounded-lg border bg-muted px-2" />
-            </label>
-          </AutoSubmitForm>
-        )}
       </div>
 
       <section className="rounded-xl border bg-card p-4">
