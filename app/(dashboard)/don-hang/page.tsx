@@ -22,7 +22,7 @@ import { OrderEditDialog } from "./OrderEditDialog";
 import { bulkUpdateOrderStatus, setOrderStatus } from "./actions";
 import { countByStatus } from "@/lib/utils";
 import { AutoSubmitForm } from "@/components/dashboard/AutoSubmitForm";
-import { isoDay } from "@/lib/stats";
+import { DAY, isoDay } from "@/lib/stats";
 
 
 const PAYMENT_METHOD_LABEL: Record<string, string> = {
@@ -78,13 +78,20 @@ export default async function Page({
 }: {
   searchParams: Promise<{ status?: string; q?: string; order?: string; sort?: string; from?: string; to?: string }>;
 }) {
-  // Vào thẳng /don-hang (URL trống) thì xem đơn hôm nay; có param bất kỳ (lọc trạng
-  // thái từ Tổng quan, tìm kiếm khi đã xoá ngày…) mà thiếu from/to là xem mọi ngày.
+  // Vào thẳng /don-hang (URL trống) thì xem 30 ngày gần nhất; có param bất kỳ (lọc
+  // trạng thái từ Tổng quan, tìm kiếm khi đã xoá ngày…) mà thiếu from/to là xem mọi ngày.
   const params = await searchParams;
+  const bare = !Object.keys(params).length;
   // eslint-disable-next-line react-hooks/purity -- server component, mỗi request render một lần
-  const today = Object.keys(params).length ? "" : isoDay(Date.now());
-  const { status: statusFilter = "all", q = "", order: openId = "", sort = SORTS[0].value, from = today, to = today } =
-    params;
+  const now = Date.now();
+  const {
+    status: statusFilter = "all",
+    q = "",
+    order: openId = "",
+    sort = SORTS[0].value,
+    from = bare ? isoDay(now - 29 * DAY) : "",
+    to = bare ? isoDay(now) : "",
+  } = params;
   const supabase = await createClient();
 
   // products/lots/staff phục vụ modal sửa đơn (mở lại form bán hàng ngay trên
