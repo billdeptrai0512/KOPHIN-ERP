@@ -21,9 +21,10 @@ export async function updateSession(request: NextRequest) {
     }
   );
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // getClaims kiểm chữ ký JWT tại chỗ (khoá JWKS được cache) thay vì gọi
+  // Auth server mỗi request như getUser; với khoá HS256 cũ nó tự gọi getUser.
+  const { data } = await supabase.auth.getClaims();
+  const user = data?.claims;
 
   const path = request.nextUrl.pathname;
   const isPublic =

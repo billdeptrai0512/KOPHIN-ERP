@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { DAY, METRICS, RANGES, daysAgo, delta, forecast, isoDay, periods, summarize, type Metric, type StatOrder } from "@/lib/stats";
@@ -154,7 +155,9 @@ export async function MobileStats({
         </div>
       </section>
 
-      <Forecast />
+      <Suspense fallback={<div className="h-40 animate-pulse rounded-xl bg-muted" />}>
+        <Forecast />
+      </Suspense>
     </div>
   );
 }

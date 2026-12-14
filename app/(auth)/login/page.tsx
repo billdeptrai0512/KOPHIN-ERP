@@ -44,7 +44,7 @@ export default function LoginPage() {
 
   return (
     <div className="flex min-h-dvh justify-center bg-white px-5 pt-14 pb-8 md:items-center md:bg-muted/40 md:p-4">
-      <div className="w-full max-w-sm md:rounded-xl md:border md:bg-card md:p-8 md:shadow-sm">
+      <div className="w-full max-w-[300px] md:max-w-sm md:rounded-xl md:border md:bg-card md:p-8 md:shadow-sm">
         <h1 className="sr-only">KOPOS ERP – Phần mềm quản trị toàn diện</h1>
         <Image src="/kopos-wordmark.png" alt="" width={600} height={234} preload className="mb-10 h-auto w-full md:mb-6" />
 

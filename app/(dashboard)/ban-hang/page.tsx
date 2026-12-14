@@ -44,7 +44,7 @@ export default async function Page({
       products={productsWithStock}
       staff={staff.data ?? []}
       customers={customers}
-      currentUserId={userRes.data.user?.id ?? ""}
+      currentUserId={userRes?.sub ?? ""}
       initialCustomer={customers.find((c) => c.id === customerId)}
     />
   );

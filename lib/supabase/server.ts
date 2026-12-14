@@ -24,4 +24,5 @@ export async function createClient() {
   );
 }
 
-export const getUser = cache(async () => (await createClient()).auth.getUser());
+// Proxy đã xác thực request; ở đây chỉ đọc lại claims (sub = user id, email).
+export const getUser = cache(async () => (await (await createClient()).auth.getClaims()).data?.claims ?? null);

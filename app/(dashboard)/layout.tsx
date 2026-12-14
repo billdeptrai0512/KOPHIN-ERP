@@ -12,9 +12,7 @@ export default async function DashboardLayout({
 }) {
   const supabase = await createClient();
   const [
-    {
-      data: { user },
-    },
+    user,
     { count: newOrders },
   ] = await Promise.all([
     getUser(),

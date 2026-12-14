@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { AlertTriangle, CheckCircle2, Factory, Package, Wallet } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import { Suspense } from "react";
 import { MobileStats } from "./MobileStats";
+import Loading from "./loading";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { StatusBadge } from "@/components/dashboard/StatusBadge";
 import { ALL_ORDER_STATUSES } from "@/lib/orderStatus";
@@ -15,6 +17,22 @@ export default async function DashboardPage({
   searchParams: Promise<{ range?: string; m?: string; from?: string; to?: string }>;
 }) {
   const { range, m, from, to } = await searchParams;
+  // Hai phần tự truy vấn song song; phần nào xong trước hiện trước.
+  return (
+    <div className="space-y-3 md:space-y-6">
+      <div className="md:hidden">
+        <Suspense fallback={<Loading />}>
+          <MobileStats range={range} metric={m} from={from} to={to} />
+        </Suspense>
+      </div>
+      <Suspense fallback={<div className="max-md:hidden"><Loading /></div>}>
+        <Overview />
+      </Suspense>
+    </div>
+  );
+}
+
+async function Overview() {
   const supabase = await createClient();
 
   const [orders, recent, products, productLots, productionOrders, debt] = await Promise.all([
@@ -81,10 +99,7 @@ export default async function DashboardPage({
   const recentOrders = recent.data ?? [];
 
   return (
-    <div className="space-y-3 md:space-y-6">
-      <div className="md:hidden">
-        <MobileStats range={range} metric={m} from={from} to={to} />
-      </div>
+    <>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <div className="max-md:hidden">
@@ -199,6 +214,6 @@ export default async function DashboardPage({
           )}
         </section>
       </div>
-    </div>
+    </>
   );
 }
