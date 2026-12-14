@@ -36,7 +36,7 @@ export function AppTopbar({ userEmail, newOrders = 0 }: { userEmail?: string; ne
     <>
     <header className="flex shrink-0 items-center justify-between gap-3 bg-linear-to-b from-sky-400 to-sky-200 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 md:hidden">
       <div className="flex min-w-0 items-center gap-2 rounded-lg bg-card px-3 py-2 shadow-sm">
-        <Image src="/logo-mark.png" alt="" width={24} height={24} className="size-6 shrink-0 rounded-md" />
+        <Image src="/kopos-mark.png" alt="" width={24} height={24} className="size-6 shrink-0 rounded-md" />
         <p className="truncate text-sm font-semibold">KOPOS · {title}</p>
       </div>
       <Link

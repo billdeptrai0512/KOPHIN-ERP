@@ -157,8 +157,8 @@ export function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
 
 function SidebarHeader() {
   return (
-    <div className="border-b bg-[#00324b] px-4 py-3">
-      <Image src="/logo-wide.png" alt="KOPOS ERP" width={480} height={205} className="h-auto w-full" />
+    <div className="border-b px-4 py-3">
+      <Image src="/kopos-logo.png" alt="KOPOS ERP" width={480} height={205} className="h-auto w-full" />
     </div>
   );
 }

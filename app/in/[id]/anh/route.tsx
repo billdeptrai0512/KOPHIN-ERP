@@ -18,9 +18,9 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     (
       <div style={{ display: "flex", flexDirection: "column", width: "100%", height: "100%", background: "#fff", color: "#111", padding: 40, fontSize: 24 }}>
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", borderBottom: "2px dashed #999", paddingBottom: 16, marginBottom: 16 }}>
-          <div style={{ display: "flex", background: "#00324b", color: "#fff", padding: "6px 20px", borderRadius: 8, fontSize: 30, fontWeight: 700 }}>
-            <span style={{ color: "#f37b4d" }}>KO</span>
-            <span>POS</span>
+          <div style={{ display: "flex", alignItems: "center", fontSize: 34, fontWeight: 700 }}>
+            <span style={{ background: "#f37b4d", color: "#fff", padding: "0 10px", borderRadius: 6 }}>KO</span>
+            <span style={{ color: "#03324b", marginLeft: 4 }}>POS</span>
           </div>
           <div style={{ fontSize: 30, fontWeight: 700, marginTop: 12 }}>HOÁ ĐƠN BÁN HÀNG</div>
           <div style={{ color: "#555" }}>{`${inv.code} · ${vntime(inv.createdAt)}`}</div>
