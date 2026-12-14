@@ -9,10 +9,10 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Kophin ERP",
-  description: "Hệ thống ERP + MES cho xưởng rang cà phê Kophin",
+  title: "KOPOS ERP",
+  description: "Phần mềm quản trị toàn diện",
   manifest: "/manifest.json",
-  appleWebApp: { capable: true, title: "Kophin" },
+  appleWebApp: { capable: true, title: "KOPOS" },
   icons: { apple: "/icons/icon-192.png" },
 };
 

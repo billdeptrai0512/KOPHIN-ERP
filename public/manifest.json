@@ -1,7 +1,7 @@
 {
-  "name": "Kophin ERP",
-  "short_name": "Kophin",
-  "description": "ERP + MES cho xưởng rang cà phê Kophin",
+  "name": "KOPOS ERP",
+  "short_name": "KOPOS",
+  "description": "Phần mềm quản trị toàn diện",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",

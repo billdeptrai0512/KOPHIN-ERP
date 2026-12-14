@@ -12,9 +12,9 @@ import { vnd, num, vndate } from "@/lib/format";
 export default async function DashboardPage({
   searchParams,
 }: {
-  searchParams: Promise<{ range?: string; m?: string }>;
+  searchParams: Promise<{ range?: string; m?: string; from?: string; to?: string }>;
 }) {
-  const { range, m } = await searchParams;
+  const { range, m, from, to } = await searchParams;
   const supabase = await createClient();
 
   const [orders, recent, products, productLots, productionOrders, debt] = await Promise.all([
@@ -83,7 +83,7 @@ export default async function DashboardPage({
   return (
     <div className="space-y-3 md:space-y-6">
       <div className="md:hidden">
-        <MobileStats range={range} metric={m} />
+        <MobileStats range={range} metric={m} from={from} to={to} />
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">

@@ -1,15 +1,36 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { DAY, METRICS, RANGES, delta, periods, summarize, type Metric, type StatOrder } from "@/lib/stats";
+import { DAY, METRICS, RANGES, daysAgo, delta, forecast, isoDay, periods, summarize, type Metric, type StatOrder } from "@/lib/stats";
+import { buildStockByProduct } from "@/lib/product-picks";
+import { AutoSubmitForm } from "@/components/dashboard/AutoSubmitForm";
 import { num, vnd } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const PAGE = 1000;
 
-export async function MobileStats({ range, metric }: { range?: string; metric?: string }) {
-  const current = RANGES.find((x) => x.slug === range) ?? RANGES[0];
+const FORECAST_WINDOW = 30; // số ngày bán gần nhất để tính tốc độ bán
+const FORECAST_COVER = 14; // gợi ý bổ sung đủ bán bao nhiêu ngày tới
+
+export async function MobileStats({
+  range,
+  metric,
+  from,
+  to,
+}: {
+  range?: string;
+  metric?: string;
+  from?: string;
+  to?: string;
+}) {
+  const custom = range === "custom";
+  const preset = RANGES.find((x) => x.slug === range) ?? RANGES[0];
   const m = METRICS.find((x) => x.slug === metric)?.slug ?? "sales";
-  const { start, prevStart, days, shift } = periods(current.slug);
+  const slug = custom ? "custom" : preset.slug;
+  const { start, prevStart, days, shift } = periods(slug, from, to);
+  const fromDay = isoDay(start);
+  const toDay = isoDay(start + (days - 1) * DAY);
+  const dm = (iso: string) => iso.slice(8, 10) + "/" + iso.slice(5, 7);
+  const currentLabel = custom ? (days === 1 ? dm(fromDay) : `${dm(fromDay)} – ${dm(toDay)}`) : preset.label;
 
   // ponytail: ẩn bằng CSS nên desktop cũng chạy truy vấn này, và gom số ở JS.
   // Khi đơn nhiều thì chuyển sang RPC trả sẵn số theo giờ/ngày.
@@ -45,25 +66,45 @@ export async function MobileStats({ range, metric }: { range?: string; metric?: 
         })
   );
   const format = (k: Metric, v: number) => (k === "sales" ? vnd(v) : num(v));
-  const href = (nextRange: string, nextMetric: string) => `/?range=${nextRange}&m=${nextMetric}`;
+  const href = (nextRange: string, nextMetric: string) =>
+    `/?range=${nextRange}&m=${nextMetric}` + (nextRange === "custom" ? `&from=${fromDay}&to=${toDay}` : "");
 
   return (
     <div className="space-y-3">
-      <nav aria-label="Khoảng thời gian" className="-mx-3 -mt-3 grid grid-cols-4 gap-2 border-b bg-card p-3">
-        {RANGES.map((x) => (
-          <Link
-            key={x.slug}
-            href={href(x.slug, m)}
-            aria-current={x.slug === current.slug ? "page" : undefined}
-            className={cn(
-              "whitespace-nowrap rounded-lg border py-2 text-center text-sm",
-              x.slug === current.slug && "border-primary text-primary"
-            )}
-          >
-            {x.label}
-          </Link>
-        ))}
-      </nav>
+      <div className="-mx-3 -mt-3 space-y-2 border-b bg-card p-3">
+        <nav aria-label="Khoảng thời gian" className="grid grid-cols-5 gap-1.5">
+          {[...RANGES, { slug: "custom", label: "Tuỳ chỉnh" }].map((x) => {
+            const active = custom ? x.slug === "custom" : x.slug === preset.slug;
+            return (
+              <Link
+                key={x.slug}
+                href={href(x.slug, m)}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "whitespace-nowrap rounded-lg border py-2 text-center text-xs",
+                  active && "border-primary text-primary"
+                )}
+              >
+                {x.label}
+              </Link>
+            );
+          })}
+        </nav>
+        {custom && (
+          <AutoSubmitForm action="/" className="flex gap-2 text-sm">
+            <input type="hidden" name="range" value="custom" />
+            <input type="hidden" name="m" value={m} />
+            <label className="min-w-0 flex-1">
+              <span className="text-xs text-muted-foreground">Từ ngày</span>
+              <input type="date" name="from" defaultValue={fromDay} required className="h-9 w-full rounded-lg border bg-muted px-2" />
+            </label>
+            <label className="min-w-0 flex-1">
+              <span className="text-xs text-muted-foreground">Đến ngày</span>
+              <input type="date" name="to" defaultValue={toDay} required className="h-9 w-full rounded-lg border bg-muted px-2" />
+            </label>
+          </AutoSubmitForm>
+        )}
+      </div>
 
       <section className="rounded-xl border bg-card p-4">
         <h2 className="mb-3 border-b pb-3 text-base font-medium">Hàng chốt</h2>
@@ -84,7 +125,7 @@ export async function MobileStats({ range, metric }: { range?: string; metric?: 
           {METRICS.map((x) => (
             <Link
               key={x.slug}
-              href={href(current.slug, x.slug)}
+              href={href(slug, x.slug)}
               scroll={false}
               aria-current={x.slug === m ? "page" : undefined}
               className={cn(
@@ -106,7 +147,7 @@ export async function MobileStats({ range, metric }: { range?: string; metric?: 
         <div className="flex justify-center gap-4 border-t p-3 text-xs text-muted-foreground">
           <span className="flex items-center gap-1.5">
             <span className="w-6 border-t-2 border-primary" />
-            {current.label}
+            {currentLabel}
           </span>
           <span className="flex items-center gap-1.5">
             <span className="w-6 border-t-2 border-dashed border-muted-foreground" />
@@ -114,7 +155,75 @@ export async function MobileStats({ range, metric }: { range?: string; metric?: 
           </span>
         </div>
       </section>
+
+      <Forecast />
     </div>
+  );
+}
+
+async function Forecast() {
+  const supabase = await createClient();
+  const since = daysAgo(FORECAST_WINDOW);
+  // Hàng đã bán trong FORECAST_WINDOW ngày, bỏ đơn huỷ. Lật trang như trên.
+  const rows: { quantity: number | string; product_lots: { product_id: string } | null }[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabase
+      .from("order_items")
+      .select("quantity, product_lots(product_id), orders!inner(status, created_at)")
+      .gte("orders.created_at", since)
+      .neq("orders.status", "cancelled")
+      .order("id")
+      .range(from, from + PAGE - 1);
+    if (error) {
+      return <p className="rounded-xl border bg-card p-4 text-destructive">Không tải được dự báo.</p>;
+    }
+    rows.push(...(data as unknown as typeof rows));
+    if (data.length < PAGE) break;
+  }
+  const [products, lots] = await Promise.all([
+    supabase.from("products").select("id, name, unit").eq("is_active", true),
+    supabase.from("product_lots").select("product_id, quantity_remaining"),
+  ]);
+
+  const sold = new Map<string, number>();
+  for (const r of rows) {
+    const id = r.product_lots?.product_id;
+    if (id) sold.set(id, (sold.get(id) ?? 0) + Number(r.quantity));
+  }
+  const byId = new Map((products.data ?? []).map((p) => [p.id, p]));
+  const list = forecast(sold, buildStockByProduct(lots.data ?? []), FORECAST_WINDOW, FORECAST_COVER).filter((f) =>
+    byId.has(f.id)
+  );
+  const days = (d: number) => (d <= 0 ? "Hết hàng" : `Đủ bán ${d >= 999 ? "> 999" : num(Math.floor(d))} ngày`);
+
+  return (
+    <section className="rounded-xl border bg-card p-4">
+      <h2 className="border-b pb-3 text-base font-medium">Dự báo đặt hàng</h2>
+      <p className="py-2 text-xs text-muted-foreground">
+        Theo tốc độ bán {FORECAST_WINDOW} ngày qua · gợi ý bổ sung đủ bán {FORECAST_COVER} ngày tới
+      </p>
+      {list.length === 0 ? (
+        <p className="py-6 text-center text-sm text-muted-foreground">Chưa có đơn bán trong {FORECAST_WINDOW} ngày qua</p>
+      ) : (
+        <ul className="divide-y text-sm">
+          {list.map((f) => {
+            const p = byId.get(f.id)!;
+            return (
+              <li key={f.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 py-2.5">
+                <span className="truncate font-medium">{p.name}</span>
+                <span className={cn("text-right font-semibold", f.suggest > 0 ? "text-destructive" : "text-secondary")}>
+                  {f.suggest > 0 ? `Cần thêm ${num(f.suggest)} ${p.unit}` : "Đủ hàng"}
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  Bán ~{num(+f.perDay.toFixed(2))} {p.unit}/ngày · tồn {num(f.stock)} {p.unit}
+                </span>
+                <span className="text-right text-xs text-muted-foreground">{days(f.daysLeft)}</span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
   );
 }
 

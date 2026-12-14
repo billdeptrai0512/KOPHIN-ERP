@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -156,11 +157,8 @@ export function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
 
 function SidebarHeader() {
   return (
-    <div className="flex flex-col items-center gap-2 border-b px-4 py-5">
-      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-secondary text-lg font-bold text-secondary-foreground">
-        KP
-      </div>
-      <span className="text-sm font-semibold tracking-wide">KOPHIN</span>
+    <div className="border-b bg-[#00324b] px-4 py-3">
+      <Image src="/logo-wide.png" alt="KOPOS ERP" width={480} height={205} className="h-auto w-full" />
     </div>
   );
 }

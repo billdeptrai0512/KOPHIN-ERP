@@ -27,8 +27,30 @@ export type StatOrder = {
   order_items: { quantity: number | string }[] | null;
 };
 
-export function periods(range: string, now = Date.now()) {
+// ponytail: chặn kỳ tuỳ chỉnh ở 1 năm vì số được gom ở JS từ từng đơn; cần
+// xem dài hơn thì chuyển sang RPC gom sẵn theo ngày.
+const MAX_DAYS = 366;
+
+// "YYYY-MM-DD" → 0h ngày đó giờ VN; null nếu không hợp lệ.
+const vnDay = (s?: string) => {
+  const t = s && /^\d{4}-\d{2}-\d{2}$/.test(s) ? Date.parse(`${s}T00:00:00+07:00`) : NaN;
+  return Number.isNaN(t) ? null : t;
+};
+
+export const daysAgo = (n: number) => new Date(Date.now() - n * DAY).toISOString();
+
+// Ngược lại của vnDay: mốc 0h VN → "YYYY-MM-DD" cho <input type="date">.
+export const isoDay = (t: number) => new Date(t + VN).toISOString().slice(0, 10);
+
+export function periods(range: string, from?: string, to?: string, now = Date.now()) {
   const today = Math.floor((now + VN) / DAY) * DAY - VN;
+  const a = vnDay(from), b = vnDay(to);
+  if (range === "custom" && a !== null && b !== null) {
+    const start = Math.min(a, b);
+    const days = Math.min(Math.abs(b - a) / DAY + 1, MAX_DAYS);
+    const shift = days === 1 ? 7 : days;
+    return { start, prevStart: start - shift * DAY, days, shift };
+  }
   const { days, back } = RANGES.find((r) => r.slug === range) ?? RANGES[0];
   const start = today - (back + days - 1) * DAY;
   // Xem 1 ngày thì so với cùng thứ tuần trước; nhiều ngày thì so kỳ liền trước.
@@ -61,3 +83,29 @@ export function summarize(orders: StatOrder[], start: number, days: number) {
 
 // % thay đổi; null khi kỳ trước bằng 0 (không có gì để so).
 export const delta = (cur: number, prev: number) => (prev === 0 ? null : ((cur - prev) / prev) * 100);
+
+// Dự báo đặt hàng: tốc độ bán trung bình/ngày trong `window` ngày qua, số ngày
+// tồn kho còn đủ bán, và lượng cần bổ sung để đủ bán `cover` ngày tới.
+// ponytail: trung bình phẳng, không tính mùa vụ/xu hướng — đủ để biết món nào
+// sắp hết; cần chính xác hơn thì dùng trung bình có trọng số theo tuần.
+export function forecast(
+  sold: Map<string, number>,
+  stock: Map<string, number>,
+  window: number,
+  cover: number
+) {
+  return [...sold]
+    .filter(([, q]) => q > 0)
+    .map(([id, q]) => {
+      const perDay = q / window;
+      const left = stock.get(id) ?? 0;
+      return {
+        id,
+        perDay,
+        stock: left,
+        daysLeft: left / perDay,
+        suggest: Math.max(0, Math.ceil(perDay * cover - left)),
+      };
+    })
+    .sort((x, y) => x.daysLeft - y.daysLeft);
+}

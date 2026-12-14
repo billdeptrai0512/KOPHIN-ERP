@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -38,14 +39,11 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background p-4">
+    <div className="flex min-h-screen items-start justify-center bg-background p-4 pt-10 md:items-center md:pt-4">
       <div className="w-full max-w-sm rounded-xl border bg-card p-8 shadow-sm">
-        <div className="mb-6 text-center">
-          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-secondary text-xl font-bold text-secondary-foreground">
-            KP
-          </div>
-          <h1 className="text-xl font-semibold">Kophin ERP</h1>
-          <p className="text-sm text-muted-foreground">Xưởng rang cà phê Kophin</p>
+        <div className="mb-6 rounded-lg bg-[#00324b] px-4 py-3">
+          <h1 className="sr-only">KOPOS ERP – Phần mềm quản trị toàn diện</h1>
+          <Image src="/logo-wide.png" alt="" width={480} height={205} priority className="h-auto w-full" />
         </div>
 
         <form onSubmit={signInWithEmail} className="space-y-4">
