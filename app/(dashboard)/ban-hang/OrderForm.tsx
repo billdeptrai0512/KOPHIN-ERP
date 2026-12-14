@@ -36,6 +36,7 @@ import { vnd, vndate } from "@/lib/format";
 import { ORDER_STATUSES } from "@/lib/orderStatus";
 import { Row } from "@/components/dashboard/Row";
 import { Panel } from "@/components/dashboard/Panel";
+import { PaymentQr } from "@/components/dashboard/PaymentQr";
 import { Avatar } from "@/components/dashboard/Avatar";
 import { type CustomerPick } from "@/lib/customer-picks";
 import { CustomerDetailDialog } from "../khach-hang/CustomerDetailDialog";
@@ -147,23 +148,43 @@ export function OrderForm({
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[2fr_1fr]">
-        <div className="space-y-4">
-          <ProductPanel products={products} lines={draft.lines} onAdd={addProduct} onUpdateLine={updateLine} onRemoveLine={removeLine} />
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <OrderValuePanel draft={draft} patch={patch} subtotal={subtotal} taxAmount={taxAmount} totalDue={totalDue} />
-            <div className="space-y-4">
-              <PaymentPanel draft={draft} patch={patch} remaining={remaining} />
-              <NotePanel draft={draft} patch={patch} />
+      {/* Dưới lg các khung xếp một cột theo thứ tự feedback KOPOS: Thông tin →
+          Khách hàng → Nhận hàng → Sản phẩm → Giá trị → Thanh toán → Vận chuyển
+          → Ghi chú. Các div bọc thành `contents` để order-* xếp lại được; từ lg
+          vẫn là 2 cột như cũ. */}
+      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[2fr_1fr]">
+        <div className="max-lg:contents lg:space-y-4">
+          <div className="max-lg:order-4">
+            <ProductPanel products={products} lines={draft.lines} onAdd={addProduct} onUpdateLine={updateLine} onRemoveLine={removeLine} />
+          </div>
+          <div className="max-lg:contents lg:grid lg:grid-cols-2 lg:gap-4">
+            <div className="max-lg:order-5">
+              <OrderValuePanel draft={draft} patch={patch} subtotal={subtotal} taxAmount={taxAmount} totalDue={totalDue} />
+            </div>
+            <div className="max-lg:contents lg:space-y-4">
+              <div className="max-lg:order-6">
+                <PaymentPanel draft={draft} patch={patch} remaining={remaining} />
+              </div>
+              <div className="max-lg:order-8">
+                <NotePanel draft={draft} patch={patch} />
+              </div>
             </div>
           </div>
         </div>
 
-        <div className="space-y-4">
-          <InfoPanel draft={draft} patch={patch} staff={staff} />
-          <CustomerPanel draft={draft} patch={patch} customers={customers} staff={staff} />
-          <ReceivingPanel draft={draft} patch={patch} customers={customers} />
-          <ShippingPanel draft={draft} patch={patch} />
+        <div className="max-lg:contents lg:space-y-4">
+          <div className="max-lg:order-1">
+            <InfoPanel draft={draft} patch={patch} staff={staff} />
+          </div>
+          <div className="max-lg:order-2">
+            <CustomerPanel draft={draft} patch={patch} customers={customers} staff={staff} />
+          </div>
+          <div className="max-lg:order-3">
+            <ReceivingPanel draft={draft} patch={patch} customers={customers} />
+          </div>
+          <div className="max-lg:order-7">
+            <ShippingPanel draft={draft} patch={patch} />
+          </div>
         </div>
       </div>
 
@@ -409,6 +430,7 @@ function PaymentPanel({
         </span>
         <span>{vnd(status.amount)}</span>
       </div>
+      {remaining > 0 && <PaymentQr amount={remaining} />}
     </Panel>
   );
 }

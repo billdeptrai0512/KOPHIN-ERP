@@ -6,6 +6,7 @@ export const ORDER_STATUSES = [
   { slug: "packing", label: "Đang đóng hàng" },
   { slug: "awaiting_shipment", label: "Chờ chuyển hàng" },
   { slug: "shipped", label: "Gửi hàng đi" },
+  { slug: "paid", label: "Đã thu tiền" },
 ] as const;
 
 export type OrderStatusSlug = (typeof ORDER_STATUSES)[number]["slug"] | "cancelled";

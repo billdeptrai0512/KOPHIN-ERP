@@ -580,7 +580,7 @@ export function CustomerDetailDialog({
                       <span>
                         Đã nhận:{" "}
                         <span className="font-medium text-foreground">
-                          {num(active.filter((o) => o.status === "shipped").length)}
+                          {num(active.filter((o) => ["shipped", "paid"].includes(o.status)).length)}
                         </span>{" "}
                         lần
                       </span>

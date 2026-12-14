@@ -18,6 +18,7 @@ import { OrderEditDialog } from "./OrderEditDialog";
 import { bulkUpdateOrderStatus, setOrderStatus } from "./actions";
 import { countByStatus } from "@/lib/utils";
 import { UtilityIcons } from "@/components/dashboard/UtilityIcons";
+import { AutoSubmitForm } from "@/components/dashboard/AutoSubmitForm";
 
 const UTILITY_ICONS = [RefreshCw, Calendar, LayoutGrid, List, Filter, Save, Trash2];
 
@@ -45,6 +46,7 @@ const ORDER_STATUS_OPTIONS: StatusOption[] = [
   { slug: "packing", label: "Đang đóng hàng", cls: "bg-primary" },
   { slug: "awaiting_shipment", label: "Chờ chuyển hàng", cls: "bg-primary" },
   { slug: "shipped", label: "Gửi hàng đi", cls: "bg-secondary" },
+  { slug: "paid", label: "Đã thu tiền", cls: "bg-secondary" },
   { slug: "cancelled", label: "Đã huỷ", cls: "bg-destructive" },
 ];
 
@@ -69,9 +71,10 @@ const ORDER_HEADERS = [
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; q?: string; order?: string; sort?: string }>;
+  searchParams: Promise<{ status?: string; q?: string; order?: string; sort?: string; from?: string; to?: string }>;
 }) {
-  const { status: statusFilter = "all", q = "", order: openId = "", sort = SORTS[0].value } = await searchParams;
+  const { status: statusFilter = "all", q = "", order: openId = "", sort = SORTS[0].value, from = "", to = "" } =
+    await searchParams;
   const supabase = await createClient();
 
   // products/lots/staff phục vụ modal sửa đơn (mở lại form bán hàng ngay trên
@@ -118,7 +121,12 @@ export default async function Page({
     `${o.code} ${o.customers?.name ?? ""} ${o.customers?.phone ?? ""} ${o.note_internal ?? ""}`
       .toLowerCase()
       .includes(term);
-  const all = (orders ?? []).filter(matchesQuery);
+  // Lọc theo ngày đặt (order_date dạng YYYY-MM-DD nên so chuỗi là đủ).
+  const matchesDate = (o: { order_date: string }) => (!from || o.order_date >= from) && (!to || o.order_date <= to);
+  const all = (orders ?? []).filter((o) => matchesQuery(o) && matchesDate(o));
+  const status = statusFilter === "all" ? "" : statusFilter;
+  // Giữ tìm kiếm + khoảng ngày khi bấm tab trạng thái / tìm kiếm.
+  const keep = Object.fromEntries(Object.entries({ q, from, to }).filter(([, v]) => v));
 
   const pills = [{ slug: "all", label: "Tất cả" }, ...ALL_ORDER_STATUSES];
   const counts = countByStatus(all);
@@ -146,12 +154,22 @@ export default async function Page({
           </span>
           <SearchBox
             action="/don-hang"
-            hidden={{ status: statusFilter === "all" ? "" : statusFilter }}
+            hidden={{ status, from, to }}
             defaultValue={q}
             placeholder="Mã đơn / Khách hàng / SĐT / Ghi chú"
           />
           <SortSelect options={SORTS} />
         </div>
+        <AutoSubmitForm action="/don-hang" className="flex items-center gap-2 text-sm max-md:w-full">
+          {Object.entries({ status, q, sort: sort === SORTS[0].value ? "" : sort })
+            .filter(([, v]) => v)
+            .map(([k, v]) => (
+              <input key={k} type="hidden" name={k} value={v} />
+            ))}
+          <input type="date" name="from" aria-label="Từ ngày" defaultValue={from} className="h-9 min-w-0 rounded-lg border bg-muted px-2 max-md:h-10 max-md:flex-1" />
+          <span className="text-muted-foreground">–</span>
+          <input type="date" name="to" aria-label="Đến ngày" defaultValue={to} className="h-9 min-w-0 rounded-lg border bg-muted px-2 max-md:h-10 max-md:flex-1" />
+        </AutoSubmitForm>
         <div className="flex gap-2 max-md:w-full max-md:[&>*]:h-10 max-md:[&>*]:flex-1">
           <Button variant="outline" disabled>
             Chọn đơn
@@ -216,7 +234,7 @@ export default async function Page({
           <FilterPills
             pills={pills}
             active={statusFilter}
-            href={(slug) => pillHref("/don-hang", "status", slug, q ? { q } : {})}
+            href={(slug) => pillHref("/don-hang", "status", slug, keep)}
             count={(slug) => counts[slug] ?? 0}
           />
         </BulkBar>

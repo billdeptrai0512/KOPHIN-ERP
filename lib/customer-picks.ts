@@ -112,7 +112,7 @@ export function buildCustomerPicks(
     const s = statsByCustomer.get(o.customer_id) ?? emptyStats();
     s.orders++;
     s.spentAll += Number(o.total_amount);
-    if (o.status === "shipped") {
+    if (["shipped", "paid"].includes(o.status)) {
       s.success++;
       s.spentShipped += Number(o.total_amount);
     }

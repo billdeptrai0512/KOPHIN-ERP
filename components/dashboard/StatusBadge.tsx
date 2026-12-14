@@ -17,6 +17,7 @@ const MAP: Record<string, { label: string; cls: string }> = {
   packing: { label: orderLabel("packing"), cls: "bg-primary/10 text-primary" },
   awaiting_shipment: { label: orderLabel("awaiting_shipment"), cls: "bg-primary/10 text-primary" },
   shipped: { label: orderLabel("shipped"), cls: "bg-secondary/15 text-secondary" },
+  paid: { label: orderLabel("paid"), cls: "bg-secondary/15 text-secondary" },
 };
 
 export function StatusBadge({ status }: { status: string }) {
