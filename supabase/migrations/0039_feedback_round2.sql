@@ -5,6 +5,9 @@ alter table app_settings add column if not exists shipping_units text[] not null
 -- Ghi chú từng dòng hàng (xay thô, rang đậm...): [{"product_id": "...", "note": "..."}].
 alter table orders add column if not exists line_notes jsonb not null default '[]';
 
+-- Phòng DB thiếu cột từ 0002 (track_order bên dưới cũng đọc các cột này).
+alter table orders add column if not exists shipping_unit text, add column if not exists tracking_code text, add column if not exists expected_delivery_at date;
+
 -- Giá trị cũ (slug) -> tên hiển thị mới.
 update orders set shipping_unit = case shipping_unit
   when 'ghn' then 'GHN' when 'ghtk' then 'GHTK' when 'self' then 'Tự giao' when 'viettelpost' then 'Viettel Post'

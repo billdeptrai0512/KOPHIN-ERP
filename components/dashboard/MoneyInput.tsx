@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronUp, Minus, Plus } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { num } from "@/lib/format";
@@ -28,7 +28,9 @@ export function SpinnerInput({
   step = 1,
   min = 0,
   formatThousands,
+  mobileStepper,
 }: {
+  mobileStepper?: boolean; // mobile: nút − | + gộp một cụm, luôn hiện bên trái trong ô
   value: number;
   onChange: (v: number) => void;
   suffix: string;
@@ -50,7 +52,7 @@ export function SpinnerInput({
           {label}
         </span>
       ) : (
-        <div className="pointer-events-none absolute left-1 top-1/2 flex -translate-y-1/2 flex-col opacity-0 transition-opacity group-focus-within:pointer-events-auto group-focus-within:opacity-100">
+        <div className={cn("pointer-events-none absolute left-1 top-1/2 flex -translate-y-1/2 flex-col opacity-0 transition-opacity group-focus-within:pointer-events-auto group-focus-within:opacity-100", mobileStepper && "max-md:hidden")}>
           <button
             type="button"
             tabIndex={-1}
@@ -66,6 +68,26 @@ export function SpinnerInput({
             className="flex h-3.5 w-4 items-center justify-center text-muted-foreground hover:text-foreground"
           >
             <ChevronDown className="h-3 w-3" />
+          </button>
+        </div>
+      )}
+      {mobileStepper && (
+        <div className="absolute inset-y-px left-px flex w-8 flex-col divide-y overflow-hidden rounded-l-[7px] border-r bg-muted/50 md:hidden">
+          <button
+            type="button"
+            aria-label="Tăng số lượng"
+            onClick={() => onChange(value + step)}
+            className="flex flex-1 items-center justify-center"
+          >
+            <Plus className="size-3" />
+          </button>
+          <button
+            type="button"
+            aria-label="Giảm số lượng"
+            onClick={() => onChange(Math.max(min, value - step))}
+            className="flex flex-1 items-center justify-center"
+          >
+            <Minus className="size-3" />
           </button>
         </div>
       )}
@@ -86,7 +108,7 @@ export function SpinnerInput({
         }}
         className={cn(
           "text-right [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
-          label ? "pl-10" : "pl-7",
+          label ? "pl-10" : mobileStepper ? "pl-7 max-md:pl-11" : "pl-7",
           suffix.length > 1 ? "pr-12" : "pr-6",
           invalid && "border-destructive"
         )}

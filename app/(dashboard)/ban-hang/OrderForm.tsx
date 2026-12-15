@@ -11,8 +11,6 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
-  Minus,
-  Plus,
   XCircle,
   AlertCircle,
   CheckCircle2,
@@ -326,8 +324,8 @@ function ProductPanel({
           const product = byId.get(l.product_id);
           const issue = lineIssue(l, product);
           return (
-            <div key={i} className="relative rounded-lg border p-2">
-              <div className="flex items-center gap-2 max-md:flex-wrap max-md:gap-1.5">
+            <div key={i} className="relative rounded-xl border p-2 max-md:p-3">
+              <div className="flex items-center gap-2 max-md:flex-wrap max-md:justify-between max-md:gap-1.5">
                 <div className="flex flex-1 items-center gap-2 text-sm font-medium max-md:basis-full max-md:pr-8">
                   {product?.image_url && (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -335,49 +333,38 @@ function ProductPanel({
                   )}
                   {l.product_name}
                 </div>
-                <button
-                  type="button"
-                  aria-label="Giảm số lượng"
-                  onClick={() => onUpdateLine(i, { quantity: Math.max(1, l.quantity - 1) })}
-                  className="flex size-8 items-center justify-center rounded-md border md:hidden"
-                >
-                  <Minus className="size-4" />
-                </button>
                 <SpinnerInput
                   value={l.quantity}
                   onChange={(v) => onUpdateLine(i, { quantity: v })}
                   suffix={l.unit}
                   min={0.001}
                   invalid={!!issue}
-                  className="w-32 max-md:w-16 max-md:[&_input]:px-1 max-md:[&_input]:text-center"
+                  mobileStepper
+                  className="w-32 max-md:w-28 max-md:shrink-0"
                 />
-                <button
-                  type="button"
-                  aria-label="Tăng số lượng"
-                  onClick={() => onUpdateLine(i, { quantity: l.quantity + 1 })}
-                  className="flex size-8 items-center justify-center rounded-md border md:hidden"
-                >
-                  <Plus className="size-4" />
-                </button>
-                <span className="text-sm text-muted-foreground max-md:hidden">x</span>
+                <span className="text-sm font-semibold text-muted-foreground">x</span>
                 <MoneyInput
                   value={l.unit_price}
                   onChange={(v) => onUpdateLine(i, { unit_price: v })}
-                  className="w-32 max-md:w-32 max-md:[&_input]:px-1.5"
+                  className="w-32 max-md:w-36"
                 />
                 <span className="text-sm text-muted-foreground max-md:hidden">=</span>
-                <span className="w-28 text-right text-sm font-medium max-md:ml-auto max-md:w-auto max-md:text-xs">{vnd(l.quantity * l.unit_price)}</span>
+                <span className="w-28 text-right text-sm font-medium max-md:hidden">{vnd(l.quantity * l.unit_price)}</span>
                 <button onClick={() => onRemoveLine(i)} aria-label="Xoá dòng" className="rounded p-1 text-muted-foreground hover:text-destructive max-md:absolute max-md:top-2 max-md:right-2">
                   <Trash2 className="h-4 w-4" />
                 </button>
               </div>
-              <Input
-                value={l.note ?? ""}
-                onChange={(e) => onUpdateLine(i, { note: e.target.value })}
-                placeholder="Ghi chú (xay thô, xay pha phin, rang đậm...)"
-                aria-label={`Ghi chú ${l.product_name}`}
-                className="mt-2 h-8 text-sm"
-              />
+              <div className="mt-2 flex items-center gap-2">
+                <span className="text-sm font-semibold text-primary md:hidden">Ghi chú:</span>
+                <Input
+                  value={l.note ?? ""}
+                  onChange={(e) => onUpdateLine(i, { note: e.target.value })}
+                  placeholder="xay thô, xay pha phin, rang đậm..."
+                  aria-label={`Ghi chú ${l.product_name}`}
+                  className="h-8 flex-1 text-sm max-md:border-0 max-md:bg-transparent max-md:px-0 max-md:shadow-none"
+                />
+                <span className="shrink-0 text-base font-bold text-orange-500 md:hidden">{vnd(l.quantity * l.unit_price)}</span>
+              </div>
               {issue === "qty" && (
                 <p className="mt-1 text-xs text-destructive">Số lượng phải lớn hơn 0</p>
               )}
