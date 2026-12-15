@@ -30,6 +30,7 @@ export async function updateSession(request: NextRequest) {
   const isPublic =
     path.startsWith("/login") ||
     path.startsWith("/auth") ||
+    path.startsWith("/theo-doi") ||
     path === "/manifest.json" ||
     path === "/sw.js" ||
     path.startsWith("/icons");

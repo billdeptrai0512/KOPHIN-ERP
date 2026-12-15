@@ -193,7 +193,7 @@
     display: none;
   }
 
-  /* Thẻ đơn hàng: mã | tiền, khách, sản phẩm, SĐT | vận chuyển | thẻ, giờ | trạng thái. */
+  /* Thẻ đơn hàng: mã | tiền, khách, sản phẩm, SĐT, vận chuyển | thẻ, giờ | trạng thái. */
   #dt-don-hang tbody tr:has(td[data-label]) {
     display: flex;
     flex-direction: row;
@@ -243,14 +243,13 @@
   }
   #dt-don-hang tbody td[data-label="SĐT"] {
     order: 5;
+    flex-basis: 100%;
     white-space: nowrap;
     color: var(--muted-foreground);
   }
   #dt-don-hang tbody td[data-label="Vận chuyển"] {
     order: 6;
     white-space: nowrap;
-    border-left: 1px solid var(--border);
-    padding-left: 0.75rem;
   }
   #dt-don-hang td[data-label="Sản phẩm"] {
     order: 4;

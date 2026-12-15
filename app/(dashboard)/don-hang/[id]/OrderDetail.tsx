@@ -14,12 +14,14 @@ export function OrderDetail({
   products,
   staff,
   customers,
+  shippingUnits,
 }: {
   order: Record<string, any>;
   items: Record<string, any>[];
   products: OrderProduct[];
   staff: StaffOption[];
   customers: CustomerPick[];
+  shippingUnits: string[];
 }) {
   const router = useRouter();
   const [draft, setDraft] = useState(() => draftFromOrder(order, items));
@@ -31,6 +33,7 @@ export function OrderDetail({
       products={products}
       staff={staff}
       customers={customers}
+      shippingUnits={shippingUnits}
       orderId={order.id}
       currentStatus={order.status}
       onSaved={() => {

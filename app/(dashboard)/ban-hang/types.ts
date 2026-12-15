@@ -23,6 +23,8 @@ export type CartLine = {
   unit: string;
   quantity: number;
   unit_price: number;
+  // Ghi chú theo sản phẩm (xay thô, rang đậm...) — lưu ở orders.line_notes (0039).
+  note?: string;
 };
 
 export type Draft = {
@@ -71,7 +73,8 @@ export type Draft = {
 // tab đơn đầu tiên điền sẵn khách đó thay vì bắt gõ lại tên.
 export function emptyDraft(
   defaultStaffId: string,
-  customer?: Pick<CustomerPick, "id" | "name" | "phone" | "email" | "address">
+  customer?: Pick<CustomerPick, "id" | "name" | "phone" | "email" | "address">,
+  shippingUnit = "Tự giao"
 ): Draft {
   return {
     key: crypto.randomUUID(),
@@ -85,7 +88,7 @@ export function emptyDraft(
     surcharge: 0,
     cashReceived: 0,
     bankTransferAmount: 0,
-    paymentMethod: "",
+    paymentMethod: "cod",
     noteInvoice: "",
     noteInternal: "",
     notePrint: "",
@@ -102,7 +105,7 @@ export function emptyDraft(
     // Mặc định: ngày tạo đơn + 1 (giờ VN).
     expectedDeliveryAt: new Date(Date.now() + 86_400_000).toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }),
     handoverDeadlineAt: "",
-    shippingUnit: "",
+    shippingUnit,
     trackingCode: "",
     carrierFee: 0,
   };
@@ -119,6 +122,9 @@ export function draftFromOrder(
   order: Record<string, any>,
   items: Record<string, any>[]
 ): Draft {
+  const notes = new Map<string, string>(
+    ((order.line_notes ?? []) as { product_id: string; note: string }[]).map((n) => [n.product_id, n.note])
+  );
   const byKey = new Map<string, CartLine>();
   for (const it of items) {
     const productId = it.product_lots?.product_id;
@@ -130,6 +136,7 @@ export function draftFromOrder(
       unit: it.product_lots?.products?.unit ?? "",
       quantity: 0,
       unit_price: Number(it.unit_price),
+      note: notes.get(productId) ?? "",
     };
     line.quantity += Number(it.quantity);
     byKey.set(key, line);

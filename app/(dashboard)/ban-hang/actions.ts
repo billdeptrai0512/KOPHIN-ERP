@@ -16,8 +16,13 @@ export async function saveOrder(payload: SaveOrderPayload) {
 
   const { data, error } = await supabase.rpc("create_sales_order", { payload }).single();
   if (error) throw new Error(error.message);
+  const created = data as { id: string; code: string };
+  // Ghi chú theo dòng nằm ngoài RPC (khỏi sửa hai hàm SQL lớn). Cột chưa có (chưa chạy 0039) thì bỏ qua.
+  const line_notes = payload.lines.filter((l) => l.note?.trim()).map((l) => ({ product_id: l.product_id, note: l.note!.trim() }));
+  const { error: noteError } = await supabase.from("orders").update({ line_notes }).eq("id", created.id);
+  if (noteError && !noteError.message.includes("line_notes")) throw new Error(noteError.message);
 
   revalidatePath("/don-hang");
   revalidatePath("/khach-hang");
-  return data as { id: string; code: string };
+  return created;
 }

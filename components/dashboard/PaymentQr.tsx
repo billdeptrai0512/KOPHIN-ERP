@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { QrCode } from "lucide-react";
+import { Download, QrCode } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { vietQrUrl, type BankSettings } from "@/lib/bank";
 import { vnd } from "@/lib/format";
@@ -26,6 +26,22 @@ export function PaymentQr({ amount }: { amount: number }) {
 
   const url = vietQrUrl(settings ?? null, amount);
 
+  // Một chạm là tải thẳng ảnh về máy (Android lưu vào thư viện/Tải xuống, không hiện hộp chọn);
+  // iOS vẫn tự hỏi — trình duyệt không cho web ghi thẳng vào Ảnh. Không tải được (chặn CORS) thì mở ảnh ở tab mới.
+  async function download() {
+    if (!url) return;
+    try {
+      const blob = await fetch(url).then((r) => r.blob());
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `qr-${Math.round(amount)}.png`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    } catch {
+      window.open(url, "_blank");
+    }
+  }
+
   return (
     <div className="mt-3">
       <button
@@ -41,6 +57,13 @@ export function PaymentQr({ amount }: { amount: number }) {
             {/* eslint-disable-next-line @next/next/no-img-element -- ảnh ngoài, đổi theo số tiền */}
             <img src={url} alt={`Mã QR chuyển khoản ${vnd(amount)}`} className="mx-auto w-56" />
             <p className="mt-1 text-sm font-semibold">{vnd(amount)}</p>
+            <button
+              type="button"
+              onClick={download}
+              className="mt-2 inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium hover:bg-muted"
+            >
+              <Download className="size-4" /> Tải mã QR
+            </button>
           </div>
         ) : (
           <p className="mt-3 text-center text-sm text-muted-foreground">

@@ -13,25 +13,27 @@ export function OrderBuilder({
   customers,
   currentUserId,
   initialCustomer,
+  shippingUnits,
 }: {
   products: OrderProduct[];
   staff: StaffOption[];
   customers: CustomerPick[];
+  shippingUnits: string[];
   currentUserId: string;
   // Chỉ điền cho tab đơn đầu tiên — tab mở thêm sau đó vẫn là đơn trắng.
   initialCustomer?: CustomerPick;
 }) {
-  const [drafts, setDrafts] = useState<Draft[]>([emptyDraft(currentUserId, initialCustomer)]);
+  const [drafts, setDrafts] = useState<Draft[]>([emptyDraft(currentUserId, initialCustomer, shippingUnits[0])]);
   const [activeIndex, setActiveIndex] = useState(0);
 
   function addTab() {
-    setDrafts((d) => [...d, emptyDraft(currentUserId)]);
+    setDrafts((d) => [...d, emptyDraft(currentUserId, undefined, shippingUnits[0])]);
     setActiveIndex(drafts.length);
   }
 
   function closeTab(index: number) {
     if (drafts.length === 1) {
-      setDrafts([emptyDraft(currentUserId)]);
+      setDrafts([emptyDraft(currentUserId, undefined, shippingUnits[0])]);
       setActiveIndex(0);
       return;
     }
@@ -83,6 +85,7 @@ export function OrderBuilder({
         products={products}
         staff={staff}
         customers={customers}
+        shippingUnits={shippingUnits}
       />
     </div>
   );

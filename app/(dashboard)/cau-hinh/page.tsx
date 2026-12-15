@@ -4,8 +4,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Panel } from "@/components/dashboard/Panel";
 import { BANKS, vietQrUrl } from "@/lib/bank";
-import { getSettings } from "@/lib/settings";
-import { saveBankSettings, saveShopSettings, saveWarehouse, saveOrderTag, deleteOrderTag } from "./actions";
+import { DEFAULT_SHIPPING_UNITS, getSettings } from "@/lib/settings";
+import { saveBankSettings, saveShippingUnits, saveShopSettings, saveWarehouse, saveOrderTag, deleteOrderTag } from "./actions";
 
 function Field({ name, label, initial, ...rest }: { name: string; label: string; initial?: string | null } & React.ComponentProps<"input">) {
   return (
@@ -98,6 +98,23 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
             <Button type="submit">Thêm kho</Button>
           </form>
         </div>
+      </Panel>
+
+      <Panel title="Đơn vị vận chuyển" divider="body">
+        <form action={saveShippingUnits} className="space-y-3">
+          <p className="text-sm text-muted-foreground">Mỗi dòng một đơn vị (ví dụ GHN, GHTK, SPX). Dòng đầu là mặc định cho đơn mới.</p>
+          <textarea
+            name="units"
+            rows={5}
+            defaultValue={(s?.shipping_units?.length ? s.shipping_units : DEFAULT_SHIPPING_UNITS).join("\n")}
+            aria-label="Đơn vị vận chuyển"
+            className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"
+          />
+          <div className="flex items-center gap-3">
+            <Button type="submit">Lưu</Button>
+            <Saved show={saved === "ship"} />
+          </div>
+        </form>
       </Panel>
 
       <Panel title="Thẻ đơn hàng" divider="body">

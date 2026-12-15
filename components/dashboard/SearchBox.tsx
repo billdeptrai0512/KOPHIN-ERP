@@ -1,3 +1,5 @@
+"use client";
+
 import Form from "next/form";
 import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -35,7 +37,15 @@ export function SearchBox({
       >
         <Search className="size-4" />
       </button>
-      <Input name="q" defaultValue={defaultValue} placeholder={placeholder} className="h-9 pl-8 max-md:h-10 max-md:placeholder:text-sm" />
+      <Input
+        name="q"
+        defaultValue={defaultValue}
+        // Xoá hết chữ thì tự về tất cả, khỏi bấm Enter thêm lần nữa.
+        onChange={(e) => {
+          if (!e.target.value && defaultValue) e.target.form?.requestSubmit();
+        }} placeholder={placeholder}
+        className="h-9 pl-8 max-md:h-10 max-md:placeholder:text-sm"
+      />
     </Form>
   );
 }

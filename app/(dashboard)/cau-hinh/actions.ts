@@ -62,6 +62,19 @@ export async function saveWarehouse(form: FormData) {
   revalidatePath("/cau-hinh");
 }
 
+// Đơn vị vận chuyển: mỗi dòng một tên (cột từ 0039). Đơn cũ giữ tên đã lưu.
+export async function saveShippingUnits(form: FormData) {
+  const units = [...new Set(String(form.get("units") ?? "").split("\n").map((u) => u.trim().slice(0, 40)).filter(Boolean))];
+  if (!units.length) throw new Error("Cần ít nhất một đơn vị vận chuyển");
+  const supabase = await createClient();
+  const { error } = await supabase.from("app_settings").update({ shipping_units: units, updated_at: new Date().toISOString() }).eq("id", 1);
+  if (error) throw new Error(error.message);
+  revalidatePath("/cau-hinh");
+  revalidatePath("/don-hang");
+  revalidatePath("/ban-hang");
+  redirect("/cau-hinh?saved=ship");
+}
+
 // Thẻ đơn hàng: thêm / đổi màu / xoá. Xoá thì trigger 0038 gỡ thẻ khỏi các đơn.
 export async function saveOrderTag(form: FormData) {
   const name = String(form.get("name") ?? "").trim().slice(0, 40);

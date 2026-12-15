@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { ArrowUpDown, Calendar, ChevronRight, Clock, CreditCard, FileText, Filter, RotateCcw, Truck, User, X, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { ALL_ORDER_STATUSES, SHIPPING_LABEL } from "@/lib/orderStatus";
+import { ALL_ORDER_STATUSES } from "@/lib/orderStatus";
 import { DAY, RANGES, isoDay } from "@/lib/stats";
 import { cn } from "@/lib/utils";
 
@@ -22,11 +22,13 @@ export function MobileFilters({
   today,
   customers,
   payments,
+  shippingUnits,
 }: {
   params: Params;
   today: string;
   customers: Option[];
   payments: Option[];
+  shippingUnits: string[];
 }) {
   const router = useRouter();
   const go = (next: Params) => {
@@ -54,7 +56,7 @@ export function MobileFilters({
   return (
     <div className="flex divide-x rounded-lg border bg-card md:hidden">
       {trigger("Bộ lọc", Filter, "Bộ lọc đơn hàng", (onApply) => (
-        <FilterForm params={params} customers={customers} payments={payments} onApply={onApply} />
+        <FilterForm params={params} customers={customers} payments={payments} shippingUnits={shippingUnits} onApply={onApply} />
       ))}
       {trigger("Chọn thời gian", Calendar, "Chọn thời gian", (onApply) => (
         <DateForm params={params} today={today} onApply={onApply} />
@@ -138,11 +140,13 @@ function FilterForm({
   params,
   customers,
   payments,
+  shippingUnits,
   onApply,
 }: {
   params: Params;
   customers: Option[];
   payments: Option[];
+  shippingUnits: string[];
   onApply: (v: Params) => void;
 }) {
   const [statuses, setStatuses] = useState(() => (params.status ? params.status.split(",") : []));
@@ -181,7 +185,7 @@ function FilterForm({
           title="Phương thức giao hàng"
           icon={Truck}
           all="Tất cả phương thức"
-          options={Object.entries(SHIPPING_LABEL).map(([value, label]) => ({ value, label }))}
+          options={shippingUnits.map((u) => ({ value: u, label: u }))}
           value={params.ship}
         />
         <Pick name="pay" title="Phương thức thanh toán" icon={CreditCard} all="Tất cả phương thức" options={payments} value={params.pay} />

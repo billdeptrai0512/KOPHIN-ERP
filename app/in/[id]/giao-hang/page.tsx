@@ -1,7 +1,6 @@
 import { notFound } from "next/navigation";
 import { getInvoice } from "@/lib/invoice";
 import { getSettings } from "@/lib/settings";
-import { SHIPPING_LABEL } from "@/lib/orderStatus";
 import { num, vnd, vndate, vntime } from "@/lib/format";
 import { PrintActions } from "../PrintActions";
 import { ShopHeader } from "../ShopHeader";
@@ -32,7 +31,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         {inv.address && <p>Địa chỉ: {inv.address}</p>}
         {inv.shippingUnit && (
           <p>
-            Vận chuyển: {SHIPPING_LABEL[inv.shippingUnit] ?? inv.shippingUnit}
+            Vận chuyển: {inv.shippingUnit}
             {inv.trackingCode && ` · Mã vận đơn: ${inv.trackingCode}`}
           </p>
         )}

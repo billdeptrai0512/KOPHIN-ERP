@@ -66,6 +66,7 @@ export function OrderForm({
   products,
   staff,
   customers,
+  shippingUnits,
   orderId,
   currentStatus,
   onSaved,
@@ -75,6 +76,7 @@ export function OrderForm({
   products: OrderProduct[];
   staff: StaffOption[];
   customers: CustomerPick[];
+  shippingUnits: string[];
   // Có orderId = đang sửa đơn cũ (/don-hang/[id]) chứ không phải tạo
   // đơn mới ở trang /ban-hang: lưu bằng updateOrder, footer dính đáy <main>
   // thay vì fixed, và nút lưu chính giữ nguyên trạng thái hiện tại.
@@ -211,7 +213,7 @@ export function OrderForm({
             </div>
             <div className="max-lg:contents lg:space-y-4">
               <div className={cn("max-lg:order-6", at(2))}>
-                <PaymentPanel draft={draft} patch={patch} remaining={remaining} />
+                <PaymentPanel draft={draft} patch={patch} remaining={remaining} totalDue={totalDue} />
               </div>
               <div className={cn("max-lg:order-8", at(3))}>
                 <NotePanel draft={draft} patch={patch} />
@@ -231,7 +233,7 @@ export function OrderForm({
             <ReceivingPanel draft={draft} patch={patch} customers={customers} />
           </div>
           <div className={cn("max-lg:order-7", at(3))}>
-            <ShippingPanel draft={draft} patch={patch} />
+            <ShippingPanel draft={draft} patch={patch} units={shippingUnits} />
           </div>
         </div>
       </div>
@@ -325,7 +327,7 @@ function ProductPanel({
           const issue = lineIssue(l, product);
           return (
             <div key={i} className="relative rounded-lg border p-2">
-              <div className="flex items-center gap-2 max-md:flex-wrap">
+              <div className="flex items-center gap-2 max-md:flex-wrap max-md:gap-1.5">
                 <div className="flex flex-1 items-center gap-2 text-sm font-medium max-md:basis-full max-md:pr-8">
                   {product?.image_url && (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -337,7 +339,7 @@ function ProductPanel({
                   type="button"
                   aria-label="Giảm số lượng"
                   onClick={() => onUpdateLine(i, { quantity: Math.max(1, l.quantity - 1) })}
-                  className="flex size-9 items-center justify-center rounded-md border md:hidden"
+                  className="flex size-8 items-center justify-center rounded-md border md:hidden"
                 >
                   <Minus className="size-4" />
                 </button>
@@ -347,13 +349,13 @@ function ProductPanel({
                   suffix={l.unit}
                   min={0.001}
                   invalid={!!issue}
-                  className="w-32 max-md:w-28 max-md:[&_input]:pl-2 max-md:[&_input]:text-center"
+                  className="w-32 max-md:w-16 max-md:[&_input]:px-1 max-md:[&_input]:text-center"
                 />
                 <button
                   type="button"
                   aria-label="Tăng số lượng"
                   onClick={() => onUpdateLine(i, { quantity: l.quantity + 1 })}
-                  className="flex size-9 items-center justify-center rounded-md border md:hidden"
+                  className="flex size-8 items-center justify-center rounded-md border md:hidden"
                 >
                   <Plus className="size-4" />
                 </button>
@@ -361,14 +363,21 @@ function ProductPanel({
                 <MoneyInput
                   value={l.unit_price}
                   onChange={(v) => onUpdateLine(i, { unit_price: v })}
-                  className="w-32 max-md:w-36 max-md:[&_input]:pl-2"
+                  className="w-32 max-md:w-32 max-md:[&_input]:px-1.5"
                 />
                 <span className="text-sm text-muted-foreground max-md:hidden">=</span>
-                <span className="w-28 text-right text-sm font-medium max-md:ml-auto">{vnd(l.quantity * l.unit_price)}</span>
+                <span className="w-28 text-right text-sm font-medium max-md:ml-auto max-md:w-auto max-md:text-xs">{vnd(l.quantity * l.unit_price)}</span>
                 <button onClick={() => onRemoveLine(i)} aria-label="Xoá dòng" className="rounded p-1 text-muted-foreground hover:text-destructive max-md:absolute max-md:top-2 max-md:right-2">
                   <Trash2 className="h-4 w-4" />
                 </button>
               </div>
+              <Input
+                value={l.note ?? ""}
+                onChange={(e) => onUpdateLine(i, { note: e.target.value })}
+                placeholder="Ghi chú (xay thô, xay pha phin, rang đậm...)"
+                aria-label={`Ghi chú ${l.product_name}`}
+                className="mt-2 h-8 text-sm"
+              />
               {issue === "qty" && (
                 <p className="mt-1 text-xs text-destructive">Số lượng phải lớn hơn 0</p>
               )}
@@ -462,11 +471,20 @@ function PaymentPanel({
   draft,
   patch,
   remaining,
+  totalDue,
 }: {
   draft: Draft;
   patch: (p: Partial<Draft>) => void;
   remaining: number;
+  totalDue: number;
 }) {
+  // Chọn hình thức thì ô tiền tương ứng tự nhảy theo tổng đơn (COD: chưa thu nên về 0).
+  const pickMethod = (m: string) =>
+    patch({
+      paymentMethod: m,
+      cashReceived: m === "cash" ? totalDue : 0,
+      bankTransferAmount: m === "bank_transfer" ? totalDue : 0,
+    });
   const status =
     remaining > 0
       ? { label: "Còn thiếu", amount: remaining, bg: "bg-destructive/10", Icon: XCircle, iconColor: "text-destructive" }
@@ -487,7 +505,7 @@ function PaymentPanel({
           <select
             className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm"
             value={draft.paymentMethod}
-            onChange={(e) => patch({ paymentMethod: e.target.value })}
+            onChange={(e) => pickMethod(e.target.value)}
           >
             <option value="">Chưa chọn</option>
             <option value="cash">Tiền mặt</option>
@@ -509,7 +527,8 @@ function PaymentPanel({
         </span>
         <span>{vnd(status.amount)}</span>
       </div>
-      {remaining > 0 && <PaymentQr amount={remaining} />}
+      {/* Chuyển khoản tự điền đủ tiền (remaining = 0) nhưng khách vẫn cần mã để quét. */}
+      {(remaining > 0 || draft.paymentMethod === "bank_transfer") && <PaymentQr amount={remaining > 0 ? remaining : totalDue} />}
     </Panel>
   );
 }
@@ -965,7 +984,7 @@ function ReceivingPanel({
   );
 }
 
-function ShippingPanel({ draft, patch }: { draft: Draft; patch: (p: Partial<Draft>) => void }) {
+function ShippingPanel({ draft, patch, units }: { draft: Draft; patch: (p: Partial<Draft>) => void; units: string[] }) {
   return (
     <Panel
       title="Vận chuyển"
@@ -976,10 +995,12 @@ function ShippingPanel({ draft, patch }: { draft: Draft; patch: (p: Partial<Draf
           onChange={(e) => patch({ shippingUnit: e.target.value })}
         >
           <option value="">Đơn vị VC</option>
-          <option value="ghn">Giao Hàng Nhanh</option>
-          <option value="ghtk">Giao Hàng Tiết Kiệm</option>
-          <option value="viettelpost">Viettel Post</option>
-          <option value="self">Tự giao</option>
+          {/* Đơn cũ có thể mang tên đã bị bỏ khỏi cấu hình: vẫn giữ để select không rơi về rỗng. */}
+          {(units.includes(draft.shippingUnit) || !draft.shippingUnit ? units : [...units, draft.shippingUnit]).map((u) => (
+            <option key={u} value={u}>
+              {u}
+            </option>
+          ))}
         </select>
       }
     >

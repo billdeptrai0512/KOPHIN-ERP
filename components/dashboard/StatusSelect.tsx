@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useTransition } from "react";
+import { Fragment, useState, useTransition } from "react";
 import { Car, Check, ChevronDown, Clock, Gift, PackageCheck, ShieldCheck, Sparkles, Wallet, XCircle, Zap, type LucideIcon } from "lucide-react";
 import {
   DropdownMenu,
@@ -25,7 +25,7 @@ export type StatusOption = { slug: string; label: string; cls: string; hidden?: 
 const ACTION_LABEL: Record<string, string> = { confirmed: "Xác nhận đơn hàng" };
 // Nhóm trong menu, ngăn bằng divider: xác nhận lên đầu, rồi trước xử lý, đang
 // giao, huỷ. Slug không có ở đây (trạng thái của module khác) xếp nhóm cuối.
-const GROUPS = [["confirmed"], ["new", "pending", "priority"], ["packing", "awaiting_shipment", "shipped", "paid", "received"], ["cancelled"]];
+const GROUPS = [["confirmed"], ["new", "pending", "priority"], ["packing", "awaiting_shipment", "shipped", "received", "paid"], ["cancelled"]];
 
 const ICONS: Record<string, LucideIcon> = {
   new: Sparkles,
@@ -54,6 +54,7 @@ export function StatusSelect({
   disabled?: boolean;
 }) {
   const [pending, startTransition] = useTransition();
+  const [open, setOpen] = useState(false);
   const current = options.find((o) => o.slug === value);
   const locked = disabled || pending;
 
@@ -78,9 +79,13 @@ export function StatusSelect({
   return (
     // Cả <tr> là trigger mở modal nên phải chặn click nổi lên.
     <span onClick={(e) => e.stopPropagation()} className="inline-flex">
-      <DropdownMenu modal={false}>
+      <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
         <DropdownMenuTrigger
           disabled={locked}
+          // Radix mở menu ngay lúc chạm xuống, nên lướt tay trúng nút là bật menu. Chặn đó, mở khi
+          // "click" (không bắn sau cú lướt); bàn phím vẫn đi đường của Radix.
+          onPointerDown={(e) => e.preventDefault()}
+          onClick={() => setOpen((o) => !o)}
           className={cn(
             "flex w-[150px] items-center justify-between gap-1 rounded-md py-1 pl-2 pr-1.5 text-left text-xs font-medium text-white outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
             current?.cls,

@@ -11,7 +11,7 @@ import { MobileFilters } from "./MobileFilters";
 import { ExportButton } from "@/components/dashboard/ExportButton";
 import { UtilityIcons } from "@/components/dashboard/UtilityIcons";
 import { SearchBox } from "@/components/dashboard/SearchBox";
-import { ALL_ORDER_STATUSES, ORDER_STATUSES, ORDER_STATUS_BG, SHIPPING_LABEL } from "@/lib/orderStatus";
+import { ALL_ORDER_STATUSES, ORDER_STATUSES, ORDER_STATUS_BG } from "@/lib/orderStatus";
 import { orderProductLines } from "@/lib/order-lines";
 import { FilterPills, pillHref } from "@/components/dashboard/FilterPills";
 import { BulkSelect, BulkBar, BulkCheckAll, BulkCheckbox } from "@/components/dashboard/BulkSelect";
@@ -22,6 +22,7 @@ import { bulkUpdateOrderStatus, setOrderStatus } from "./actions";
 import { countByStatus } from "@/lib/utils";
 import { AutoSubmitForm } from "@/components/dashboard/AutoSubmitForm";
 import { isoDay } from "@/lib/stats";
+import { getShippingUnits } from "@/lib/settings";
 
 
 const PAYMENT_METHOD_LABEL: Record<string, string> = {
@@ -96,7 +97,7 @@ export default async function Page({
   } = params;
   const supabase = await createClient();
 
-  const [{ data: orders }, customerRes, tagRes] = await Promise.all([
+  const [{ data: orders }, customerRes, tagRes, shippingUnits] = await Promise.all([
     supabase
       .from("orders")
       .select(
@@ -106,6 +107,7 @@ export default async function Page({
     supabase.from("customers").select("*").order("name"),
     // Bảng từ migration 0038 — chưa chạy thì lỗi, coi như danh mục rỗng.
     supabase.from("order_tags").select("name, color").order("created_at"),
+    getShippingUnits(),
   ]);
   const tagCatalog: TagDef[] = tagRes.data ?? [];
 
@@ -225,7 +227,7 @@ export default async function Page({
                 lineProducts.map(([name, qty]) => `${name} x ${qty}`).join("; "),
                 o.total_amount,
                 vndate(o.expected_delivery_at),
-                o.shipping_unit ? (SHIPPING_LABEL[o.shipping_unit] ?? o.shipping_unit) : "",
+                o.shipping_unit ?? "",
                 vntime(o.updated_at),
                 (o.tags ?? []).join("; "),
                 o.status,
@@ -241,6 +243,7 @@ export default async function Page({
               today={isoDay(now)}
               customers={(customerRes.data ?? []).map((c: any) => ({ value: c.id, label: c.name }))}
               payments={Object.entries(PAYMENT_METHOD_LABEL).map(([value, label]) => ({ value, label }))}
+              shippingUnits={shippingUnits}
             />
           </div>
         </div>
@@ -276,7 +279,13 @@ export default async function Page({
           ]}
           headers={[<BulkCheckAll key="all" ids={rowIds} />, ...ORDER_HEADERS]}
           rowWrapper={(row, i) => (
-            <RowLink key={rowsWithProducts[i].o.id} href={`/don-hang/${rowsWithProducts[i].o.id}`}>
+            <RowLink
+              key={rowsWithProducts[i].o.id}
+              href={`/don-hang/${rowsWithProducts[i].o.id}`}
+              id={rowsWithProducts[i].o.id}
+              code={rowsWithProducts[i].o.code}
+              token={rowsWithProducts[i].o.track_token}
+            >
               {row}
             </RowLink>
           )}
@@ -309,16 +318,15 @@ export default async function Page({
                 {lineProducts.length === 0 ? (
                   <span className="text-destructive">Chưa có sản phẩm</span>
                 ) : (
-                  `${lineProducts[0][0]} x ${lineProducts[0][1]}` +
-                  (lineProducts.length > 1 ? ` +${lineProducts.length - 1}` : "")
+                  lineProducts.length > 1 ? "Nhiều sản phẩm" : `${lineProducts[0][0]} x ${lineProducts[0][1]}`
                 )}
               </span>,
               vnd(o.total_amount),
               vndate(o.expected_delivery_at),
               o.shipping_unit ? (
-                <span key="vc" className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-xs font-medium max-md:border max-md:bg-card max-md:text-sm">
+                <span key="vc" className="inline-flex items-center gap-1 text-sm font-medium">
                   <Truck className="size-4 text-primary md:hidden" />
-                  {SHIPPING_LABEL[o.shipping_unit] ?? o.shipping_unit}
+                  {o.shipping_unit}
                 </span>
               ) : (
                 <span key="vc" className="max-md:hidden">—</span>
