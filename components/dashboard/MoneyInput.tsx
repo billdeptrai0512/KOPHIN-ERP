@@ -72,7 +72,7 @@ export function SpinnerInput({
         </div>
       )}
       {mobileStepper && (
-        <div className="absolute inset-y-px left-px flex w-8 flex-col divide-y overflow-hidden rounded-l-[7px] border-r bg-muted/50 md:hidden">
+        <div className="absolute inset-y-0 left-0 flex w-9 flex-col divide-y overflow-hidden rounded-l-lg border border-input bg-muted md:hidden">
           <button
             type="button"
             aria-label="Tăng số lượng"
@@ -108,7 +108,7 @@ export function SpinnerInput({
         }}
         className={cn(
           "text-right [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
-          label ? "pl-10" : mobileStepper ? "pl-7 max-md:pl-11" : "pl-7",
+          label ? "pl-10" : mobileStepper ? "pl-7 max-md:pl-12" : "pl-7",
           suffix.length > 1 ? "pr-12" : "pr-6",
           invalid && "border-destructive"
         )}
