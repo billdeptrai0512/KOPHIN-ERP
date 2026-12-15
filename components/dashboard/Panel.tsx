@@ -35,7 +35,7 @@ export function Panel({
             per-panel actions when there's something to put in it */}
         {action ??
           (header ? null : (
-            <button type="button" disabled className="rounded p-1 text-muted-foreground/50">
+            <button type="button" disabled className="rounded p-1 text-muted-foreground/50 max-md:hidden">
               <MoreVertical className="h-4 w-4" />
             </button>
           ))}

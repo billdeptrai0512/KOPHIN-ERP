@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useTransition } from "react";
-import { Car, Check, ChevronDown, Clock, Gift, ShieldCheck, Sparkles, Wallet, XCircle, Zap, type LucideIcon } from "lucide-react";
+import { Car, Check, ChevronDown, Clock, Gift, PackageCheck, ShieldCheck, Sparkles, Wallet, XCircle, Zap, type LucideIcon } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,7 +14,7 @@ import { toast } from "@/lib/toast";
 
 // slug trùng tên với Pill của FilterPills nên danh sách trạng thái của một
 // trang dùng thẳng được cho cả hai, khỏi map lại.
-export type StatusOption = { slug: string; label: string; cls: string };
+export type StatusOption = { slug: string; label: string; cls: string; hidden?: boolean };
 
 // Ô trạng thái trong bảng, theo Pancake: nút đặc màu theo trạng thái, chữ căn
 // trái, mũi tên bên phải, đổi được ngay tại dòng.
@@ -25,7 +25,7 @@ export type StatusOption = { slug: string; label: string; cls: string };
 const ACTION_LABEL: Record<string, string> = { confirmed: "Xác nhận đơn hàng" };
 // Nhóm trong menu, ngăn bằng divider: xác nhận lên đầu, rồi trước xử lý, đang
 // giao, huỷ. Slug không có ở đây (trạng thái của module khác) xếp nhóm cuối.
-const GROUPS = [["confirmed"], ["new", "pending", "priority"], ["packing", "awaiting_shipment", "shipped", "paid"], ["cancelled"]];
+const GROUPS = [["confirmed"], ["new", "pending", "priority"], ["packing", "awaiting_shipment", "shipped", "paid", "received"], ["cancelled"]];
 
 const ICONS: Record<string, LucideIcon> = {
   new: Sparkles,
@@ -36,6 +36,7 @@ const ICONS: Record<string, LucideIcon> = {
   awaiting_shipment: Check,
   shipped: Car,
   paid: Wallet,
+  received: PackageCheck,
   cancelled: XCircle,
 };
 
@@ -68,7 +69,7 @@ export function StatusSelect({
       }
     });
 
-  const rest = options.filter((o) => o.slug !== value);
+  const rest = options.filter((o) => o.slug !== value && !o.hidden);
   const groups = [
     ...GROUPS.map((g) => g.flatMap((slug) => rest.filter((o) => o.slug === slug))),
     rest.filter((o) => !GROUPS.flat().includes(o.slug)),

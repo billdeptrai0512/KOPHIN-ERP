@@ -14,9 +14,9 @@ import { isoDay } from "@/lib/stats";
 export default async function DashboardPage({
   searchParams,
 }: {
-  searchParams: Promise<{ range?: string; m?: string; from?: string; to?: string }>;
+  searchParams: Promise<{ range?: string; m?: string; from?: string; to?: string; tfrom?: string; tto?: string }>;
 }) {
-  const { range, m, from, to } = await searchParams;
+  const { range, m, from, to, tfrom, tto } = await searchParams;
   // Hai phần tự truy vấn song song; phần nào xong trước hiện trước.
   // flex + order: trên điện thoại các card của Overview xếp lại theo thứ tự
   // riêng (lưới của chúng thành `contents`), desktop giữ bố cục lưới.
@@ -24,7 +24,7 @@ export default async function DashboardPage({
     <div className="flex flex-col gap-3 md:gap-6">
       <div className="md:hidden">
         <Suspense fallback={<Loading />}>
-          <MobileStats range={range} metric={m} from={from} to={to} />
+          <MobileStats range={range} metric={m} from={from} to={to} tfrom={tfrom} tto={tto} />
         </Suspense>
       </div>
       <Suspense fallback={<div className="max-md:hidden"><Loading /></div>}>

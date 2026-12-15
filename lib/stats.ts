@@ -58,6 +58,21 @@ export function periods(range: string, from?: string, to?: string, now = Date.no
   return { start, prevStart: start - shift * DAY, days, shift };
 }
 
+// Lọc theo giờ (VN): cắt ở hai đầu kỳ — từ `tfrom` ngày đầu tới hết phút `tto`
+// ngày cuối, giống bộ lọc giờ bên Đơn hàng. Giờ trống/sai thì lấy trọn ngày.
+export function inHours<T extends { created_at: string }>(orders: T[], start: number, days: number, tfrom?: string, tto?: string) {
+  const at = (s: string | undefined, fallback: string) => {
+    const [h, min] = (s && /^([01]\d|2[0-3]):[0-5]\d$/.test(s) ? s : fallback).split(":").map(Number);
+    return h * HOUR + min * 60_000;
+  };
+  const lo = start + at(tfrom, "00:00");
+  const hi = start + (days - 1) * DAY + at(tto, "23:59") + 60_000;
+  return orders.filter((o) => {
+    const t = Date.parse(o.created_at);
+    return t >= lo && t < hi;
+  });
+}
+
 export function summarize(orders: StatOrder[], start: number, days: number) {
   const step = days === 1 ? HOUR : DAY;
   const size = days === 1 ? 24 : days;

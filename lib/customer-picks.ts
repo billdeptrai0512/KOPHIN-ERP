@@ -1,3 +1,5 @@
+import { DONE_STATUSES } from "@/lib/orderStatus";
+
 // Một dòng đầy đủ của bảng customers. Khai báo ở lib chứ không ở component để
 // modal hồ sơ (client) và các trang server cùng dùng một kiểu.
 export type CustomerAddress = {
@@ -112,7 +114,7 @@ export function buildCustomerPicks(
     const s = statsByCustomer.get(o.customer_id) ?? emptyStats();
     s.orders++;
     s.spentAll += Number(o.total_amount);
-    if (["shipped", "paid"].includes(o.status)) {
+    if (DONE_STATUSES.includes(o.status)) {
       s.success++;
       s.spentShipped += Number(o.total_amount);
     }

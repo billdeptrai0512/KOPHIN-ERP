@@ -15,7 +15,7 @@ import { createOrderTag, setOrderTags } from "./actions";
 export type TagDef = { name: string; color: string };
 
 // Thẻ của đơn ngay trên dòng: dropdown chọn nhiều từ danh mục thẻ (Cấu hình),
-// gõ tên chưa có thì tạo luôn. Cả <tr> là nút mở modal sửa đơn nên chặn click.
+// gõ tên chưa có thì tạo luôn. Cả <tr> bấm được để mở đơn nên chặn click.
 export function OrderTags({ id, tags, catalog }: { id: string; tags: string[]; catalog: TagDef[] }) {
   const [shown, setShown] = useOptimistic(tags);
   const [, startTransition] = useTransition();

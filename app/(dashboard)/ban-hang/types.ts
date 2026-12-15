@@ -2,7 +2,7 @@ import type { OrderStatusSlug } from "@/lib/orderStatus";
 import type { CustomerPick } from "@/lib/customer-picks";
 
 // Sản phẩm/nhân viên đúng shape mà form bán hàng cần — dùng chung cho
-// OrderBuilder (tạo đơn), OrderForm và OrderEditDialog (sửa đơn) để 3 chỗ khỏi
+// OrderBuilder (tạo đơn), OrderForm và don-hang/[id] (sửa đơn) để 3 chỗ khỏi
 // khai báo lệch nhau.
 export type OrderProduct = {
   id: string;
@@ -12,6 +12,7 @@ export type OrderProduct = {
   sale_price: number | null;
   allow_negative_stock: boolean;
   stock: number;
+  image_url?: string | null;
 };
 
 export type StaffOption = { id: string; email: string | null };
@@ -98,7 +99,8 @@ export function emptyDraft(
     recipientName: customer?.name ?? "",
     recipientPhone: customer?.phone ?? "",
     recipientAddress: customer?.address ?? "",
-    expectedDeliveryAt: "",
+    // Mặc định: ngày tạo đơn + 1 (giờ VN).
+    expectedDeliveryAt: new Date(Date.now() + 86_400_000).toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }),
     handoverDeadlineAt: "",
     shippingUnit: "",
     trackingCode: "",

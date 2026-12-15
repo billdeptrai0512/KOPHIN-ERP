@@ -24,7 +24,7 @@ import { Avatar } from "@/components/dashboard/Avatar";
 import { useServerAction } from "@/components/dashboard/useServerAction";
 import { ExportButton } from "@/components/dashboard/ExportButton";
 import { Field, selectCls } from "@/components/dashboard/Field";
-import { ALL_ORDER_STATUSES } from "@/lib/orderStatus";
+import { ALL_ORDER_STATUSES, DONE_STATUSES } from "@/lib/orderStatus";
 import { StatusBadge } from "@/components/dashboard/StatusBadge";
 import { cn } from "@/lib/utils";
 import type { CustomerAddress, CustomerRecord } from "@/lib/customer-picks";
@@ -580,7 +580,7 @@ export function CustomerDetailDialog({
                       <span>
                         Đã nhận:{" "}
                         <span className="font-medium text-foreground">
-                          {num(active.filter((o) => ["shipped", "paid"].includes(o.status)).length)}
+                          {num(active.filter((o) => DONE_STATUSES.includes(o.status)).length)}
                         </span>{" "}
                         lần
                       </span>

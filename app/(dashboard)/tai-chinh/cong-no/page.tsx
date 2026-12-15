@@ -1,3 +1,4 @@
+import { Input } from "@/components/ui/input";
 import { createClient } from "@/lib/supabase/server";
 import { DataTable } from "@/components/dashboard/DataTable";
 import { Button } from "@/components/ui/button";
@@ -126,9 +127,9 @@ export default async function Page({
         </div>
 
         <AutoSubmitForm action="/tai-chinh/cong-no" hidden={keep("from", "to", "partner")} className="flex flex-wrap items-center gap-2 text-sm">
-          <input type="date" name="from" aria-label="Từ ngày" defaultValue={from} className="h-9 min-w-0 rounded-lg border bg-muted px-2 max-md:flex-1" />
+          <Input type="date" name="from" aria-label="Từ ngày" defaultValue={from} className="h-9 w-32 px-2 max-md:flex-1" />
           <span className="text-muted-foreground">–</span>
-          <input type="date" name="to" aria-label="Đến ngày" defaultValue={to} className="h-9 min-w-0 rounded-lg border bg-muted px-2 max-md:flex-1" />
+          <Input type="date" name="to" aria-label="Đến ngày" defaultValue={to} className="h-9 w-32 px-2 max-md:flex-1" />
           <select name="partner" aria-label="Đối tác" defaultValue={partner} className="h-9 rounded-lg border bg-muted px-2 max-md:w-full md:w-56">
             <option value="">Tất cả đối tác</option>
             <optgroup label="Khách hàng">

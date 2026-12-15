@@ -25,7 +25,8 @@ export function BottomNav({ userEmail }: { userEmail?: string }) {
   const inMenu = !TABS.some((t) => isActive(t.href));
 
   return (
-    <footer className="flex shrink-0 border-t bg-card pb-[env(safe-area-inset-bottom)] md:hidden">
+    // Đang tạo/sửa đơn thì thanh nút của form nằm đáy; thoát bằng nút trên header.
+    <footer className={cn("flex shrink-0 border-t bg-card pb-[env(safe-area-inset-bottom)] md:hidden", (pathname === "/ban-hang" || pathname.startsWith("/don-hang/")) && "hidden")}>
       {TABS.map(({ label, href, icon: Icon }) => (
         <Link
           key={href}

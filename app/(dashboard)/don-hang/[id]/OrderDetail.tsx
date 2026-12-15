@@ -1,0 +1,42 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { OrderForm } from "../../ban-hang/OrderForm";
+import { draftFromOrder, type OrderProduct, type StaffOption } from "../../ban-hang/types";
+import type { CustomerPick } from "@/lib/customer-picks";
+import { toast } from "@/lib/toast";
+import { backOr } from "@/lib/back";
+
+export function OrderDetail({
+  order,
+  items,
+  products,
+  staff,
+  customers,
+}: {
+  order: Record<string, any>;
+  items: Record<string, any>[];
+  products: OrderProduct[];
+  staff: StaffOption[];
+  customers: CustomerPick[];
+}) {
+  const router = useRouter();
+  const [draft, setDraft] = useState(() => draftFromOrder(order, items));
+
+  return (
+    <OrderForm
+      draft={draft}
+      onChange={setDraft}
+      products={products}
+      staff={staff}
+      customers={customers}
+      orderId={order.id}
+      currentStatus={order.status}
+      onSaved={() => {
+        toast("Thành công", `Đã lưu đơn ${order.code}`);
+        backOr(router, "/don-hang");
+      }}
+    />
+  );
+}

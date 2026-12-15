@@ -1,7 +1,6 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Filter } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 // Dropdown sắp xếp điều hướng qua query param, giữ nguyên các param khác
@@ -10,12 +9,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 export function SortSelect({
   options,
   paramName = "sort",
-  icon = false,
 }: {
   options: readonly { value: string; label: string }[];
   paramName?: string;
-  /** Nút tròn chỉ có icon lọc (header mobile), cạnh chuông. */
-  icon?: boolean;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -30,21 +26,10 @@ export function SortSelect({
 
   return (
     <Select defaultValue={searchParams.get(paramName) ?? options[0].value} onValueChange={onChange}>
-      {icon ? (
-        <SelectTrigger
-          aria-label="Sắp xếp"
-          className="size-10 shrink-0 justify-center rounded-full border-0 bg-card p-0 shadow-sm [&_svg.lucide-chevron-down]:hidden"
-        >
-          <Filter className="size-5" />
-        </SelectTrigger>
-      ) : (
-        <SelectTrigger className="md:w-44 max-md:data-[size=default]:h-10">
-          <SelectValue />
-        </SelectTrigger>
-      )}
-      {/* Nút icon ở góc header: kiểu item-aligned mặc định đẩy menu ra ngoài màn
-          hình, nên xổ xuống ngay dưới nút, căn mép phải. */}
-      <SelectContent {...(icon && { position: "popper", align: "end" } as const)}>
+      <SelectTrigger className="md:w-44 max-md:data-[size=default]:h-10">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
         {options.map((o) => (
           <SelectItem key={o.value} value={o.value}>
             {o.label}

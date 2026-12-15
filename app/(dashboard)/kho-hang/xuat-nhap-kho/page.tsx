@@ -18,7 +18,7 @@ const REF_ROUTE: Record<string, (id: string, code: string) => string> = {
   material_receipts: () => `/san-xuat/nhap-npl`,
   material_issues: () => `/san-xuat/xuat-npl`,
   material_stocktakes: () => `/san-xuat/kiem-npl`,
-  orders: (id) => `/don-hang?order=${id}`,
+  orders: (id) => `/don-hang/${id}`,
   production_orders: (id) => `/san-xuat/${id}`,
 };
 

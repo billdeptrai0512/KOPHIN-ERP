@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { Bell, LogOut } from "lucide-react";
-import { usePathname } from "next/navigation";
+import { Bell, ChevronLeft, LogOut, X } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { backOr } from "@/lib/back";
 
 const TITLES: [string, string][] = [
   ["/ban-hang", "Bán hàng"],
@@ -30,29 +31,56 @@ const TITLES: [string, string][] = [
 
 export function AppTopbar({ userEmail, newOrders = 0 }: { userEmail?: string; newOrders?: number }) {
   const pathname = usePathname();
+  // Tạo đơn: header riêng theo mẫu khách (logo | tên | đóng).
+  const creating = pathname === "/ban-hang";
+  const router = useRouter();
+  const detail = pathname.startsWith("/don-hang/");
   const title = TITLES.find(([p]) => pathname.startsWith(p))?.[1] ?? "Tổng quan";
-  // Đơn hàng: header chật vì có thêm nút lọc → bỏ chuông (đang ở đúng trang đơn rồi).
-  const orders = pathname.startsWith("/don-hang");
-  // Trang gắn ô ngày vào #topbar-slot: quyết theo pathname chứ không theo slot
+  // Đơn hàng và Tổng quan: logo | tên trang ở giữa | chuông, lọc/lịch nằm trong trang.
+  const centered = pathname === "/" || pathname.startsWith("/don-hang");
+  // Trang gắn nội dung riêng vào #topbar-slot: quyết theo pathname chứ không theo slot
   // có con hay chưa — slot chỉ có con sau khi client mount, nên dựa vào nó thì
   // tên trang chớp hiện rồi mới mất.
-  const slotted = pathname === "/" || orders || pathname === "/san-pham";
+  const slotted = pathname === "/san-pham";
 
   return (
     <>
-    {/* Mobile: logo (Tổng quan, Đơn hàng) hoặc tên trang; #topbar-slot cho trang
-        tự gắn nội dung (ô ngày, nút lọc) và giãn hết chỗ trống; chuông thông
-        báo đơn mới sát phải (trừ Đơn hàng). */}
-    <header className="flex shrink-0 items-center gap-2 bg-linear-to-b from-sky-400 to-sky-200 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 md:hidden">
-      {slotted ? (
+    {/* Mobile: logo (Tổng quan, Đơn hàng, Sản phẩm) hoặc tên trang; #topbar-slot cho trang
+        tự gắn nội dung (vd. tab của Sản phẩm) và giãn hết chỗ trống; chuông thông
+        báo đơn mới sát phải. */}
+    {creating && (
+      <header className="flex shrink-0 items-center gap-2 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2 md:hidden">
+        {/* Logo không bấm được: rời trang giữa chừng là mất đơn đang nhập. */}
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-card shadow-sm">
+          <Image src="/kopos-mark.png" alt="" width={24} height={24} className="size-6 rounded-md" />
+        </span>
+        <p className="flex-1 text-center text-xl font-bold">Tạo đơn hàng</p>
+        <Link href="/don-hang" aria-label="Đóng" className="flex size-10 shrink-0 items-center justify-center rounded-full border bg-card shadow-sm">
+          <X className="size-5" />
+        </Link>
+      </header>
+    )}
+    <header
+      className={`${creating ? "hidden" : "flex"} shrink-0 items-center gap-2 bg-linear-to-b px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 md:hidden ${centered ? "from-sky-100 to-background" : "from-sky-400 to-sky-200"}`}
+    >
+      {detail ? (
+        <button
+          type="button"
+          aria-label="Quay lại"
+          onClick={() => backOr(router, "/don-hang")}
+          className="flex size-10 shrink-0 items-center justify-center rounded-full bg-card shadow-sm"
+        >
+          <ChevronLeft className="size-5" />
+        </button>
+      ) : slotted || centered ? (
         <Link href="/" aria-label="Tổng quan" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-card shadow-sm">
           <Image src="/kopos-mark.png" alt="" width={24} height={24} className="size-6 rounded-md" />
         </Link>
       ) : (
         <p className="min-w-0 truncate rounded-lg bg-card px-3 py-2 text-sm font-semibold shadow-sm">{title}</p>
       )}
-      <div id="topbar-slot" className="flex min-w-0 flex-1 gap-2" />
-      {!orders && (
+      {centered && <p className="flex-1 text-center text-xl font-bold">{pathname === "/" ? "Thống kê" : detail ? "Chi tiết đơn" : title}</p>}
+      <div id="topbar-slot" className={centered ? "hidden" : "flex min-w-0 flex-1 gap-2"} />
       <Link
         href="/don-hang?status=new"
         aria-label={`${newOrders} đơn mới`}
@@ -65,7 +93,6 @@ export function AppTopbar({ userEmail, newOrders = 0 }: { userEmail?: string; ne
           </span>
         )}
       </Link>
-      )}
     </header>
     <header className="hidden h-14 items-center gap-3 border-b bg-card px-4 md:flex">
       <h1 className="flex-1 truncate text-lg font-semibold">{title}</h1>

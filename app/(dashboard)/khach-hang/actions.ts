@@ -90,6 +90,20 @@ export async function updateCustomer(formData: FormData) {
   revalidatePath("/khach-hang");
 }
 
+// Sửa nhanh SĐT/email ngay trên form tạo đơn (rời ô là lưu).
+export async function updateCustomerContact(id: string, field: "phone" | "email", value: string) {
+  if (field !== "phone" && field !== "email") throw new Error("Trường không hợp lệ");
+  const trimmed = value.trim();
+  if (!trimmed) return;
+
+  const supabase = await createClient();
+  // .single(): RLS chặn thì update 0 dòng mà không báo lỗi — bắt ở đây.
+  const { error } = await supabase.from("customers").update({ [field]: trimmed }).eq("id", id).select("id").single();
+  if (error) throw new Error(error.message);
+  revalidatePath("/khach-hang");
+  revalidatePath("/ban-hang");
+}
+
 // Trả về đúng dòng vừa ghi để modal ghép thẳng vào danh sách ghi chú — thêm
 // một dòng chữ mà tải lại cả hồ sơ (đơn hàng, công nợ, thu chi) thì phí. Cũng
 // không revalidate /khach-hang: danh sách không có cột nào hiện ghi chú.

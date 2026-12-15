@@ -38,7 +38,7 @@ export async function getInvoice(id: string) {
     items,
     total,
     // Đơn "Đã thu tiền" coi như thu đủ dù chưa nhập tiền khách đưa / chuyển khoản.
-    remaining: o.status === "paid" ? 0 : Math.max(0, total - paid),
+    remaining: o.status === "paid" || o.status === "received" ? 0 : Math.max(0, total - paid),
     // Các dòng cộng/trừ trước "Tổng cộng" — dòng bằng 0 không in.
     totals: (
       [

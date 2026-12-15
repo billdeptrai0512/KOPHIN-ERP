@@ -44,8 +44,9 @@ export function OrderBuilder({
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center gap-1 border-b">
+    <div className="space-y-4 max-md:flex max-md:min-h-full max-md:flex-col">
+      {/* ponytail: điện thoại theo mẫu khách, mỗi lần một đơn → ẩn tab nhiều đơn. */}
+      <div className="flex items-center gap-1 border-b max-md:hidden">
         {drafts.map((draft, i) => (
           <button
             key={draft.key}

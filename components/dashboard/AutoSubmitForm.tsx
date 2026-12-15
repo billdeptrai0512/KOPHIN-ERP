@@ -12,15 +12,6 @@ export function AutoSubmitForm({
   return (
     <Form
       {...props}
-      // Ô ngày ẩn icon lịch → bấm vào đâu cũng mở lịch (Chrome desktop không tự mở).
-      onClick={(e) => {
-        const t = e.target;
-        if (t instanceof HTMLInputElement && t.type === "date") {
-          try {
-            t.showPicker();
-          } catch {} // ponytail: trình duyệt cũ / iframe chặn showPicker thì bỏ qua
-        }
-      }}
       onChange={(e) => {
         const t = e.target;
         // Gõ tay ô ngày trên desktop: "2" ở ô năm đã thành 0002 — chờ gõ đủ năm.

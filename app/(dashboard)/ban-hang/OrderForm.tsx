@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   Trash2,
@@ -8,10 +8,18 @@ import {
   Printer,
   Save,
   ChevronDown,
-  MoreVertical,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Minus,
+  Plus,
   XCircle,
   AlertCircle,
   CheckCircle2,
+  Contact,
+  House,
+  Phone,
+  Search,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,9 +43,13 @@ import { Avatar } from "@/components/dashboard/Avatar";
 import { type CustomerPick } from "@/lib/customer-picks";
 import { CustomerDetailDialog } from "../khach-hang/CustomerDetailDialog";
 import { toast } from "@/lib/toast";
+import { updateCustomerContact } from "../khach-hang/actions";
 import type { CartLine, Draft, OrderProduct, StaffOption } from "./types";
 import { saveOrder } from "./actions";
 import { updateOrder } from "../don-hang/actions";
+
+// Điện thoại: tạo đơn chia 4 bước (desktop và sửa đơn vẫn một trang).
+const STEPS = ["Thông tin", "Sản phẩm", "Thanh toán", "Giao hàng"];
 
 // Luật chặn lưu của 1 dòng hàng. Cảnh báo đỏ dưới từng dòng và lỗi lúc bấm Lưu
 // phải dùng chung luật này, nếu không sẽ có dòng đỏ mà vẫn lưu được (hoặc
@@ -63,9 +75,9 @@ export function OrderForm({
   products: OrderProduct[];
   staff: StaffOption[];
   customers: CustomerPick[];
-  // Có orderId = đang sửa đơn cũ trong modal (/don-hang) chứ không phải tạo
-  // đơn mới ở trang /ban-hang: lưu bằng updateOrder, footer dính đáy modal
-  // thay vì đáy viewport, và nút lưu chính giữ nguyên trạng thái hiện tại.
+  // Có orderId = đang sửa đơn cũ (/don-hang/[id]) chứ không phải tạo
+  // đơn mới ở trang /ban-hang: lưu bằng updateOrder, footer dính đáy <main>
+  // thay vì fixed, và nút lưu chính giữ nguyên trạng thái hiện tại.
   orderId?: string;
   currentStatus?: string;
   onSaved?: () => void;
@@ -73,6 +85,8 @@ export function OrderForm({
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
+  const [step, setStep] = useState(0);
+  const top = useRef<HTMLDivElement>(null);
 
   const patch = (p: Partial<Draft>) => onChange({ ...draft, ...p });
 
@@ -88,6 +102,26 @@ export function OrderForm({
   const blocking = draft.lines
     .map((l) => ({ line: l, issue: lineIssue(l, productById.get(l.product_id)) }))
     .find((x) => x.issue);
+
+  const wizard = !orderId;
+  const at = (n: number) => wizard && step !== n && "max-md:hidden";
+  const blockingMessage =
+    blocking &&
+    (blocking.issue === "qty"
+      ? `Số lượng "${blocking.line.product_name}" phải lớn hơn 0`
+      : `"${blocking.line.product_name}" vượt tồn kho hiện có`);
+
+  // Bấm bước nào cũng được; chỉ chặn khi đi qua bước Sản phẩm mà dòng hàng sai.
+  function goStep(n: number) {
+    if (n > 1 && blockingMessage) {
+      setStep(1);
+      setError(blockingMessage);
+    } else {
+      setStep(n);
+      setError(null);
+    }
+    top.current?.scrollIntoView();
+  }
 
   function addProduct(p: OrderProduct) {
     patch({
@@ -114,12 +148,9 @@ export function OrderForm({
 
   function save(status: (typeof ORDER_STATUSES)[number]["slug"]) {
     setError(null);
-    if (blocking) {
-      setError(
-        blocking.issue === "qty"
-          ? `Số lượng "${blocking.line.product_name}" phải lớn hơn 0`
-          : `"${blocking.line.product_name}" vượt tồn kho hiện có`
-      );
+    if (blockingMessage) {
+      setStep(1);
+      setError(blockingMessage);
       return;
     }
     startTransition(async () => {
@@ -141,25 +172,48 @@ export function OrderForm({
   }
 
   return (
-    <div className="space-y-4">
+    <div ref={top} className={cn("space-y-4", wizard && "max-md:flex max-md:flex-1 max-md:flex-col")}>
+      {wizard && (
+        <ol className="flex md:hidden">
+          {STEPS.map((label, i) => (
+            <li key={label} className="relative flex-1">
+              {i > 0 && (
+                <span className={cn("absolute top-3 right-1/2 h-px w-full", i <= step ? "bg-primary" : "bg-border")} />
+              )}
+              <button
+                type="button"
+                onClick={() => goStep(i)}
+                aria-current={i === step ? "step" : undefined}
+                className={cn("relative z-10 flex w-full flex-col items-center gap-1 text-xs", i === step ? "font-semibold text-primary" : "text-muted-foreground")}
+              >
+                <span className={cn("flex size-6 items-center justify-center rounded-full border bg-card", i <= step && "border-primary bg-primary text-primary-foreground")}>
+                  {i < step ? <Check className="size-3.5" /> : i + 1}
+                </span>
+                {label}
+              </button>
+            </li>
+          ))}
+        </ol>
+      )}
+
       {/* Dưới lg các khung xếp một cột theo thứ tự feedback KOPOS: Thông tin →
           Khách hàng → Nhận hàng → Sản phẩm → Giá trị → Thanh toán → Vận chuyển
           → Ghi chú. Các div bọc thành `contents` để order-* xếp lại được; từ lg
           vẫn là 2 cột như cũ. */}
       <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[2fr_1fr]">
         <div className="max-lg:contents lg:space-y-4">
-          <div className="max-lg:order-4">
+          <div className={cn("max-lg:order-4", at(1))}>
             <ProductPanel products={products} lines={draft.lines} onAdd={addProduct} onUpdateLine={updateLine} onRemoveLine={removeLine} />
           </div>
           <div className="max-lg:contents lg:grid lg:grid-cols-2 lg:gap-4">
-            <div className="max-lg:order-5">
+            <div className={cn("max-lg:order-5", at(2))}>
               <OrderValuePanel draft={draft} patch={patch} subtotal={subtotal} taxAmount={taxAmount} totalDue={totalDue} />
             </div>
             <div className="max-lg:contents lg:space-y-4">
-              <div className="max-lg:order-6">
+              <div className={cn("max-lg:order-6", at(2))}>
                 <PaymentPanel draft={draft} patch={patch} remaining={remaining} />
               </div>
-              <div className="max-lg:order-8">
+              <div className={cn("max-lg:order-8", at(3))}>
                 <NotePanel draft={draft} patch={patch} />
               </div>
             </div>
@@ -167,16 +221,16 @@ export function OrderForm({
         </div>
 
         <div className="max-lg:contents lg:space-y-4">
-          <div className="max-lg:order-1">
+          <div className={cn("max-lg:order-1", at(0))}>
             <InfoPanel draft={draft} patch={patch} staff={staff} />
           </div>
-          <div className="max-lg:order-2">
+          <div className={cn("max-lg:order-2", at(0))}>
             <CustomerPanel draft={draft} patch={patch} customers={customers} staff={staff} />
           </div>
-          <div className="max-lg:order-3">
+          <div className={cn("max-lg:order-3", at(0))}>
             <ReceivingPanel draft={draft} patch={patch} customers={customers} />
           </div>
-          <div className="max-lg:order-7">
+          <div className={cn("max-lg:order-7", at(3))}>
             <ShippingPanel draft={draft} patch={patch} />
           </div>
         </div>
@@ -186,12 +240,14 @@ export function OrderForm({
         <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>
       )}
 
-      {!orderId && <div className="h-20" />}
+      {/* Điện thoại: đẩy thanh nút xuống đáy khi bước ngắn. */}
+      {!orderId && <div className="h-20 max-md:!mt-auto max-md:h-0" />}
       <FooterBar
+        step={wizard ? step : undefined}
+        onStep={goStep}
         totalDue={totalDue}
         pending={pending}
         onSave={save}
-        embedded={!!orderId}
         orderId={orderId}
         primaryStatus={(currentStatus as (typeof ORDER_STATUSES)[number]["slug"]) ?? "new"}
       />
@@ -268,26 +324,48 @@ function ProductPanel({
           const product = byId.get(l.product_id);
           const issue = lineIssue(l, product);
           return (
-            <div key={i} className="rounded-lg border p-2">
+            <div key={i} className="relative rounded-lg border p-2">
               <div className="flex items-center gap-2 max-md:flex-wrap">
-                <div className="flex-1 text-sm font-medium max-md:basis-full">{l.product_name}</div>
+                <div className="flex flex-1 items-center gap-2 text-sm font-medium max-md:basis-full max-md:pr-8">
+                  {product?.image_url && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={product.image_url} alt="" className="size-12 shrink-0 rounded-md object-cover md:hidden" />
+                  )}
+                  {l.product_name}
+                </div>
+                <button
+                  type="button"
+                  aria-label="Giảm số lượng"
+                  onClick={() => onUpdateLine(i, { quantity: Math.max(1, l.quantity - 1) })}
+                  className="flex size-9 items-center justify-center rounded-md border md:hidden"
+                >
+                  <Minus className="size-4" />
+                </button>
                 <SpinnerInput
                   value={l.quantity}
                   onChange={(v) => onUpdateLine(i, { quantity: v })}
                   suffix={l.unit}
                   min={0.001}
                   invalid={!!issue}
-                  className="w-32 max-md:w-28"
+                  className="w-32 max-md:w-28 max-md:[&_input]:pl-2 max-md:[&_input]:text-center"
                 />
-                <span className="text-sm text-muted-foreground">x</span>
+                <button
+                  type="button"
+                  aria-label="Tăng số lượng"
+                  onClick={() => onUpdateLine(i, { quantity: l.quantity + 1 })}
+                  className="flex size-9 items-center justify-center rounded-md border md:hidden"
+                >
+                  <Plus className="size-4" />
+                </button>
+                <span className="text-sm text-muted-foreground max-md:hidden">x</span>
                 <MoneyInput
                   value={l.unit_price}
                   onChange={(v) => onUpdateLine(i, { unit_price: v })}
-                  className="w-32 max-md:w-28"
+                  className="w-32 max-md:w-36 max-md:[&_input]:pl-2"
                 />
                 <span className="text-sm text-muted-foreground max-md:hidden">=</span>
                 <span className="w-28 text-right text-sm font-medium max-md:ml-auto">{vnd(l.quantity * l.unit_price)}</span>
-                <button onClick={() => onRemoveLine(i)} className="rounded p-1 text-muted-foreground hover:text-destructive">
+                <button onClick={() => onRemoveLine(i)} aria-label="Xoá dòng" className="rounded p-1 text-muted-foreground hover:text-destructive max-md:absolute max-md:top-2 max-md:right-2">
                   <Trash2 className="h-4 w-4" />
                 </button>
               </div>
@@ -302,6 +380,12 @@ function ProductPanel({
             </div>
           );
         })}
+        {lines.length > 0 && (
+          <div className="flex items-center justify-between rounded-lg bg-primary/5 px-3 py-2 text-sm md:hidden">
+            Tổng tiền hàng
+            <span className="text-base font-bold">{vnd(lines.reduce((s, l) => s + l.quantity * l.unit_price, 0))}</span>
+          </div>
+        )}
       </div>
     </Panel>
   );
@@ -485,7 +569,7 @@ function InfoPanel({
     <Panel title="Thông tin">
       <div className="space-y-3 text-sm">
         <FieldRow label="Tạo lúc" wide>
-          <Input value={new Date(draft.createdAt).toLocaleString("vi-VN")} readOnly className="h-8 cursor-default" />
+          <Input value={new Date(draft.createdAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })} readOnly className="h-8 cursor-default" />
         </FieldRow>
         <FieldRow label="NV xử lý" wide>
           <StaffSelect
@@ -535,59 +619,122 @@ function StaffSelect({
   );
 }
 
-// Thẻ khách hàng của Pancake: chọn được khách có sẵn rồi thì thay vì một dòng
-// chữ "đã liên kết", hiện hẳn avatar + tên + số liệu mua hàng, bấm vào là mở
-// modal hồ sơ. Đây là lối duy nhất vào hồ sơ khách từ phía đơn hàng — danh
-// sách Đơn hàng để tên khách trơn vì cả dòng đã là nút mở modal sửa đơn.
-function CustomerCard({
-  pick,
-  customers,
-  staff,
-  onUnlink,
-}: {
-  pick: CustomerPick;
-  customers: CustomerPick[];
-  staff: StaffOption[];
-  onUnlink: () => void;
-}) {
-  const { spentShipped, success, orders, lastOrderDate } = pick.stats;
-
+// Khung thẻ khách có nút X ở góc, dùng cho cả khách cũ lẫn khách mới.
+function CardShell({ label, onRemove, children }: { label: string; onRemove: () => void; children: React.ReactNode }) {
   return (
     <div className="relative rounded-lg border border-primary/40 bg-primary/5 p-3">
       <button
         type="button"
-        onClick={onUnlink}
-        aria-label="Bỏ liên kết khách hàng"
+        onClick={onRemove}
+        aria-label={label}
         className="absolute -top-2 -right-2 rounded-full bg-card text-destructive hover:text-destructive/80"
       >
         <XCircle className="h-5 w-5" />
       </button>
-
-      <CustomerDetailDialog customer={pick.record} staff={staff}>
-        <button type="button" className="w-full text-left">
-          <span className="flex items-center gap-3 border-b pb-2.5">
-            <Avatar name={pick.name} />
-            <span className="font-medium hover:underline">{pick.name}</span>
-          </span>
-          <span className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
-            <span className="text-muted-foreground">
-              Tổng: <span className="font-medium text-foreground">{vnd(spentShipped)}</span>
-            </span>
-            <span className="text-muted-foreground">
-              Thành công: <span className="font-medium text-secondary">{success}</span>/{orders} đơn
-            </span>
-            <span className="col-span-2 text-muted-foreground">
-              Lần mua cuối:{" "}
-              <span className="font-medium text-foreground">
-                {lastOrderDate ? vndate(lastOrderDate) : "Chưa có lịch sử mua hàng"}
-              </span>
-            </span>
-          </span>
-        </button>
-      </CustomerDetailDialog>
+      {children}
     </div>
   );
 }
+
+// Thẻ khách hàng của Pancake: chọn được khách có sẵn rồi thì thay vì một dòng
+// chữ "đã liên kết", hiện hẳn avatar + tên + số liệu mua hàng, bấm vào là mở
+// modal hồ sơ. Đây là lối duy nhất vào hồ sơ khách từ phía đơn hàng — danh
+// sách Đơn hàng để tên khách trơn vì cả dòng đã dẫn sang chi tiết đơn.
+function CustomerCard({
+  pick,
+  staff,
+  onUnlink,
+  children,
+}: {
+  pick: CustomerPick;
+  staff: StaffOption[];
+  onUnlink: () => void;
+  /** SĐT + email, nằm ngoài nút mở hồ sơ. */
+  children?: React.ReactNode;
+}) {
+  const { spentShipped, success, orders, lastOrderDate } = pick.stats;
+
+  return (
+    <CardShell label="Bỏ liên kết khách hàng" onRemove={onUnlink}>
+      <div className="flex items-start gap-3 border-b pb-2.5">
+        <Avatar name={pick.name} />
+        <div className="min-w-0 flex-1">
+          <CustomerDetailDialog customer={pick.record} staff={staff}>
+            <button type="button" className="block text-left font-medium hover:underline">
+              {pick.name}
+            </button>
+          </CustomerDetailDialog>
+          {children}
+        </div>
+      </div>
+      <div className="mt-2.5 grid gap-1 text-xs">
+        <span className="text-muted-foreground">
+          Tổng: <span className="font-medium text-foreground">{vnd(spentShipped)}</span>
+        </span>
+        <span className="text-muted-foreground">
+          Thành công: <span className="font-medium text-secondary">{success}</span>/{orders} đơn
+        </span>
+        <span className="text-muted-foreground">
+          Lần mua cuối:{" "}
+          <span className="font-medium text-foreground">
+            {lastOrderDate ? vndate(lastOrderDate) : "Chưa có lịch sử mua hàng"}
+          </span>
+        </span>
+      </div>
+    </CardShell>
+  );
+}
+
+// Hiện như chữ; bấm vào thành ô nhập, rời ô là lưu. Để trống = giữ giá trị cũ.
+function ContactField({
+  label,
+  type,
+  value,
+  onSave,
+}: {
+  label: string;
+  type: "tel" | "email";
+  value: string;
+  onSave: (v: string) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+
+  if (!editing) {
+    return (
+      <button
+        type="button"
+        onClick={() => setEditing(true)}
+        className={cn("block w-full truncate py-0.5 text-left text-sm", value ? "text-muted-foreground" : "text-primary")}
+      >
+        {value || `+ Thêm ${label}`}
+      </button>
+    );
+  }
+
+  return (
+    <Input
+      autoFocus
+      type={type}
+      aria-label={label}
+      defaultValue={value}
+      className="mt-1 bg-card"
+      onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+      onBlur={(e) => {
+        const next = e.target.value.trim();
+        setEditing(false);
+        if (!next || next === value) return;
+        if (!e.target.checkValidity()) {
+          toast("Chưa lưu", `${label} không hợp lệ`);
+          return;
+        }
+        onSave(next);
+      }}
+    />
+  );
+}
+
+// Thông tin đi theo khách đã chọn; bỏ khách thì xoá hết.
+const NO_CUSTOMER = { customerPhone: "", customerEmail: "", recipientName: "", recipientPhone: "", recipientAddress: "" };
 
 function CustomerPanel({
   draft,
@@ -619,27 +766,59 @@ function CustomerPanel({
       customerName: c.name,
       customerPhone: c.phone,
       customerEmail: c.email,
+      recipientName: c.name,
+      recipientPhone: c.phone,
+      recipientAddress: c.address,
     });
     setQuery(null);
   }
 
   function typeName(value: string) {
     setQuery(value);
-    patch({ customerName: value, customerId: "" });
+    // Đang gắn khách cũ mà gõ tiếp là tìm người khác: bỏ luôn SĐT/email/địa chỉ của người cũ.
+    patch({
+      customerName: value,
+      customerId: "",
+      ...(selected && NO_CUSTOMER),
+    });
   }
 
   function unlink() {
-    patch({ customerId: "", customerName: "", customerPhone: "", customerEmail: "" });
+    patch({ customerId: "", customerName: "", ...NO_CUSTOMER });
   }
+
+  // Khách cũ thì ghi thẳng vào hồ sơ; khách mới chưa có hồ sơ, lưu cùng đơn.
+  function saveContact(field: "phone" | "email", value: string) {
+    const key = field === "phone" ? "customerPhone" : "customerEmail";
+    const before = draft[key];
+    patch({
+      [key]: value,
+      // Người nhận đang theo số cũ của khách thì đổi theo.
+      ...(field === "phone" && draft.recipientPhone === before && { recipientPhone: value }),
+    });
+    if (!selected) return;
+    updateCustomerContact(selected.id, field, value).then(
+      () => toast("Đã lưu", "Cập nhật hồ sơ khách"),
+      () => toast("Chưa lưu được", "Không cập nhật được hồ sơ khách")
+    );
+  }
+
+  const contacts = (
+    <>
+      <ContactField label="SĐT" type="tel" value={draft.customerPhone} onSave={(v) => saveContact("phone", v)} />
+      <ContactField label="email" type="email" value={draft.customerEmail} onSave={(v) => saveContact("email", v)} />
+    </>
+  );
 
   return (
     <Panel title="Khách hàng">
       <div className="space-y-2">
-        <div className="grid grid-cols-2 gap-2">
-          <div className="relative">
+        <div className="relative">
+            <Search className="pointer-events-none absolute top-2 left-2.5 size-4 text-muted-foreground" />
             <Input
-              placeholder="Tên khách hàng *"
-              value={draft.customerName}
+              aria-label="Tìm hoặc nhập tên khách"
+              className="pl-8"
+              value={selected ? "" : draft.customerName}
               onChange={(e) => typeName(e.target.value)}
               onBlur={() => setTimeout(() => setQuery(null), 150)}
             />
@@ -662,20 +841,24 @@ function CustomerPanel({
                 ))}
               </div>
             )}
-          </div>
-          <Input
-            placeholder="SĐT"
-            value={draft.customerPhone}
-            onChange={(e) => patch({ customerPhone: e.target.value })}
-          />
         </div>
-        <Input
-          placeholder="Địa chỉ email"
-          value={draft.customerEmail}
-          onChange={(e) => patch({ customerEmail: e.target.value })}
-        />
-        {selected && (
-          <CustomerCard pick={selected} customers={customers} staff={staff} onUnlink={unlink} />
+        {selected ? (
+          <CustomerCard pick={selected} staff={staff} onUnlink={unlink}>
+            {contacts}
+          </CustomerCard>
+        ) : (
+          draft.customerName && (
+            <CardShell label="Xoá khách hàng" onRemove={unlink}>
+              <div className="flex items-start gap-3">
+                <Avatar name={draft.customerName} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium">{draft.customerName}</p>
+                  <p className="text-xs text-muted-foreground">Khách mới</p>
+                  {contacts}
+                </div>
+              </div>
+            </CardShell>
+          )
         )}
       </div>
     </Panel>
@@ -691,63 +874,92 @@ function ReceivingPanel({
   patch: (p: Partial<Draft>) => void;
   customers: CustomerPick[];
 }) {
-  const selected = customers.find((c) => c.id === draft.customerId);
-  const saved = selected?.addresses ?? [];
+  const [editing, setEditing] = useState(false);
+  const saved = customers.find((c) => c.id === draft.customerId)?.addresses ?? [];
+  const name = draft.recipientName || draft.customerName;
+  const phone = draft.recipientPhone || draft.customerPhone;
 
   return (
-    <Panel
-      title="Nhận hàng"
-      action={
-        saved.length > 0 ? (
-          <select
-            className="h-8 w-32 truncate rounded-lg border border-input bg-muted px-2 text-sm"
-            value=""
-            onChange={(e) => {
-              const a = saved[Number(e.target.value)];
-              if (!a) return;
-              patch({
-                recipientAddress: a.address,
-                recipientName: a.name || draft.recipientName,
-                recipientPhone: a.phone || draft.recipientPhone,
-              });
-            }}
-          >
-            <option value="">Địa chỉ cũ</option>
-            {saved.map((a, i) => (
-              <option key={a.address} value={i}>
-                {a.address}
-              </option>
-            ))}
-          </select>
-        ) : undefined
-      }
-    >
+    <Panel title="Nhận hàng">
       <div className="space-y-2">
-        <FieldRow label="Dự kiến nhận hàng" wide>
-          <Input type="date" value={draft.expectedDeliveryAt} onChange={(e) => patch({ expectedDeliveryAt: e.target.value })} />
+        <FieldRow label="Dự kiến nhận hàng">
+          <Input type="date" className="ml-auto w-32" value={draft.expectedDeliveryAt} onChange={(e) => patch({ expectedDeliveryAt: e.target.value })} />
         </FieldRow>
-        <FieldRow label="Hạn bàn giao" wide>
-          <Input type="date" value={draft.handoverDeadlineAt} onChange={(e) => patch({ handoverDeadlineAt: e.target.value })} />
-        </FieldRow>
-        {/* Bỏ trống thì giao cho chính khách hàng — placeholder cho thấy giá trị
-            sẽ dùng, khỏi bắt nhập lại tên/SĐT vừa gõ ở panel Khách hàng. */}
-        <div className="grid grid-cols-2 gap-2">
-          <Input
-            placeholder={draft.customerName || "Tên người nhận"}
-            value={draft.recipientName}
-            onChange={(e) => patch({ recipientName: e.target.value })}
-          />
-          <Input
-            placeholder={draft.customerPhone || "Số điện thoại"}
-            value={draft.recipientPhone}
-            onChange={(e) => patch({ recipientPhone: e.target.value })}
-          />
+        <div className="space-y-2 text-sm">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-medium text-muted-foreground">Địa chỉ giao hàng</span>
+            <button type="button" aria-expanded={editing} onClick={() => setEditing(!editing)} className="font-semibold text-primary">
+              {editing ? "Xong" : "Thay đổi"}
+            </button>
+          </div>
+          <div className="space-y-2 rounded-lg bg-muted p-3">
+          {editing ? (
+            <>
+              {saved.length > 0 && (
+                <select
+                  className="h-8 w-full truncate rounded-lg border border-input bg-card px-2"
+                  value=""
+                  onChange={(e) => {
+                    const a = saved[Number(e.target.value)];
+                    if (!a) return;
+                    patch({
+                      recipientAddress: a.address,
+                      recipientName: a.name || draft.recipientName,
+                      recipientPhone: a.phone || draft.recipientPhone,
+                    });
+                  }}
+                >
+                  <option value="">Địa chỉ cũ</option>
+                  {saved.map((a, i) => (
+                    <option key={a.address} value={i}>
+                      {a.address}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <div className="grid grid-cols-2 gap-2">
+                <Input
+                  className="bg-card"
+                  placeholder={draft.customerName || "Tên người nhận"}
+                  value={draft.recipientName}
+                  onChange={(e) => patch({ recipientName: e.target.value })}
+                />
+                <Input
+                  className="bg-card"
+                  placeholder={draft.customerPhone || "Số điện thoại"}
+                  value={draft.recipientPhone}
+                  onChange={(e) => patch({ recipientPhone: e.target.value })}
+                />
+              </div>
+              <Input
+                className="bg-card"
+                placeholder="Địa chỉ chi tiết"
+                value={draft.recipientAddress}
+                onChange={(e) => patch({ recipientAddress: e.target.value })}
+              />
+            </>
+          ) : (
+            <>
+              <div className="flex items-start gap-2 font-semibold">
+                <Contact className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                <span>{name || "Chưa có người nhận"}</span>
+              </div>
+              {phone && (
+                <div className="flex items-start gap-2 font-medium text-primary">
+                  <Phone className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                  <span>{phone}</span>
+                </div>
+              )}
+              <div className="flex items-start gap-2 font-medium">
+                <House className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                <span className={draft.recipientAddress ? "text-primary" : "text-muted-foreground"}>
+                  {draft.recipientAddress || "Chưa có địa chỉ"}
+                </span>
+              </div>
+            </>
+          )}
+          </div>
         </div>
-        <Input
-          placeholder={selected?.address || "Địa chỉ chi tiết"}
-          value={draft.recipientAddress}
-          onChange={(e) => patch({ recipientAddress: e.target.value })}
-        />
       </div>
     </Panel>
   );
@@ -780,39 +992,56 @@ function ShippingPanel({ draft, patch }: { draft: Draft; patch: (p: Partial<Draf
 }
 
 function FooterBar({
+  step,
+  onStep,
   totalDue,
   pending,
   onSave,
-  embedded,
   orderId,
   primaryStatus,
 }: {
+  // Có step = đang tạo đơn theo bước trên điện thoại.
+  step?: number;
+  onStep: (n: number) => void;
   totalDue: number;
   orderId?: string;
   pending: boolean;
   onSave: (status: (typeof ORDER_STATUSES)[number]["slug"]) => void;
-  embedded?: boolean;
   primaryStatus: (typeof ORDER_STATUSES)[number]["slug"];
 }) {
+  // Chưa tới bước cuối thì điện thoại chỉ có Quay lại / Tiếp tục.
+  const midway = step !== undefined && step < STEPS.length - 1;
+
   return (
     <div
       className={cn(
         "z-40 flex flex-wrap items-center justify-between gap-2 border-t bg-card px-4 py-2 md:py-4",
         // Mobile: sticky trong <main> để không đè lên thanh tab ở footer.
-        embedded ? "sticky bottom-0" : "fixed inset-x-0 bottom-0 md:left-60 max-md:sticky max-md:-bottom-3 max-md:-mx-3"
+        orderId ? "sticky -bottom-3 -mx-3 -mb-3 max-md:pb-[max(0.5rem,env(safe-area-inset-bottom))] md:-bottom-4 md:-mx-4 md:-mb-4" : "fixed inset-x-0 bottom-0 md:left-60 max-md:sticky max-md:-bottom-3 max-md:-mx-3 max-md:-mb-3"
       )}
     >
-      <div className="text-sm">
-        <p>
+      <div className={cn("text-sm", midway && "max-md:hidden", (step !== undefined || orderId) && "max-md:w-full")}>
+        <p className={cn(orderId && "max-md:flex max-md:justify-between")}>
           Tiền cần thu: <span className="font-semibold">{vnd(totalDue)}</span>
         </p>
-        <p className="text-muted-foreground">COD: {vnd(totalDue)}</p>
+        {/* Sửa đơn trên điện thoại: COD trùng số trên, bỏ cho footer thấp. */}
+        <p className={cn("text-muted-foreground", orderId && "max-md:hidden")}>COD: {vnd(totalDue)}</p>
       </div>
-      <div className="flex gap-2">
+      <div className={cn("flex gap-2", step !== undefined && "max-md:w-full max-md:pb-[env(safe-area-inset-bottom)]", orderId && "max-md:w-full max-md:[&>button]:h-11")}>
+        {!!step && (
+          <Button type="button" variant="outline" className="h-11 md:hidden" onClick={() => onStep(step - 1)}>
+            <ChevronLeft className="size-4" /> Quay lại
+          </Button>
+        )}
+        {midway && (
+          <Button type="button" className="h-11 flex-1 md:hidden" onClick={() => onStep(step + 1)}>
+            Tiếp tục ({step + 2}/{STEPS.length}) <ChevronRight className="size-4" />
+          </Button>
+        )}
         {orderId && <ShareInvoiceButton id={orderId} />}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button type="button" variant="outline">
+            <Button type="button" variant="outline" className={cn(step !== undefined && "max-md:hidden")}>
               <Printer className="mr-1.5 h-4 w-4" />
               In (F4)
               <ChevronDown className="ml-1.5 h-3.5 w-3.5" />
@@ -833,15 +1062,15 @@ function FooterBar({
           </DropdownMenuContent>
         </DropdownMenu>
 
-        <div className="flex overflow-hidden rounded-md">
+        <div className={cn("flex overflow-hidden rounded-md", (step !== undefined || orderId) && "max-md:flex-1 max-md:[&>button]:h-11", midway && "max-md:hidden")}>
           <Button
             type="button"
             disabled={pending}
-            className="rounded-r-none"
+            className="flex-1 rounded-r-none"
             onClick={() => onSave(primaryStatus)}
           >
             <Save className="mr-1.5 h-4 w-4" />
-            {pending ? "Đang lưu..." : "Lưu (F2)"}
+            {pending ? "Đang lưu..." : step !== undefined ? "Lưu đơn hàng" : <>Lưu<span className="ml-1 max-md:hidden">(F2)</span></>}
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -850,7 +1079,7 @@ function FooterBar({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              {ORDER_STATUSES.filter((s) => s.slug !== primaryStatus).map((s) => (
+              {ORDER_STATUSES.filter((s) => s.slug !== primaryStatus && s.slug !== "new").map((s) => (
                 <DropdownMenuItem key={s.slug} onClick={() => onSave(s.slug)}>
                   {s.label}
                 </DropdownMenuItem>

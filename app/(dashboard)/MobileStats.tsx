@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { DAY, METRICS, RANGES, daysAgo, delta, forecast, isoDay, periods, summarize, type Metric, type StatOrder } from "@/lib/stats";
+import { DAY, METRICS, RANGES, daysAgo, delta, forecast, inHours, isoDay, periods, summarize, type Metric, type StatOrder } from "@/lib/stats";
 import { num, vnd } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { HeaderDateRange } from "@/components/dashboard/HeaderDateRange";
 import { ChartLine, Truck } from "lucide-react";
 import { CardHeader } from "@/components/dashboard/StatCard";
+import { StatsCalendar } from "./StatsCalendar";
+import { HScroll } from "@/components/dashboard/HScroll";
 
 const PAGE = 1000;
 
@@ -17,11 +18,15 @@ export async function MobileStats({
   metric,
   from,
   to,
+  tfrom,
+  tto,
 }: {
   range?: string;
   metric?: string;
   from?: string;
   to?: string;
+  tfrom?: string;
+  tto?: string;
 }) {
   const custom = range === "custom";
   const preset = RANGES.find((x) => x.slug === range) ?? RANGES[0];
@@ -31,7 +36,11 @@ export async function MobileStats({
   const fromDay = isoDay(start);
   const toDay = isoDay(start + (days - 1) * DAY);
   const dm = (iso: string) => iso.slice(8, 10) + "/" + iso.slice(5, 7);
-  const currentLabel = custom ? (days === 1 ? dm(fromDay) : `${dm(fromDay)} – ${dm(toDay)}`) : preset.label;
+  // Giờ chỉ đi kèm khoảng tuỳ chỉnh; bấm mốc ngày có sẵn là về trọn ngày.
+  const hours = custom && (tfrom || tto) ? { from: tfrom || "00:00", to: tto || "23:59" } : null;
+  const currentLabel =
+    (custom ? (days === 1 ? dm(fromDay) : `${dm(fromDay)} – ${dm(toDay)}`) : preset.label) +
+    (hours ? ` (${hours.from} – ${hours.to})` : "");
 
   // ponytail: ẩn bằng CSS nên desktop cũng chạy truy vấn này, và gom số ở JS.
   // Khi đơn nhiều thì chuyển sang RPC trả sẵn số theo giờ/ngày.
@@ -54,8 +63,9 @@ export async function MobileStats({
     if (data.length < PAGE) break;
   }
 
-  const cur = summarize(orders, start, days);
-  const prev = summarize(orders, prevStart, days);
+  const of = (first: number) => summarize(hours ? inHours(orders, first, days, hours.from, hours.to) : orders, first, days);
+  const cur = of(start);
+  const prev = of(prevStart);
   const prevLabel = days === 1 ? `Trước đó ${shift} ngày` : `${days} ngày trước đó`;
   const labels = cur.series[m].map((_, i) =>
     days === 1
@@ -68,32 +78,33 @@ export async function MobileStats({
   );
   const format = (k: Metric, v: number) => (k === "sales" ? vnd(v) : num(v));
   const href = (nextRange: string, nextMetric: string) =>
-    `/?range=${nextRange}&m=${nextMetric}` + (nextRange === "custom" ? `&from=${fromDay}&to=${toDay}` : "");
+    `/?range=${nextRange}&m=${nextMetric}` + (nextRange === "custom" ? `&from=${fromDay}&to=${toDay}` + (hours ? `&tfrom=${hours.from}&tto=${hours.to}` : "") : "");
 
   return (
     <div className="space-y-3">
       <div className="-mx-3 -mt-3 space-y-2 border-b bg-card p-3">
-        {/* Ô ngày luôn hiện trên header (đang xem kỳ nào thì hiện ngày của kỳ đó);
-            sửa ngày là chuyển sang khoảng tuỳ chỉnh, nên không cần nút "Tuỳ chỉnh". */}
-        <HeaderDateRange action="/" hidden={{ range: "custom", m }} from={fromDay} to={toDay} />
-        <nav aria-label="Khoảng thời gian" className="grid grid-cols-4 gap-1.5">
-          {RANGES.map((x) => {
-            const active = !custom && x.slug === preset.slug;
-            return (
-              <Link
-                key={x.slug}
-                href={href(x.slug, m)}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "whitespace-nowrap rounded-lg border py-2 text-center text-xs",
-                  active && "border-primary text-primary"
-                )}
-              >
-                {x.label}
-              </Link>
-            );
-          })}
-        </nav>
+        {/* Mốc ngày cuộn ngang, mờ dần khi chui xuống dưới nút lịch. */}
+        <div className="relative">
+          <HScroll role="navigation" aria-label="Khoảng thời gian" className="flex gap-1.5 overflow-x-auto pr-14 mask-[linear-gradient(to_right,black_calc(100%-5rem),transparent_calc(100%-3rem))]">
+            {RANGES.map((x) => {
+              const active = !custom && x.slug === preset.slug;
+              return (
+                <Link
+                  key={x.slug}
+                  href={href(x.slug, m)}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "flex h-10 shrink-0 items-center whitespace-nowrap rounded-lg border px-5 text-xs",
+                    active && "border-primary text-primary"
+                  )}
+                >
+                  {x.label}
+                </Link>
+              );
+            })}
+          </HScroll>
+          <StatsCalendar from={fromDay} to={toDay} today={isoDay(Date.parse(daysAgo(0)))} metric={m} tfrom={hours?.from} tto={hours?.to} />
+        </div>
       </div>
 
       <section className="rounded-xl border bg-card p-4">
