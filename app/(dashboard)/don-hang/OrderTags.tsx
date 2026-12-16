@@ -21,6 +21,8 @@ export function OrderTags({ id, tags, catalog }: { id: string; tags: string[]; c
   const [, startTransition] = useTransition();
   const [q, setQ] = useState("");
   const search = useRef<HTMLInputElement>(null);
+  const [open, setOpen] = useState(false);
+  const touch = useRef(false);
   const color = (name: string) => catalog.find((t) => t.name === name)?.color ?? "#94a3b8";
 
   const save = (next: string[], create?: string) =>
@@ -46,12 +48,23 @@ export function OrderTags({ id, tags, catalog }: { id: string; tags: string[]; c
     <span onClick={(e) => e.stopPropagation()} className="inline-flex">
       <DropdownMenu
         modal={false}
-        onOpenChange={(open) => {
+        open={open}
+        onOpenChange={(o) => {
+          setOpen(o);
           setQ("");
-          if (open) requestAnimationFrame(() => search.current?.focus());
+          // Cảm ứng: không tự focus ô tìm, kẻo bàn phím bật lên che danh sách.
+          if (o && !touch.current) requestAnimationFrame(() => search.current?.focus());
         }}
       >
-        <DropdownMenuTrigger className="flex max-w-56 flex-wrap items-center gap-1 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
+        <DropdownMenuTrigger
+          // Radix mở menu ngay lúc chạm (pointerdown) — vuốt cuộn danh sách mà bắt đầu
+          // trên thẻ là menu bật ra. Cảm ứng thì chỉ mở khi nhấc tay (click).
+          onPointerDown={(e) => {
+            touch.current = e.pointerType !== "mouse";
+            if (touch.current) e.preventDefault();
+          }}
+          onClick={() => touch.current && setOpen((o) => !o)}
+          className="flex max-w-56 flex-wrap items-center gap-1 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
           {shown.length ? (
             shown.map((t) => (
               <span key={t} className="inline-flex items-center gap-1 rounded-full border bg-card px-2 text-xs leading-5">
