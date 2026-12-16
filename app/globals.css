@@ -121,19 +121,25 @@
 @layer base {
   * {
     @apply border-border outline-ring/50;
+    /* Cảm giác app: chỉ cho vuốt cuộn, không phóng to, không kéo giật quá mép.
+       Đặt trên mọi phần tử vì iOS không kế thừa qua khung cuộn như <main>. */
+    touch-action: pan-x pan-y;
+    overscroll-behavior: none;
   }
   body {
     @apply bg-background text-foreground;
   }
   html {
     @apply font-sans;
-    /* Cảm giác app: chỉ cho vuốt cuộn, không phóng to (iOS bỏ qua user-scalable=no). */
-    touch-action: pan-x pan-y;
   }
-  /* Không kéo giật cả trang khi vuốt quá mép. */
-  html,
-  body {
-    overscroll-behavior: none;
+  /* Cảm ứng: nhấn giữ nút, link, dòng bấm được không bôi đen chữ hay hiện menu iOS.
+     Chữ thường, ô nhập và ảnh (mã QR) vẫn giữ để sao chép, lưu. */
+  @media (pointer: coarse) {
+    a, button, summary, [role="button"], tr.cursor-pointer {
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
   }
 }
 

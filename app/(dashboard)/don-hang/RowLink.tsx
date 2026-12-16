@@ -37,6 +37,8 @@ export function RowLink({
   return (
     <>
       <Slot.Root
+        // Nhấn giữ là của mình: không cho iOS bôi đen chữ, hiện menu Sao chép / Quét văn bản.
+        className="pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none]"
         onPointerDown={(e: React.PointerEvent) => {
           held.current = false;
           if (e.pointerType !== "touch" || interactive(e)) return;
@@ -59,7 +61,7 @@ export function RowLink({
         {children}
       </Slot.Root>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-xs gap-2">
+        <DialogContent className="max-w-xs gap-2 pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none]">
           <DialogHeader>
             <DialogTitle>{code}</DialogTitle>
           </DialogHeader>
