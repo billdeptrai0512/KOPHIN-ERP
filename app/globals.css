@@ -132,6 +132,13 @@
 
 /* ===== Mobile ===== Cố ý để ngoài @layer để thắng utility của Tailwind. */
 @media (max-width: 767px) {
+  /* iOS Safari tự zoom trang khi focus ô nhập có chữ < 16px. */
+  input:not([type="checkbox"], [type="radio"]),
+  textarea,
+  select {
+    font-size: 16px;
+  }
+
   /* Cảm ứng cuộn bằng vuốt — giấu mọi thanh cuộn cho gọn. */
   * {
     scrollbar-width: none;
