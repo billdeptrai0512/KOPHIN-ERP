@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ViewTabs } from "@/components/layout/ViewTabs";
 import { createClient } from "@/lib/supabase/server";
 import { DataTable } from "@/components/dashboard/DataTable";
 import { Button } from "@/components/ui/button";
@@ -181,20 +182,7 @@ export default async function Page({
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <div className="flex w-fit shrink-0 gap-1 rounded-lg bg-muted p-1 whitespace-nowrap">
-          {VIEWS.map((v) => (
-            <Link
-              key={v.key}
-              href={`/kho-hang/xuat-nhap-kho?view=${v.key}&range=${range}`}
-              className={cn(
-                "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
-                view === v.key ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              {v.label}
-            </Link>
-          ))}
-        </div>
+        <ViewTabs tabs={VIEWS.map((v) => ({ ...v, href: `/kho-hang/xuat-nhap-kho?view=${v.key}&range=${range}` }))} active={view} />
         <div className="flex gap-2">
           {!isNpl && (
             <Button variant="outline" disabled>

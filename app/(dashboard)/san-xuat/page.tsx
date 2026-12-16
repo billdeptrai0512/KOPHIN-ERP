@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ViewTabs } from "@/components/layout/ViewTabs";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 import { DataTable } from "@/components/dashboard/DataTable";
@@ -8,7 +9,6 @@ import { ExportButton } from "@/components/dashboard/ExportButton";
 import { DocDetailDialog } from "@/components/dashboard/DocDetailDialog";
 import { ProductionOrderFormDialog } from "./ProductionOrderFormDialog";
 import { countByStatus, groupBy } from "@/lib/utils";
-import { FilterPills } from "@/components/dashboard/FilterPills";
 
 const ORDER_BOM_HEADERS = ["Nguyên phụ liệu", "Đơn vị", "Định mức / SP", "Tổng SL cần"];
 
@@ -126,7 +126,7 @@ export default async function Page({
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-3">
-        <FilterPills variant="segmented" pills={VIEWS} active={view} href={(key) => (key === "lenh" ? "/san-xuat" : `/san-xuat?view=${key}`)} />
+        <ViewTabs tabs={VIEWS.map((v) => ({ key: v.slug, label: v.label, href: v.slug === "lenh" ? "/san-xuat" : `/san-xuat?view=${v.slug}` }))} active={view} />
         <div className="ml-auto flex gap-2">
           {view === "thong-ke" ? (
             <ExportButton

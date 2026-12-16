@@ -30,6 +30,8 @@ const TITLES: [string, string][] = [
   ["/cau-hinh", "Cấu hình"],
 ];
 
+const SLOTTED = ["/san-pham", "/san-xuat", "/kho-hang/nhap-hang", "/kho-hang/xuat-nhap-kho"];
+
 export function AppTopbar({ userEmail, newOrders = 0 }: { userEmail?: string; newOrders?: number }) {
   const pathname = usePathname();
   // Tạo đơn: header riêng theo mẫu khách (logo | tên | đóng).
@@ -40,13 +42,12 @@ export function AppTopbar({ userEmail, newOrders = 0 }: { userEmail?: string; ne
   // Trang chi tiết = đường dẫn nằm dưới một trang danh sách (đơn, khách, lệnh SX, lô...):
   // cùng một header "‹ Quay lại | Chi tiết ... | chuông".
   const detail = !!parent && pathname !== parent[0];
-  // Đơn hàng, Tổng quan và mọi trang chi tiết: nút trái | tên trang ở giữa | chuông,
-  // lọc/lịch nằm trong trang.
-  const centered = pathname === "/" || pathname.startsWith("/don-hang") || detail;
-  // Trang gắn nội dung riêng vào #topbar-slot: quyết theo pathname chứ không theo slot
-  // có con hay chưa — slot chỉ có con sau khi client mount, nên dựa vào nó thì
-  // tên trang chớp hiện rồi mới mất.
-  const slotted = pathname === "/san-pham";
+  // Trang nhiều tab gắn tab vào #topbar-slot (logo | tab | chuông) — xem ViewTabs.
+  // Quyết theo pathname chứ không theo slot có con hay chưa: slot chỉ có con sau khi
+  // client mount, dựa vào nó thì tên trang chớp hiện rồi mới mất.
+  const slotted = SLOTTED.includes(pathname);
+  // Còn lại (Tổng quan, Đơn hàng, chi tiết...): logo/nút quay lại | tên trang ở giữa | chuông.
+  const centered = !slotted;
 
   return (
     <>
@@ -77,12 +78,10 @@ export function AppTopbar({ userEmail, newOrders = 0 }: { userEmail?: string; ne
         >
           <ChevronLeft className="size-5" />
         </button>
-      ) : slotted || centered ? (
+      ) : (
         <Link href="/" aria-label="Tổng quan" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-card shadow-sm">
           <Image src="/kopos-mark.png" alt="" width={24} height={24} className="size-6 rounded-md" />
         </Link>
-      ) : (
-        <p className="min-w-0 truncate rounded-lg bg-card px-3 py-2 text-sm font-semibold shadow-sm">{title}</p>
       )}
       {centered && <p className="flex-1 text-center text-xl font-bold">{pathname === "/" ? "Thống kê" : detail ? (parent![0] === "/don-hang" ? "Chi tiết đơn" : `Chi tiết ${title.toLowerCase()}`) : title}</p>}
       <div id="topbar-slot" className={centered ? "hidden" : "flex min-w-0 flex-1 gap-2"} />

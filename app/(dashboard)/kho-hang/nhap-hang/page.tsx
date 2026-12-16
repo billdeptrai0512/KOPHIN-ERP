@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ViewTabs } from "@/components/layout/ViewTabs";
 import { RefreshCw, Calendar, Tag, MapPin, Filter } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { DataTable } from "@/components/dashboard/DataTable";
@@ -143,20 +144,7 @@ export default async function Page({
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-3">
-          <div className="flex w-fit shrink-0 gap-1 rounded-lg bg-muted p-1 whitespace-nowrap">
-            {VIEWS.map((v) => (
-              <Link
-                key={v.key}
-                href={`/kho-hang/nhap-hang?${new URLSearchParams({ view: v.key, ...(q ? { q } : {}) })}`}
-                className={cn(
-                  "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
-                  view === v.key ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                {v.label}
-              </Link>
-            ))}
-          </div>
+          <ViewTabs tabs={VIEWS.map((v) => ({ ...v, href: `/kho-hang/nhap-hang?${new URLSearchParams({ view: v.key, ...(q ? { q } : {}) })}` }))} active={view} />
           <SearchBox action="/kho-hang/nhap-hang" hidden={{ view, status: statusFilter }} defaultValue={q} />
         </div>
         <div className="flex gap-2">
