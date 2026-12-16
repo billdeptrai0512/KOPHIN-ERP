@@ -15,7 +15,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     // order_items lấy unit_price/product_id để dựng lại các dòng hàng — xem draftFromOrder.
     supabase
       .from("orders")
-      .select("*, order_items(quantity, unit_price, product_lots(product_id, products(name, unit)))")
+      .select("*, customers(name, phone, email), order_items(quantity, unit_price, product_lots(product_id, products(name, unit)))")
       .eq("id", id)
       .maybeSingle(),
     getOrderFormData(),

@@ -26,11 +26,17 @@ export function OrderDetail({
   const router = useRouter();
   const [draft, setDraft] = useState(() => draftFromOrder(order, items));
 
+  // Tồn hiện tại đã trừ phần đơn này đang giữ; cộng lại, không thì sửa đơn bị báo vượt tồn oan.
+  const available = products.map((p) => ({
+    ...p,
+    stock: items.reduce((sum, it) => (it.product_lots?.product_id === p.id ? sum + Number(it.quantity) : sum), p.stock),
+  }));
+
   return (
     <OrderForm
       draft={draft}
       onChange={setDraft}
-      products={products}
+      products={available}
       staff={staff}
       customers={customers}
       shippingUnits={shippingUnits}

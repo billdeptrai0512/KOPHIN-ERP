@@ -2,15 +2,15 @@
 
 import { useEffect } from "react";
 
-// Còn khung nào (từ chỗ chạm trở ra) cuộn được theo hướng vuốt không. dx, dy: ngón tay đi được.
-function canScroll(el: Element | null, dx: number, dy: number) {
-  const x = Math.abs(dx) > Math.abs(dy);
+// Còn khung nào (từ chỗ chạm trở ra) cuộn được theo trục x/y không. d: quãng ngón tay đi trên trục đó.
+function canScroll(el: Element | null, x: boolean, d: number) {
+  if (!d) return false;
   for (; el; el = el.parentElement) {
     const page = el === document.documentElement; // trang in, theo dõi đơn: cuộn cả trang
     if (!page && !/auto|scroll/.test(getComputedStyle(el)[x ? "overflowX" : "overflowY"])) continue;
     const pos = x ? el.scrollLeft : el.scrollTop;
     const max = x ? el.scrollWidth - el.clientWidth : el.scrollHeight - el.clientHeight;
-    if ((x ? dx : dy) > 0 ? pos > 0 : pos < max - 1) return true;
+    if (d > 0 ? pos > 0 : pos < max - 1) return true;
   }
   return false;
 }
@@ -28,8 +28,11 @@ export function RegisterSW() {
       const el = e.target as Element;
       // Đang gõ: để yên cho kéo con trỏ, chọn chữ trong ô.
       if (el === document.activeElement && el.matches("input,textarea")) return;
-      const t = e.touches[0];
-      if (e.touches.length > 1 || !canScroll(el, t.clientX - x, t.clientY - y)) e.preventDefault();
+      const dx = e.touches[0].clientX - x;
+      const dy = e.touches[0].clientY - y;
+      // Xét cả hai trục: nhích đầu tiên hay lệch ngang, chặn nhầm là mất luôn cú vuốt.
+      const scrolls = (!dx && !dy) || canScroll(el, true, dx) || canScroll(el, false, dy);
+      if (e.touches.length > 1 || !scrolls) e.preventDefault();
     };
     const pinch = (e: Event) => e.preventDefault(); // sự kiện riêng của Safari
 

@@ -152,6 +152,14 @@ export function OrderForm({
       setError(blockingMessage);
       return;
     }
+    // Khách gõ tay mà trùng SĐT khách cũ: RPC sẽ đổi tên khách cũ theo tên mới gõ.
+    const phone = draft.customerPhone.trim();
+    const owner = !draft.customerId && phone && customers.find((c) => c.phone === phone);
+    if (owner) {
+      setStep(0);
+      setError(`SĐT ${phone} là của khách "${owner.name}". Chọn khách đó ở ô Khách hàng, hoặc nhập số khác.`);
+      return;
+    }
     startTransition(async () => {
       try {
         if (orderId) {
