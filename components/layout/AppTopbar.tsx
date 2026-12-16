@@ -22,7 +22,8 @@ const TITLES: [string, string][] = [
   ["/kho-hang/nhap-hang", "Nhập hàng"],
   ["/kho-hang/xuat-hang", "Xuất hàng"],
   ["/kho-hang/xuat-nhap-kho", "Xuất - nhập kho"],
-  ["/tai-chinh", "Tài chính"],
+  ["/tai-chinh/thu-chi", "Thu chi"],
+  ["/tai-chinh/cong-no", "Công nợ"],
   ["/khach-hang", "Khách hàng"],
   ["/quang-cao", "Quảng cáo"],
   ["/thong-ke", "Thống kê"],
@@ -34,10 +35,14 @@ export function AppTopbar({ userEmail, newOrders = 0 }: { userEmail?: string; ne
   // Tạo đơn: header riêng theo mẫu khách (logo | tên | đóng).
   const creating = pathname === "/ban-hang";
   const router = useRouter();
-  const detail = pathname.startsWith("/don-hang/");
-  const title = TITLES.find(([p]) => pathname.startsWith(p))?.[1] ?? "Tổng quan";
-  // Đơn hàng và Tổng quan: logo | tên trang ở giữa | chuông, lọc/lịch nằm trong trang.
-  const centered = pathname === "/" || pathname.startsWith("/don-hang");
+  const parent = TITLES.find(([p]) => pathname.startsWith(p));
+  const title = parent?.[1] ?? "Tổng quan";
+  // Trang chi tiết = đường dẫn nằm dưới một trang danh sách (đơn, khách, lệnh SX, lô...):
+  // cùng một header "‹ Quay lại | Chi tiết ... | chuông".
+  const detail = !!parent && pathname !== parent[0];
+  // Đơn hàng, Tổng quan và mọi trang chi tiết: nút trái | tên trang ở giữa | chuông,
+  // lọc/lịch nằm trong trang.
+  const centered = pathname === "/" || pathname.startsWith("/don-hang") || detail;
   // Trang gắn nội dung riêng vào #topbar-slot: quyết theo pathname chứ không theo slot
   // có con hay chưa — slot chỉ có con sau khi client mount, nên dựa vào nó thì
   // tên trang chớp hiện rồi mới mất.
@@ -67,7 +72,7 @@ export function AppTopbar({ userEmail, newOrders = 0 }: { userEmail?: string; ne
         <button
           type="button"
           aria-label="Quay lại"
-          onClick={() => backOr(router, "/don-hang")}
+          onClick={() => backOr(router, parent![0])}
           className="flex size-10 shrink-0 items-center justify-center rounded-full bg-card shadow-sm"
         >
           <ChevronLeft className="size-5" />
@@ -79,7 +84,7 @@ export function AppTopbar({ userEmail, newOrders = 0 }: { userEmail?: string; ne
       ) : (
         <p className="min-w-0 truncate rounded-lg bg-card px-3 py-2 text-sm font-semibold shadow-sm">{title}</p>
       )}
-      {centered && <p className="flex-1 text-center text-xl font-bold">{pathname === "/" ? "Thống kê" : detail ? "Chi tiết đơn" : title}</p>}
+      {centered && <p className="flex-1 text-center text-xl font-bold">{pathname === "/" ? "Thống kê" : detail ? (parent![0] === "/don-hang" ? "Chi tiết đơn" : `Chi tiết ${title.toLowerCase()}`) : title}</p>}
       <div id="topbar-slot" className={centered ? "hidden" : "flex min-w-0 flex-1 gap-2"} />
       <Link
         href="/don-hang?status=new"

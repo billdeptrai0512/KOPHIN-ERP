@@ -116,7 +116,6 @@ export default async function Page({
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-3">
-          <h1 className="shrink-0 text-lg font-semibold whitespace-nowrap">Thu chi</h1>
           <SearchBox
             action="/tai-chinh/thu-chi"
             hidden={{ status: statusFilter === "all" ? "" : statusFilter }}
