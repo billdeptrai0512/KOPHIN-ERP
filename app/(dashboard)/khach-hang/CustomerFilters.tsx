@@ -27,19 +27,17 @@ export function CustomerFilters({ type, q, sort }: { type: string; q: string; so
   };
 
   return (
-    <div className="flex divide-x rounded-lg border bg-card">
-      <SheetButton
+    <SheetButton
         title="Bộ lọc khách hàng"
         className="md:left-1/2 md:max-w-md md:-translate-x-1/2"
         trigger={
-          <button type="button" aria-label="Bộ lọc" className={cn("flex h-10 w-12 items-center justify-center", (type || sort) && "text-primary")}>
+          <button type="button" aria-label="Bộ lọc" className={cn("flex h-10 w-12 items-center justify-center rounded-lg border bg-card", (type || sort) && "text-primary")}>
             <Filter className="size-5" />
           </button>
         }
       >
         {(close) => <Form type={type} sort={sort} onApply={(t, s) => { go(t, s); close(); }} />}
-      </SheetButton>
-    </div>
+    </SheetButton>
   );
 }
 

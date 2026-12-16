@@ -6,7 +6,6 @@ import { Badge } from "@/components/ui/badge";
 import { DataTable } from "@/components/dashboard/DataTable";
 import { ExportButton } from "@/components/dashboard/ExportButton";
 import { SearchBox } from "@/components/dashboard/SearchBox";
-import { SortSelect } from "@/components/dashboard/SortSelect";
 import { ColumnVisibilityMenu } from "@/components/dashboard/ColumnVisibilityMenu";
 import { buildCustomerPicks } from "@/lib/customer-picks";
 import { num, vnd, vndate, vntime } from "@/lib/format";
@@ -90,9 +89,6 @@ export default async function Page({
             defaultValue={q}
             placeholder="Tên / SĐT / Email / Địa chỉ"
           />
-          <div className="max-md:hidden">
-            <SortSelect options={SORTS} />
-          </div>
           <Button asChild size="icon" className="size-11 shrink-0 md:hidden">
             <Link href="/khach-hang/moi" aria-label="Tạo khách hàng">
               <Plus className="size-5" />

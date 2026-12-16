@@ -57,7 +57,7 @@ export function OrderTags({ id, tags, catalog }: { id: string; tags: string[]; c
         }}
       >
         <DropdownMenuTrigger
-          // Radix mở menu ngay lúc chạm (pointerdown) — vuốt cuộn danh sách mà bắt đầu
+          // ponytail: vòng qua hành vi mặc định của Radix. Radix mở menu ngay lúc chạm (pointerdown) — vuốt cuộn danh sách mà bắt đầu
           // trên thẻ là menu bật ra. Cảm ứng thì chỉ mở khi nhấc tay (click).
           onPointerDown={(e) => {
             touch.current = e.pointerType !== "mouse";

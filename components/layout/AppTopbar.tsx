@@ -37,17 +37,20 @@ export function AppTopbar({ userEmail, newOrders = 0 }: { userEmail?: string; ne
   // Tạo đơn: header riêng theo mẫu khách (logo | tên | đóng).
   const creating = pathname === "/ban-hang" || pathname.startsWith("/khach-hang/");
   const router = useRouter();
-  const parent = TITLES.find(([p]) => pathname.startsWith(p));
-  const title = parent?.[1] ?? "Tổng quan";
+  const [base, title = "Tổng quan"] = TITLES.find(([p]) => pathname.startsWith(p)) ?? [];
   // Trang chi tiết = đường dẫn nằm dưới một trang danh sách (đơn, khách, lệnh SX, lô...):
   // cùng một header "‹ Quay lại | Chi tiết ... | chuông".
-  const detail = !!parent && pathname !== parent[0];
+  const detail = !!base && pathname !== base;
   // Trang nhiều tab gắn tab vào #topbar-slot (logo | tab | chuông) — xem ViewTabs.
   // Quyết theo pathname chứ không theo slot có con hay chưa: slot chỉ có con sau khi
   // client mount, dựa vào nó thì tên trang chớp hiện rồi mới mất.
   const slotted = SLOTTED.includes(pathname);
   // Còn lại (Tổng quan, Đơn hàng, chi tiết...): logo/nút quay lại | tên trang ở giữa | chuông.
   const centered = !slotted;
+  const centerTitle = pathname === "/" ? "Thống kê" : !detail ? title : base === "/don-hang" ? "Chi tiết đơn" : `Chi tiết ${title.toLowerCase()}`;
+  // Header tạo/chi tiết (logo | tên | X): tên và nơi X quay về theo trang.
+  const [createTitle, closeHref] =
+    pathname === "/ban-hang" ? ["Tạo đơn hàng", "/don-hang"] : [pathname === "/khach-hang/moi" ? "Tạo khách hàng" : "Chi tiết khách hàng", "/khach-hang"];
 
   return (
     <>
@@ -60,8 +63,8 @@ export function AppTopbar({ userEmail, newOrders = 0 }: { userEmail?: string; ne
         <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-card shadow-sm">
           <Image src="/kopos-mark.png" alt="" width={24} height={24} className="size-6 rounded-md" />
         </span>
-        <p className="flex-1 text-center text-xl font-bold">{pathname === "/ban-hang" ? "Tạo đơn hàng" : pathname === "/khach-hang/moi" ? "Tạo khách hàng" : "Chi tiết khách hàng"}</p>
-        <Link href={pathname === "/ban-hang" ? "/don-hang" : "/khach-hang"} aria-label="Đóng" className="flex size-10 shrink-0 items-center justify-center rounded-full border bg-card shadow-sm">
+        <p className="flex-1 text-center text-xl font-bold">{createTitle}</p>
+        <Link href={closeHref} aria-label="Đóng" className="flex size-10 shrink-0 items-center justify-center rounded-full border bg-card shadow-sm">
           <X className="size-5" />
         </Link>
       </header>
@@ -73,7 +76,7 @@ export function AppTopbar({ userEmail, newOrders = 0 }: { userEmail?: string; ne
         <button
           type="button"
           aria-label="Quay lại"
-          onClick={() => backOr(router, parent![0])}
+          onClick={() => backOr(router, base!)}
           className="flex size-10 shrink-0 items-center justify-center rounded-full bg-card shadow-sm"
         >
           <ChevronLeft className="size-5" />
@@ -83,7 +86,7 @@ export function AppTopbar({ userEmail, newOrders = 0 }: { userEmail?: string; ne
           <Image src="/kopos-mark.png" alt="" width={24} height={24} className="size-6 rounded-md" />
         </Link>
       )}
-      {centered && <p className="flex-1 text-center text-xl font-bold">{pathname === "/" ? "Thống kê" : detail ? (parent![0] === "/don-hang" ? "Chi tiết đơn" : `Chi tiết ${title.toLowerCase()}`) : title}</p>}
+      {centered && <p className="flex-1 text-center text-xl font-bold">{centerTitle}</p>}
       <div id="topbar-slot" className={centered ? "hidden" : "flex min-w-0 flex-1 gap-2"} />
       <Link
         href="/don-hang?status=new"

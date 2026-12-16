@@ -1,6 +1,4 @@
-import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { cn } from "@/lib/utils";
 import { vnd, num } from "@/lib/format";
 import { DataTable } from "@/components/dashboard/DataTable";
 import { ExportButton } from "@/components/dashboard/ExportButton";
@@ -9,7 +7,7 @@ import { Thumb } from "@/components/dashboard/Thumb";
 import { BulkSelect, BulkBar, BulkCheckAll } from "@/components/dashboard/BulkSelect";
 import { Button } from "@/components/ui/button";
 import { Plus } from "lucide-react";
-import { TopbarSlot } from "@/components/layout/TopbarSlot";
+import { ViewTabs } from "@/components/layout/ViewTabs";
 import { ProductFormDialog } from "./ProductFormDialog";
 import { ProductRows, type ProductListRow } from "./ProductRows";
 import { bulkSetProductActive } from "./actions";
@@ -338,31 +336,15 @@ export default async function Page({
 
   const formProps = { suppliers: suppliers.data ?? [], categories, materials: materialKinds };
   const listIds = listRows.map((r) => r.id);
-  // Tab Sản phẩm / Mẫu mã: desktop nằm trên thanh công cụ, mobile lên header.
-  const viewTabs = (className: string) => (
-    <div className={cn("flex shrink-0 gap-1 rounded-lg p-1 whitespace-nowrap", className)}>
-      {PRODUCT_VIEWS.map((v) => (
-        <Link
-          key={v.key}
-          href={`/san-pham?${new URLSearchParams({ view: v.key, ...(q ? { q } : {}) })}`}
-          className={cn(
-            "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
-            view === v.key ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-          )}
-        >
-          {v.label}
-        </Link>
-      ))}
-    </div>
-  );
-
   return (
     <div className="space-y-3 max-md:flex max-md:flex-col max-md:gap-3 max-md:space-y-0">
-      <TopbarSlot>{viewTabs("h-10 flex-1 bg-card/60 shadow-sm [&>a]:flex-1 [&>a]:text-center")}</TopbarSlot>
       {/* Mobile: dải trắng tràn mép như Đơn hàng — ô tìm + nút tạo vuông 44px. */}
       <div className="flex flex-wrap items-center justify-between gap-2 max-md:order-first max-md:-mx-3 max-md:-mt-3 max-md:border-b max-md:bg-card max-md:p-3">
         <div className="flex items-center gap-3 max-md:w-full max-md:gap-2 max-md:[&>form]:flex-1 max-md:[&_input]:h-11">
-          {viewTabs("w-fit bg-muted max-md:hidden")}
+          <ViewTabs
+            tabs={PRODUCT_VIEWS.map((v) => ({ ...v, href: `/san-pham?${new URLSearchParams({ view: v.key, ...(q ? { q } : {}) })}` }))}
+            active={view}
+          />
           <SearchBox
             action="/san-pham"
             hidden={{ view }}
