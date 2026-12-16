@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { Plus } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -6,10 +8,9 @@ import { ExportButton } from "@/components/dashboard/ExportButton";
 import { SearchBox } from "@/components/dashboard/SearchBox";
 import { SortSelect } from "@/components/dashboard/SortSelect";
 import { ColumnVisibilityMenu } from "@/components/dashboard/ColumnVisibilityMenu";
-import { buildCustomerPicks, customerLevels } from "@/lib/customer-picks";
+import { buildCustomerPicks } from "@/lib/customer-picks";
 import { num, vnd, vndate, vntime } from "@/lib/format";
-import { CustomerFormDialog } from "./CustomerFormDialog";
-import { CustomerDetailDialog } from "./CustomerDetailDialog";
+import { RowNav } from "./RowNav";
 import { CustomerFilters } from "./CustomerFilters";
 
 const statusLabel = (s: string) => (s === "active" ? "Đang hoạt động" : "Ngừng hoạt động");
@@ -41,21 +42,18 @@ const COLUMN_KEYS = COLUMNS.map((c) => c.key);
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ type?: string; q?: string; customer?: string; sort?: string }>;
+  searchParams: Promise<{ type?: string; q?: string; sort?: string }>;
 }) {
-  const { type: typeFilter = "all", q = "", customer: openId = "", sort = SORTS[0].value } = await searchParams;
+  const { type: typeFilter = "all", q = "", sort = SORTS[0].value } = await searchParams;
   const supabase = await createClient();
 
-  const [customers, orders, staffRes, debtsRes] = await Promise.all([
+  const [customers, orders, debtsRes] = await Promise.all([
     supabase.from("customers").select("*").order("created_at", { ascending: false }),
     supabase.from("orders").select("customer_id, status, total_amount, order_date"),
-    supabase.from("v_staff").select("id, email").order("email"),
     // Công nợ phải thu chưa tất toán — cùng cách tính với "Nợ cần trả hiện
     // tại" bên /san-pham/nha-cung-cap, đổi phía nhà cung cấp thành khách hàng.
     supabase.from("debts").select("customer_id, total_amount, paid_amount, status").eq("kind", "phai_thu"),
   ]);
-
-  const staff = staffRes.data ?? [];
 
   const receivableByCustomer = new Map<string, number>();
   for (const d of debtsRes.data ?? []) {
@@ -81,8 +79,6 @@ export default async function Page({
   );
   if (sort === "name_asc") rows.sort((a: any, b: any) => a.name.localeCompare(b.name, "vi"));
 
-  const levels = customerLevels(customers.data ?? []);
-
   return (
     <div className="space-y-3">
       {/* Cùng bố cục với /don-hang: dải trắng ô tìm + (mobile) nút tạo, rồi hàng Xuất / Tạo / Lọc. */}
@@ -97,7 +93,11 @@ export default async function Page({
           <div className="max-md:hidden">
             <SortSelect options={SORTS} />
           </div>
-          <CustomerFormDialog staff={staff} levels={levels} compact />
+          <Button asChild size="icon" className="size-11 shrink-0 md:hidden">
+            <Link href="/khach-hang/moi" aria-label="Tạo khách hàng">
+              <Plus className="size-5" />
+            </Link>
+          </Button>
         </div>
       </div>
 
@@ -128,7 +128,11 @@ export default async function Page({
               vntime(c.created_at),
             ])}
           />
-          <CustomerFormDialog staff={staff} levels={levels} />
+          <Button asChild className="max-md:hidden">
+            <Link href="/khach-hang/moi">
+              <Plus className="size-4" /> Tạo khách hàng
+            </Link>
+          </Button>
           <CustomerFilters type={typeFilter === "all" ? "" : typeFilter} q={q} sort={sort === SORTS[0].value ? "" : sort} />
         </div>
       </div>
@@ -149,14 +153,9 @@ export default async function Page({
         columnKeys={COLUMN_KEYS}
         headers={HEADERS}
         rowWrapper={(row, i) => (
-          <CustomerDetailDialog
-            key={rows[i].id}
-            customer={rows[i]}
-            staff={staff}
-            defaultOpen={rows[i].id === openId}
-          >
+          <RowNav key={rows[i].id} href={`/khach-hang/${rows[i].id}`}>
             {row}
-          </CustomerDetailDialog>
+          </RowNav>
         )}
         rows={rows.map((c: any) => [
           <span key="n" className="font-medium text-primary">

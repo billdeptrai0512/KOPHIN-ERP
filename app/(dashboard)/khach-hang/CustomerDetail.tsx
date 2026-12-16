@@ -2,7 +2,9 @@
 
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
-import { Lock, History, Pencil, Plus, Trash2, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { backOr } from "@/lib/back";
+import { Lock, History, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -278,51 +280,26 @@ function InfoRow({ label, children }: { label: string; children: React.ReactNode
   );
 }
 
-// Modal hồ sơ khách hàng: vừa xem (đơn hàng, công nợ, thu chi, địa chỉ) vừa
-// sửa, thay cho trang /khach-hang/[id] cũ — Pancake không có trang chi tiết
-// riêng, bấm vào dòng là mở thẳng modal này.
-export function CustomerDetailDialog({
-  customer,
-  staff,
-  defaultOpen,
-  children,
-}: {
-  customer: CustomerRecord;
-  staff: Staff[];
-  // /khach-hang/[id] chuyển hướng về ?customer=<id> để link từ Đơn hàng vẫn mở
-  // đúng hồ sơ — dòng khớp id sẽ bung sẵn modal.
-  defaultOpen?: boolean;
-  children: React.ReactNode;
-}) {
-  const [open, setOpen] = useState(!!defaultOpen);
+// Trang hồ sơ khách hàng (/khach-hang/[id]): vừa xem (đơn hàng, công nợ, thu chi,
+// địa chỉ) vừa sửa — mở thành trang riêng như chi tiết đơn hàng.
+export function CustomerProfile({ customer, staff }: { customer: CustomerRecord; staff: Staff[] }) {
+  const router = useRouter();
   const [detail, setDetail] = useState<CustomerDetail | null>(null);
   const [tab, setTab] = useState<string>("mua-hang");
   const [note, setNote] = useState("");
   const { pending, error, run } = useServerAction();
 
-  // Tải lúc mở chứ không nhận sẵn từ trang danh sách, và tải lại mỗi lần mở để
-  // không hiện dữ liệu cũ sau khi vừa sửa ở modal khác.
-  function load() {
-    setDetail(null);
-    setTab("mua-hang");
-    run(async () => setDetail(await getCustomerDetail(customer.id)));
-  }
-
-  function onOpenChange(next: boolean) {
-    if (next) load();
-    setOpen(next);
-  }
-
+  // Tải khi vào trang chứ không nhận sẵn từ server: đơn hàng + công nợ + thu chi
+  // chỉ cần khi xem hồ sơ, và luôn lấy mới sau khi vừa sửa.
   useEffect(() => {
-    if (defaultOpen) load();
-    // Chỉ chạy lúc mount, cho trường hợp modal bung sẵn theo URL.
+    run(async () => setDetail(await getCustomerDetail(customer.id)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function submit(formData: FormData) {
     run(async () => {
       await updateCustomer(formData);
-      setOpen(false);
+      backOr(router, "/khach-hang");
     });
   }
 
@@ -348,16 +325,9 @@ export function CustomerDetailDialog({
   const spent = active.reduce((s, o) => s + o.total_amount, 0);
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogTrigger asChild>{children}</DialogTrigger>
-      {/* Header cao (avatar + 2 cột thông tin) nên nút X mặc định (absolute
-          top-2 right-2) nằm chồng lên "Tạo đơn" — tự đặt X vào cuối hàng. */}
-      <DialogContent
-        showCloseButton={false}
-        className="max-h-[92vh] max-w-[min(1400px,95vw)] overflow-y-auto bg-muted gap-0 p-0 sm:max-w-[min(1400px,95vw)]"
-      >
-        <DialogHeader className="border-b bg-card px-4 py-3">
-          <DialogTitle className="flex flex-wrap items-center gap-4">
+    <div className="overflow-hidden rounded-xl border bg-muted">
+        <div className="border-b bg-card px-4 py-3">
+          <div className="flex flex-wrap items-center gap-4">
             <Avatar name={customer.name} className="size-12 text-lg" />
             <span className="flex flex-col gap-1">
               <span className="text-base">{customer.name}</span>
@@ -377,7 +347,7 @@ export function CustomerDetailDialog({
                 form="customer-form"
                 name="assigned_staff_id"
                 defaultValue={customer.assigned_staff_id ?? ""}
-                className="h-4 w-fit border-none bg-transparent p-0 text-xs font-normal"
+                className="h-5 w-fit border-none bg-transparent p-0 text-xs font-normal"
               >
                 <option value="">Chưa phân công</option>
                 {staff.map((s) => (
@@ -395,15 +365,9 @@ export function CustomerDetailDialog({
               <Button asChild size="sm">
                 <Link href={`/ban-hang?customer=${customer.id}`}>Tạo đơn</Link>
               </Button>
-              <span className="h-6 w-px bg-border" />
-              <DialogClose asChild>
-                <Button variant="ghost" size="icon-sm" aria-label="Đóng">
-                  <X />
-                </Button>
-              </DialogClose>
             </span>
-          </DialogTitle>
-        </DialogHeader>
+          </div>
+        </div>
 
         {/* px-8: thụt bằng tiêu đề trong thẻ bên dưới (p-4 của form + p-4 của Panel) */}
         <div className="flex gap-4 border-b bg-card px-8 pt-3 text-sm">
@@ -746,7 +710,6 @@ export function CustomerDetailDialog({
             </Button>
           </div>
         </form>
-      </DialogContent>
-    </Dialog>
+    </div>
   );
 }

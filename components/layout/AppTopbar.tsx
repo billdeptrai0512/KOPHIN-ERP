@@ -35,7 +35,7 @@ const SLOTTED = ["/san-pham", "/san-xuat", "/kho-hang/nhap-hang", "/kho-hang/xua
 export function AppTopbar({ userEmail, newOrders = 0 }: { userEmail?: string; newOrders?: number }) {
   const pathname = usePathname();
   // Tạo đơn: header riêng theo mẫu khách (logo | tên | đóng).
-  const creating = pathname === "/ban-hang";
+  const creating = pathname === "/ban-hang" || pathname === "/khach-hang/moi";
   const router = useRouter();
   const parent = TITLES.find(([p]) => pathname.startsWith(p));
   const title = parent?.[1] ?? "Tổng quan";
@@ -60,8 +60,8 @@ export function AppTopbar({ userEmail, newOrders = 0 }: { userEmail?: string; ne
         <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-card shadow-sm">
           <Image src="/kopos-mark.png" alt="" width={24} height={24} className="size-6 rounded-md" />
         </span>
-        <p className="flex-1 text-center text-xl font-bold">Tạo đơn hàng</p>
-        <Link href="/don-hang" aria-label="Đóng" className="flex size-10 shrink-0 items-center justify-center rounded-full border bg-card shadow-sm">
+        <p className="flex-1 text-center text-xl font-bold">{pathname === "/ban-hang" ? "Tạo đơn hàng" : "Tạo khách hàng"}</p>
+        <Link href={pathname === "/ban-hang" ? "/don-hang" : "/khach-hang"} aria-label="Đóng" className="flex size-10 shrink-0 items-center justify-center rounded-full border bg-card shadow-sm">
           <X className="size-5" />
         </Link>
       </header>

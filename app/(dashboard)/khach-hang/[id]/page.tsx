@@ -1,10 +1,14 @@
-import { redirect } from "next/navigation";
+import { notFound } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import { CustomerProfile } from "../CustomerDetail";
 
-// Hồ sơ khách giờ là modal, mở ngay tại chỗ đang đứng (giống Pancake, không có
-// trang chi tiết riêng). Trong app không còn link nào trỏ vào đây, nhưng URL
-// này từng tồn tại nên giữ lại cho link cũ / bookmark: chuyển về danh sách kèm
-// ?customer=<id> để modal bung sẵn.
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  redirect(`/khach-hang?customer=${id}`);
+  const supabase = await createClient();
+  const [customer, staff] = await Promise.all([
+    supabase.from("customers").select("*").eq("id", id).maybeSingle(),
+    supabase.from("v_staff").select("id, email").order("email"),
+  ]);
+  if (!customer.data) notFound();
+  return <CustomerProfile customer={customer.data} staff={staff.data ?? []} />;
 }

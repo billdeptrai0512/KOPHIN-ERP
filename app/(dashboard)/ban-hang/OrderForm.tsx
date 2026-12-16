@@ -39,7 +39,6 @@ import { PaymentQr } from "@/components/dashboard/PaymentQr";
 import { ShareInvoiceButton } from "@/components/dashboard/ShareInvoiceButton";
 import { Avatar } from "@/components/dashboard/Avatar";
 import { type CustomerPick } from "@/lib/customer-picks";
-import { CustomerDetailDialog } from "../khach-hang/CustomerDetailDialog";
 import { toast } from "@/lib/toast";
 import { updateCustomerContact } from "../khach-hang/actions";
 import type { CartLine, Draft, OrderProduct, StaffOption } from "./types";
@@ -664,11 +663,10 @@ function CustomerCard({
       <div className="flex items-start gap-3 border-b pb-2.5">
         <Avatar name={pick.name} />
         <div className="min-w-0 flex-1">
-          <CustomerDetailDialog customer={pick.record} staff={staff}>
-            <button type="button" className="block text-left font-medium hover:underline">
-              {pick.name}
-            </button>
-          </CustomerDetailDialog>
+          {/* Tab mới: rời trang này là mất đơn đang nhập. */}
+          <a href={`/khach-hang/${pick.id}`} target="_blank" rel="noreferrer" className="block text-left font-medium hover:underline">
+            {pick.name}
+          </a>
           {children}
         </div>
       </div>
