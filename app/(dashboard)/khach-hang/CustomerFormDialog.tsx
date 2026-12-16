@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -18,14 +19,23 @@ type Staff = { id: string; email: string | null };
 
 // Chỉ dùng để *tạo* khách. Sửa khách đã có nằm ở CustomerDetailDialog — modal
 // hồ sơ đầy đủ mở khi bấm vào dòng trong danh sách.
-export function CustomerFormDialog({ staff, levels }: { staff: Staff[]; levels: string[] }) {
+// compact: nút vuông chỉ có dấu +, đặt cạnh ô tìm trên điện thoại.
+export function CustomerFormDialog({ staff, levels, compact }: { staff: Staff[]; levels: string[]; compact?: boolean }) {
   const [open, setOpen] = useState(false);
   const submitThen = makeSubmitThen(setOpen);
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button>Tạo khách hàng</Button>
+        {compact ? (
+          <Button size="icon" aria-label="Tạo khách hàng" className="size-11 shrink-0 md:hidden">
+            <Plus className="size-5" />
+          </Button>
+        ) : (
+          <Button className="max-md:hidden">
+            <Plus className="size-4" /> Tạo khách hàng
+          </Button>
+        )}
       </DialogTrigger>
       <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto sm:max-w-lg">
         <DialogHeader>

@@ -69,10 +69,12 @@ export function MobileFilters({
 export function SheetButton({
   trigger,
   title,
+  className,
   children,
 }: {
   trigger: React.ReactNode;
   title: string;
+  className?: string;
   children: (close: () => void) => React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -82,7 +84,7 @@ export function SheetButton({
       <DialogContent
         showCloseButton={false}
         aria-describedby={undefined}
-        className="top-auto bottom-0 left-0 flex max-h-[90dvh] max-w-full translate-x-0 translate-y-0 flex-col gap-0 rounded-b-none rounded-t-2xl p-0 sm:max-w-full"
+        className={cn("top-auto bottom-0 left-0 flex max-h-[90dvh] max-w-full translate-x-0 translate-y-0 flex-col gap-0 rounded-b-none rounded-t-2xl p-0 sm:max-w-full", className)}
       >
         <div className="flex items-center justify-between border-b p-4 py-3">
           <DialogTitle className="text-lg font-semibold">{title}</DialogTitle>

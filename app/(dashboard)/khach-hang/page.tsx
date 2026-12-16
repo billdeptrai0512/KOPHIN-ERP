@@ -4,19 +4,13 @@ import { Badge } from "@/components/ui/badge";
 import { DataTable } from "@/components/dashboard/DataTable";
 import { ExportButton } from "@/components/dashboard/ExportButton";
 import { SearchBox } from "@/components/dashboard/SearchBox";
-import { FilterPills, pillHref } from "@/components/dashboard/FilterPills";
 import { SortSelect } from "@/components/dashboard/SortSelect";
 import { ColumnVisibilityMenu } from "@/components/dashboard/ColumnVisibilityMenu";
 import { buildCustomerPicks, customerLevels } from "@/lib/customer-picks";
 import { num, vnd, vndate, vntime } from "@/lib/format";
 import { CustomerFormDialog } from "./CustomerFormDialog";
 import { CustomerDetailDialog } from "./CustomerDetailDialog";
-
-const TYPES = [
-  { slug: "all", label: "Tất cả" },
-  { slug: "ban_si", label: "Bán sỉ" },
-  { slug: "ban_le", label: "Bán lẻ" },
-] as const;
+import { CustomerFilters } from "./CustomerFilters";
 
 const statusLabel = (s: string) => (s === "active" ? "Đang hoạt động" : "Ngừng hoạt động");
 
@@ -82,9 +76,6 @@ export default async function Page({
       !term || `${c.name} ${c.phone ?? ""} ${c.email ?? ""} ${c.address ?? ""}`.toLowerCase().includes(term)
   );
 
-  const counts: Record<string, number> = { all: all.length, ban_si: 0, ban_le: 0 };
-  for (const c of all) counts[c.customer_type] = (counts[c.customer_type] ?? 0) + 1;
-
   const rows = (typeFilter === "all" ? all : all.filter((c: any) => c.customer_type === typeFilter)).map(
     (c: any) => ({ ...c, agg: statsById.get(c.id)! })
   );
@@ -94,28 +85,30 @@ export default async function Page({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-3">
-          <FilterPills
-            variant="segmented"
-            pills={TYPES}
-            active={typeFilter}
-            href={(slug) => pillHref("/khach-hang", "type", slug, q ? { q } : {})}
-            count={(slug) => counts[slug] ?? 0}
-          />
+      {/* Cùng bố cục với /don-hang: dải trắng ô tìm + (mobile) nút tạo, rồi hàng Xuất / Tạo / Lọc. */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2 max-md:-mx-3 max-md:-mt-3 max-md:bg-card max-md:p-3">
+        <div className="flex flex-1 items-center gap-3 max-md:w-full max-md:gap-2 [&>form]:flex-1 md:[&>form]:max-w-md max-md:[&_input]:h-11">
           <SearchBox
             action="/khach-hang"
-            hidden={{ type: typeFilter === "all" ? "" : typeFilter }}
+            hidden={{ type: typeFilter === "all" ? "" : typeFilter, sort: sort === SORTS[0].value ? "" : sort }}
             defaultValue={q}
             placeholder="Tên / SĐT / Email / Địa chỉ"
           />
-          <SortSelect options={SORTS} />
+          <div className="max-md:hidden">
+            <SortSelect options={SORTS} />
+          </div>
+          <CustomerFormDialog staff={staff} levels={levels} compact />
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" disabled>
+      </div>
+
+      <div className="flex items-center justify-end gap-2">
+        <div className="flex gap-2 max-md:w-full max-md:[&>*]:h-10 max-md:[&>button]:flex-1 max-md:[&>button]:bg-card">
+          <Button variant="outline" disabled className="max-md:hidden">
             Nhập
           </Button>
-          <ColumnVisibilityMenu tableId="khach-hang" columns={COLUMNS.filter((c) => c.key)} />
+          <div className="max-md:hidden">
+            <ColumnVisibilityMenu tableId="khach-hang" columns={COLUMNS.filter((c) => c.key)} />
+          </div>
           <ExportButton
             filename="khach-hang"
             headers={HEADERS}
@@ -136,6 +129,7 @@ export default async function Page({
             ])}
           />
           <CustomerFormDialog staff={staff} levels={levels} />
+          <CustomerFilters type={typeFilter === "all" ? "" : typeFilter} q={q} sort={sort === SORTS[0].value ? "" : sort} />
         </div>
       </div>
 
