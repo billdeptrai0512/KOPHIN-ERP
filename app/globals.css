@@ -127,6 +127,13 @@
   }
   html {
     @apply font-sans;
+    /* Cảm giác app: chỉ cho vuốt cuộn, không phóng to (iOS bỏ qua user-scalable=no). */
+    touch-action: pan-x pan-y;
+  }
+  /* Không kéo giật cả trang khi vuốt quá mép. */
+  html,
+  body {
+    overscroll-behavior: none;
   }
 }
 
