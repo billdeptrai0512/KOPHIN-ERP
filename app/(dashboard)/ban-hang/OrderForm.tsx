@@ -346,7 +346,7 @@ function ProductPanel({
                 <MoneyInput
                   value={l.unit_price}
                   onChange={(v) => onUpdateLine(i, { unit_price: v })}
-                  className="w-32 max-md:w-36"
+                  className="w-32 max-md:min-w-0 max-md:w-auto max-md:flex-1"
                 />
                 <span className="text-sm text-muted-foreground max-md:hidden">=</span>
                 <span className="w-28 text-right text-sm font-medium max-md:hidden">{vnd(l.quantity * l.unit_price)}</span>
