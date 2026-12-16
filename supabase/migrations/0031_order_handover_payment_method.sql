@@ -3,8 +3,8 @@
 -- thêm "Hình thức thanh toán" — orders chưa có field nào cho việc này, chỉ
 -- có cash_received/bank_transfer_amount (số tiền theo từng kênh, không phải
 -- hình thức đã chọn).
-alter table orders add column handover_deadline_at date;
-alter table orders add column payment_method text;
+alter table orders add column if not exists handover_deadline_at date;
+alter table orders add column if not exists payment_method text;
 
 create or replace function create_sales_order(payload jsonb)
 returns table (id uuid, code text)

@@ -14,7 +14,7 @@ function ToastViewport({ className, ...props }: React.ComponentProps<typeof Toas
     <ToastPrimitive.Viewport
       data-slot="toast-viewport"
       className={cn(
-        "fixed top-4 right-4 z-100 flex w-full max-w-sm flex-col gap-2 outline-none",
+        "fixed inset-x-4 top-4 z-100 flex flex-col gap-2 outline-none sm:left-auto sm:w-full sm:max-w-sm",
         className
       )}
       {...props}

@@ -326,7 +326,7 @@ function ProductPanel({
           return (
             <div key={i} className="relative rounded-xl border p-2 max-md:p-3">
               <div className="flex items-center gap-2 max-md:flex-wrap max-md:justify-between max-md:gap-1.5">
-                <div className="flex flex-1 items-center gap-2 text-sm font-medium max-md:basis-full max-md:pr-8">
+                <div className="flex flex-1 items-center gap-2 text-sm font-medium max-md:mb-1.5 max-md:basis-full max-md:border-b max-md:pb-2.5 max-md:pr-8">
                   {product?.image_url && (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={product.image_url} alt="" className="size-12 shrink-0 rounded-md object-cover md:hidden" />
@@ -354,17 +354,16 @@ function ProductPanel({
                   <Trash2 className="h-4 w-4" />
                 </button>
               </div>
-              <div className="mt-2 flex items-center gap-2">
-                <span className="text-sm font-semibold text-primary md:hidden">Ghi chú:</span>
-                <Input
-                  value={l.note ?? ""}
-                  onChange={(e) => onUpdateLine(i, { note: e.target.value })}
-                  placeholder="xay thô, xay pha phin, rang đậm..."
-                  aria-label={`Ghi chú ${l.product_name}`}
-                  className="h-8 flex-1 text-sm max-md:border-0 max-md:bg-transparent max-md:px-0 max-md:shadow-none"
-                />
-                <span className="shrink-0 text-base font-bold text-orange-500 md:hidden">{vnd(l.quantity * l.unit_price)}</span>
+              <div className="mt-3 flex items-center justify-between border-t pt-2.5 md:hidden">
+                <span className="text-sm font-semibold text-primary">Ghi chú:</span>
+                <span className="text-base font-bold text-orange-500">{vnd(l.quantity * l.unit_price)}</span>
               </div>
+              <Input
+                value={l.note ?? ""}
+                onChange={(e) => onUpdateLine(i, { note: e.target.value })}
+                aria-label={`Ghi chú ${l.product_name}`}
+                className="mt-2 h-8 text-sm"
+              />
               {issue === "qty" && (
                 <p className="mt-1 text-xs text-destructive">Số lượng phải lớn hơn 0</p>
               )}

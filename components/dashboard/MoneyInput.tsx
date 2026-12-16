@@ -72,7 +72,7 @@ export function SpinnerInput({
         </div>
       )}
       {mobileStepper && (
-        <div className="absolute inset-y-0 left-0 flex w-9 flex-col divide-y overflow-hidden rounded-l-lg border border-input bg-muted md:hidden">
+        <div className="absolute inset-y-px left-px flex w-9 flex-col divide-y overflow-hidden rounded-l-[9px] border-r border-input bg-background md:hidden">
           <button
             type="button"
             aria-label="Tăng số lượng"
@@ -84,8 +84,9 @@ export function SpinnerInput({
           <button
             type="button"
             aria-label="Giảm số lượng"
-            onClick={() => onChange(Math.max(min, value - step))}
-            className="flex flex-1 items-center justify-center"
+            disabled={value <= 0}
+            onClick={() => onChange(Math.max(0, value - step))}
+            className="flex flex-1 items-center justify-center disabled:opacity-30"
           >
             <Minus className="size-3" />
           </button>

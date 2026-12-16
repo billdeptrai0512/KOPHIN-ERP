@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useState, useTransition } from "react";
+import { Fragment, useRef, useState, useTransition } from "react";
 import { Car, Check, ChevronDown, Clock, Gift, PackageCheck, ShieldCheck, Sparkles, Wallet, XCircle, Zap, type LucideIcon } from "lucide-react";
 import {
   DropdownMenu,
@@ -55,6 +55,7 @@ export function StatusSelect({
 }) {
   const [pending, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
+  const down = useRef<{ x: number; y: number } | null>(null);
   const current = options.find((o) => o.slug === value);
   const locked = disabled || pending;
 
@@ -84,8 +85,17 @@ export function StatusSelect({
           disabled={locked}
           // Radix mở menu ngay lúc chạm xuống, nên lướt tay trúng nút là bật menu. Chặn đó, mở khi
           // "click" (không bắn sau cú lướt); bàn phím vẫn đi đường của Radix.
-          onPointerDown={(e) => e.preventDefault()}
-          onClick={() => setOpen((o) => !o)}
+          onPointerDown={(e) => {
+            e.preventDefault();
+            down.current = { x: e.clientX, y: e.clientY };
+          }}
+          onClick={(e) => {
+            // Chỉ mở khi là cú chạm thật, không phải cú lướt nhả trúng nút (click bàn phím không có pointerdown nên vẫn qua).
+            const d = down.current;
+            down.current = null;
+            if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 8) return;
+            setOpen((o) => !o);
+          }}
           className={cn(
             "flex w-[150px] items-center justify-between gap-1 rounded-md py-1 pl-2 pr-1.5 text-left text-xs font-medium text-white outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
             current?.cls,
