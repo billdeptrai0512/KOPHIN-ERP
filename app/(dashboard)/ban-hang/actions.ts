@@ -11,18 +11,21 @@ import type { SaveOrderPayload } from "./types";
 //
 // Trả về {id, code} thay vì redirect thẳng sang trang chi tiết (đã xoá) — nơi
 // gọi tự quyết định báo thành công kiểu gì (toast) rồi điều hướng.
+// Lỗi trả về bằng { error } chứ không throw: bản production của Next che mất câu
+// báo lỗi của mọi thứ server action ném ra, người dùng không biết sai ở đâu.
 export async function saveOrder(payload: SaveOrderPayload) {
   const supabase = await createClient();
 
   const { data, error } = await supabase.rpc("create_sales_order", { payload }).single();
-  if (error) throw new Error(error.message);
+  if (error) return { error: error.message };
   const created = data as { id: string; code: string };
   // Ghi chú theo dòng nằm ngoài RPC (khỏi sửa hai hàm SQL lớn). Cột chưa có (chưa chạy 0039) thì bỏ qua.
   const line_notes = payload.lines.filter((l) => l.note?.trim()).map((l) => ({ product_id: l.product_id, note: l.note!.trim() }));
   const { error: noteError } = await supabase.from("orders").update({ line_notes }).eq("id", created.id);
-  if (noteError && !noteError.message.includes("line_notes")) throw new Error(noteError.message);
+  // Đơn đã tạo xong: báo lỗi ở đây sẽ khiến người dùng lưu lại và ra đơn trùng.
+  if (noteError) console.error("line_notes", created.id, noteError.message);
 
   revalidatePath("/don-hang");
   revalidatePath("/khach-hang");
-  return created;
+  return { code: created.code };
 }

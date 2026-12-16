@@ -75,6 +75,7 @@ export async function bulkUpdateOrderStatus(ids: string[], status: string) {
 // Sửa đơn (kể cả dòng hàng). Cũng chạy trong 1 transaction như lúc tạo đơn —
 // update_sales_order (0022) hoàn lại tồn của các dòng cũ rồi phân bổ FIFO lại
 // theo dòng mới, nên đơn sửa hụt tồn sẽ rollback chứ không để kho lệch.
+// Lỗi trả về bằng { error }: production che mất câu báo lỗi nếu throw (xem saveOrder).
 export async function updateOrder(orderId: string, payload: SaveOrderPayload) {
   const supabase = await createClient();
 
@@ -82,11 +83,11 @@ export async function updateOrder(orderId: string, payload: SaveOrderPayload) {
     p_order_id: orderId,
     payload,
   });
-  if (error) throw new Error(error.message);
+  if (error) return { error: error.message };
   // Ghi chú theo dòng nằm ngoài RPC (khỏi sửa hai hàm SQL lớn). Cột chưa có (chưa chạy 0039) thì bỏ qua.
   const line_notes = payload.lines.filter((l) => l.note?.trim()).map((l) => ({ product_id: l.product_id, note: l.note!.trim() }));
   const { error: noteError } = await supabase.from("orders").update({ line_notes }).eq("id", orderId);
-  if (noteError && !noteError.message.includes("line_notes")) throw new Error(noteError.message);
+  if (noteError && !noteError.message.includes("line_notes")) return { error: noteError.message };
 
   revalidatePath("/don-hang");
   revalidatePath("/khach-hang");

@@ -155,12 +155,14 @@ export function OrderForm({
     startTransition(async () => {
       try {
         if (orderId) {
-          await updateOrder(orderId, { ...draft, status });
+          const res = await updateOrder(orderId, { ...draft, status });
+          if (res?.error) return setError(res.error);
           onSaved?.();
         } else {
           // Không còn trang chi tiết để redirect sang — báo bằng toast (kiểu
           // Pancake) và về thẳng danh sách, nơi đơn vừa tạo đã nằm trên cùng.
           const created = await saveOrder({ ...draft, status });
+          if ("error" in created) return setError(created.error ?? "Có lỗi xảy ra");
           toast("Thành công", `Tạo đơn hàng thành công (${created.code})`);
           router.push("/don-hang");
         }
