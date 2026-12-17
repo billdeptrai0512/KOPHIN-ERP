@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { getStaff } from "@/lib/supabase/staff";
 import { buildStockByProduct } from "@/lib/product-picks";
 import { buildCustomerPicks } from "@/lib/customer-picks";
 import { getShippingUnits, getVat } from "@/lib/settings";
@@ -13,7 +14,7 @@ export async function getOrderFormData() {
       .eq("is_active", true)
       .order("name"),
     supabase.from("product_lots").select("product_id, quantity_remaining"),
-    supabase.from("v_staff").select("id, email").order("email"),
+    getStaff(supabase),
     // Cả bộ cột khách + status/tiền/ngày của đơn: thẻ khách trong form vừa mở
     // được modal hồ sơ vừa hiện "Tổng / Thành công / Lần mua cuối".
     supabase.from("customers").select("*").order("name"),
@@ -27,7 +28,7 @@ export async function getOrderFormData() {
 
   return {
     products: (products.data ?? []).map((p) => ({ ...p, stock: stock.get(p.id) ?? 0 })),
-    staff: staff.data ?? [],
+    staff,
     shippingUnits,
     vat,
     customers: buildCustomerPicks(customers.data ?? [], orders.data ?? []),

@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { getStaff } from "@/lib/supabase/staff";
 import { createClient } from "@/lib/supabase/server";
 import { CustomerProfile } from "../CustomerDetail";
 
@@ -7,8 +8,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const supabase = await createClient();
   const [customer, staff] = await Promise.all([
     supabase.from("customers").select("*").eq("id", id).maybeSingle(),
-    supabase.from("v_staff").select("id, email").order("email"),
+    getStaff(supabase),
   ]);
   if (!customer.data) notFound();
-  return <CustomerProfile customer={customer.data} staff={staff.data ?? []} />;
+  return <CustomerProfile customer={customer.data} staff={staff} />;
 }

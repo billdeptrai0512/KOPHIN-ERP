@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getStaff } from "@/lib/supabase/staff";
 import { FilterPills } from "@/components/dashboard/FilterPills";
 import { ViewTabs } from "@/components/layout/ViewTabs";
 import { createClient } from "@/lib/supabase/server";
@@ -68,7 +69,7 @@ export default async function Page({
     supabase.from("boms").select("product_id, qty_per_unit, materials(name, unit)"),
     supabase.from("warehouses").select("id, name").order("name"),
     supabase.from("workshops").select("id, name").order("name"),
-    supabase.from("v_staff").select("id, email").order("email"),
+    getStaff(supabase),
   ]);
 
   const variantsByProduct = groupBy(productVariants.data ?? [], (v) => v.product_id);
@@ -158,7 +159,7 @@ export default async function Page({
             bomsByProduct={bomsByProduct}
             warehouses={warehouses.data ?? []}
             workshops={workshops.data ?? []}
-            staff={staffRes.data ?? []}
+            staff={staffRes}
           />
         </div>
       </div>

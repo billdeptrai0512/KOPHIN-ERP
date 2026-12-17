@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { ViewTabs } from "@/components/layout/ViewTabs";
 import { createClient } from "@/lib/supabase/server";
 import { DataTable } from "@/components/dashboard/DataTable";
@@ -141,7 +142,7 @@ export default async function Page({
   const codeByRef = new Map<string, string>();
   await Promise.all(
     [...idsByTable].map(async ([table, ids]) => {
-      const { data } = await supabase.from(table).select("id, code").in("id", [...ids]);
+      const { data } = await (supabase as SupabaseClient).from(table).select("id, code").in("id", [...ids]);
       for (const row of data ?? []) codeByRef.set(`${table}:${row.id}`, row.code);
     })
   );

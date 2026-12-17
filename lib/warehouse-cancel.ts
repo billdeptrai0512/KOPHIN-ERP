@@ -1,4 +1,5 @@
 import type { createClient } from "@/lib/supabase/server";
+import type { TablesInsert } from "@/lib/supabase/database.types";
 
 type Db = Awaited<ReturnType<typeof createClient>>;
 
@@ -83,7 +84,7 @@ async function reverseWarehouseDoc(
       ref_id: refId,
       note,
       created_by_name: createdBy,
-    }));
+    })) as TablesInsert<"warehouse_transactions">[];
   if (!rows.length) return;
 
   const { error: txError } = await db.from("warehouse_transactions").insert(rows);

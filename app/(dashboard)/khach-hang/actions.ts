@@ -1,5 +1,6 @@
 "use server";
 
+import type { Database } from "@/lib/supabase/db";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { parseJsonArray } from "@/lib/utils";
@@ -43,7 +44,8 @@ function customerValues(formData: FormData) {
   if (formData.has("has_level_discount")) {
     values.level_discount = formData.get("level_discount") === "on";
   }
-  return values;
+  // Chỉ những trường có trong form mới có mặt; sửa thì không cần đủ cột bắt buộc.
+  return values as Database["public"]["Tables"]["customers"]["Insert"];
 }
 
 // Ô "Mã giới thiệu" nhập mã của *người giới thiệu*, không phải mã của khách
@@ -98,7 +100,7 @@ export async function updateCustomerContact(id: string, field: "phone" | "email"
 
   const supabase = await createClient();
   // .single(): RLS chặn thì update 0 dòng mà không báo lỗi — bắt ở đây.
-  const { error } = await supabase.from("customers").update({ [field]: trimmed }).eq("id", id).select("id").single();
+  const { error } = await supabase.from("customers").update(field === "phone" ? { phone: trimmed } : { email: trimmed }).eq("id", id).select("id").single();
   if (error) throw new Error(error.message);
   revalidatePath("/khach-hang");
   revalidatePath("/ban-hang");

@@ -1,6 +1,7 @@
 // Vòng đời chung của phiếu kho (nhập, xuất, kiểm — thành phẩm lẫn NPL).
 // Cố ý KHÔNG phải file "use server": setDocStatus nhận tên bảng, không được
 // trở thành action gọi thẳng từ client.
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import type { StatusOption } from "@/components/dashboard/StatusSelect";
@@ -38,7 +39,8 @@ export async function setDocStatus({
   extra?: Record<string, string | null>;
   paths: string[];
 }) {
-  const supabase = await createClient();
+  // Tên bảng truyền động nên không dùng kiểu sinh ra (bảng nào cũng có code/status).
+  const supabase: SupabaseClient = await createClient();
   const { data: doc } = await supabase.from(table).select("code, status").eq("id", id).single();
   if (!doc) throw new Error(notFound);
   if (doc.status === status) return;
