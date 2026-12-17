@@ -135,7 +135,7 @@ export function DebtFormDialog({
           </Field>
 
           <Field label={partyType === "supplier" ? "Nhà cung cấp" : "Khách hàng"}>
-            <Select name="party_id" defaultValue={debt?.supplier_id ?? debt?.customer_id ?? undefined}>
+            <Select key={partyType} name="party_id" defaultValue={(partyType === (debt?.customer_id ? "customer" : "supplier") && (debt?.supplier_id ?? debt?.customer_id)) || undefined}>
               <SelectTrigger className="w-full">
                 <SelectValue placeholder={partyType === "supplier" ? "Chọn nhà cung cấp" : "Chọn khách hàng"} />
               </SelectTrigger>

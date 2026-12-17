@@ -66,6 +66,16 @@ async function recordPaymentRaw(formData: FormData) {
     tags: parseJsonArray(formData.get("tags")),
   };
 
+  // Không cho phiếu hoàn thành đẩy tổng đã trả vượt số công nợ.
+  if (row.debt_id && row.status === "hoan_thanh") {
+    const [{ data: others }, { data: debt }] = await Promise.all([
+      supabase.from("payments").select("id, amount").eq("debt_id", row.debt_id).eq("status", "hoan_thanh"),
+      supabase.from("debts").select("total_amount").eq("id", row.debt_id).single(),
+    ]);
+    const paidElse = (others ?? []).filter((p) => p.id !== id).reduce((s, p) => s + Number(p.amount), 0);
+    if (debt && paidElse + amount > Number(debt.total_amount)) throw new Error("Số tiền vượt quá phần còn nợ của công nợ");
+  }
+
   const { error } = id
     ? await supabase.from("payments").update(row).eq("id", id)
     : await supabase.from("payments").insert({

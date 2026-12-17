@@ -18,6 +18,17 @@ async function saveStocktake(formData: FormData, finalize: boolean) {
   if (!lines.length) throw new Error("Chưa có nguyên phụ liệu nào trong phiếu kiểm");
   assertCounted(lines);
 
+  // Số hệ thống lấy lại từ kho lúc lưu, không tin số client gửi (có thể cũ hoặc bị sửa).
+  const { data: stock } = await supabase
+    .from("material_lots")
+    .select("material_id, material_variant_id, quantity_remaining")
+    .in("material_id", lines.map((l) => String(l.material_id)));
+  for (const l of lines) {
+    l.system_qty = (stock ?? [])
+      .filter((r) => r.material_id === String(l.material_id) && (r.material_variant_id ?? null) === (l.material_variant_id || null))
+      .reduce((s, r) => s + Number(r.quantity_remaining), 0);
+  }
+
   // Dòng nào vào được phiếu là đã có số đếm (mặc định 0 lúc thêm ở modal), nên
   // không còn khái niệm "đếm dở" như trước — phiếu chốt là chốt cho đúng những
   // NPL người dùng đã chọn đưa vào.

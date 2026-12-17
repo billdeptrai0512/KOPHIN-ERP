@@ -19,6 +19,15 @@ async function saveStocktake(formData: FormData, finalize: boolean) {
   if (!lines.length) throw new Error("Chưa có sản phẩm nào trong phiếu kiểm");
   assertCounted(lines);
 
+  // Số hệ thống lấy lại từ kho lúc lưu, không tin số client gửi (có thể cũ hoặc bị sửa).
+  const { data: stock } = await supabase
+    .from("product_lots")
+    .select("product_id, quantity_remaining")
+    .in("product_id", lines.map((l) => String(l.product_id)));
+  for (const l of lines) {
+    l.system_qty = (stock ?? []).filter((r) => r.product_id === String(l.product_id)).reduce((s, r) => s + Number(r.quantity_remaining), 0);
+  }
+
   // Dòng nào vào được phiếu là đã có số đếm (mặc định 0 lúc thêm ở modal), nên
   // không còn khái niệm "đếm dở". ponytail: vì thế 'draft' ("Đang tạo phiếu")
   // mất writer — tab vẫn đếm được, đúng quy ước "tab lọc dùng trước".

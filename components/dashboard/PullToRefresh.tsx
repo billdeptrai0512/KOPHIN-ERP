@@ -21,7 +21,8 @@ export function PullToRefresh() {
     const set = (n: number) => setPull((pullRef.current = n));
     const start = (e: TouchEvent) => {
       // Đang gõ hoặc đã cuộn xuống thì không phải cú kéo làm mới.
-      startY = main.scrollTop === 0 && e.touches.length === 1 ? e.touches[0].clientY : null;
+      const inField = (e.target as Element).closest?.("input,textarea,select,[role=dialog]");
+      startY = main.scrollTop === 0 && e.touches.length === 1 && !inField ? e.touches[0].clientY : null;
     };
     const move = (e: TouchEvent) => {
       if (startY == null) return;

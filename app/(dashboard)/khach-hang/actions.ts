@@ -260,7 +260,8 @@ export async function getCustomerDetail(id: string): Promise<CustomerDetail> {
   // Cộng thẳng các dòng đang hiện trong bảng Công nợ bên trên (trừ phiếu đã
   // huỷ) — tổng phải luôn khớp với chính bảng đó, không tính riêng theo một
   // nguồn khác (đơn hàng đã xác nhận) rồi lệch đi như trước.
-  const activeDebts = (debtRes.data ?? []).filter((d) => d.status !== "da_huy");
+  // Chỉ công nợ phải thu mới là khách còn nợ mình; phải trả là mình nợ khách.
+  const activeDebts = (debtRes.data ?? []).filter((d) => d.status !== "da_huy" && d.kind === "phai_thu");
   const ordered = activeDebts.reduce((s: number, d: any) => s + Number(d.total_amount), 0);
   const paid = activeDebts.reduce((s: number, d: any) => s + Number(d.paid_amount), 0);
 
