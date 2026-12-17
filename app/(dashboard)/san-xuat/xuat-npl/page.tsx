@@ -1,6 +1,5 @@
-import Link from "next/link";
+import { FilterPills } from "@/components/dashboard/FilterPills";
 import { createClient } from "@/lib/supabase/server";
-import { cn } from "@/lib/utils";
 import { DataTable } from "@/components/dashboard/DataTable";
 import { Badge } from "@/components/ui/badge";
 import { num, vnd, vntime } from "@/lib/format";
@@ -134,21 +133,12 @@ export default async function Page({
         <IssueFormDialog suppliers={suppliers.data ?? []} warehouses={warehouses.data ?? []} pickItems={pickItems} />
       </div>
 
-      <div className="flex gap-1 overflow-x-auto whitespace-nowrap">
-        {TABS.map((t) => (
-          <Link
-            key={t.key}
-            href={t.key ? `/san-xuat/xuat-npl?status=${t.key}` : "/san-xuat/xuat-npl"}
-            className={cn(
-              "flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
-              status === t.key ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            {t.label}
-            <span className="rounded bg-muted-foreground/15 px-1.5 text-xs">{counts[t.key] ?? 0}</span>
-          </Link>
-        ))}
-      </div>
+      <FilterPills
+        pills={TABS.map((t) => ({ slug: t.key, label: t.label }))}
+        active={status}
+        href={(s) => s ? `/san-xuat/xuat-npl?status=${s}` : "/san-xuat/xuat-npl"}
+        count={(s) => counts[s] ?? 0}
+      />
 
       <DataTable
         headers={ISSUE_HEADERS}
