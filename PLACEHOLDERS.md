@@ -16,7 +16,6 @@ Trong code, chỗ nào cố ý làm gọn / để trống đều có comment m�
 
 | Ô | Vì sao trống | Cần gì để bật |
 | --- | --- | --- |
-| Phiếu thu/chi **quảng cáo** (segmented) | Luồng riêng của Pancake, gắn tài khoản ads | Module Quảng cáo có dữ liệu thật |
 | Loại thu/chi | Chưa có bảng phân loại thu chi | Bảng danh mục + cột trên `payments` |
 | Kho hàng | Mỗi loại 1 kho cố định (xem README) | Bảng `warehouses` thật |
 | Thời gian phân bổ | Chưa có kế toán phân bổ chi phí theo kỳ | Cột `allocated_from/to` + báo cáo theo kỳ |

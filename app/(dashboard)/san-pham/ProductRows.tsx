@@ -74,7 +74,7 @@ export function ProductRows({
   rows: ProductListRow[];
   suppliers: { id: string; name: string }[];
   categories: string[];
-  materials: string[];
+  materials: { id: string; name: string; unit: string }[];
 }) {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
 

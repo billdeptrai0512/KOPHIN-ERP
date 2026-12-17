@@ -11,7 +11,7 @@ import { MobileFilters } from "./MobileFilters";
 import { ExportButton } from "@/components/dashboard/ExportButton";
 import { UtilityIcons } from "@/components/dashboard/UtilityIcons";
 import { SearchBox } from "@/components/dashboard/SearchBox";
-import { ALL_ORDER_STATUSES, ORDER_STATUSES, ORDER_STATUS_BG } from "@/lib/orderStatus";
+import { ALL_ORDER_STATUSES, ORDER_STATUSES, ORDER_STATUS_BG, isBackward } from "@/lib/orderStatus";
 import { orderProductLines } from "@/lib/order-lines";
 import { FilterPills, pillHref } from "@/components/dashboard/FilterPills";
 import { BulkSelect, BulkBar, BulkCheckAll, BulkCheckbox } from "@/components/dashboard/BulkSelect";
@@ -23,6 +23,7 @@ import { countByStatus } from "@/lib/utils";
 import { AutoSubmitForm } from "@/components/dashboard/AutoSubmitForm";
 import { isoDay } from "@/lib/stats";
 import { getShippingUnits } from "@/lib/settings";
+import { PullToRefresh } from "@/components/dashboard/PullToRefresh";
 
 
 const PAYMENT_METHOD_LABEL: Record<string, string> = {
@@ -105,7 +106,6 @@ export default async function Page({
       )
       .order("created_at", { ascending: false }),
     supabase.from("customers").select("*").order("name"),
-    // Bảng từ migration 0038 — chưa chạy thì lỗi, coi như danh mục rỗng.
     supabase.from("order_tags").select("name, color").order("created_at"),
     getShippingUnits(),
   ]);
@@ -168,6 +168,7 @@ export default async function Page({
 
   return (
     <div className="space-y-3">
+      <PullToRefresh />
       {/* Mobile: dải trắng tràn mép + divider dưới, như hàng kỳ ở Tổng quan (MobileStats). */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2 max-md:-mx-3 max-md:-mt-3 max-md:bg-card max-md:p-3">
         {/* Mobile: ô tìm + nút Tạo đơn vuông 44px; sắp xếp và ngày nằm trên header. */}
@@ -295,7 +296,7 @@ export default async function Page({
               <Link key="c" href={`/don-hang/${o.id}`} className="font-medium text-primary">
                 <span className="max-md:hidden">{o.code}</span>
                 {/* Thẻ mobile chỉ hiện số cuối — sequence chung nên vẫn duy nhất. */}
-                <span className="md:hidden">#{o.code.split("-").pop()}</span>
+                <span className="md:hidden">#{o.code.replace(/^DH-?/, "")}</span>
               </Link>,
               <span key="inv">{o.note_invoice || "—"}</span>,
               <span key="ca" className="flex items-center gap-1.5">
@@ -336,7 +337,7 @@ export default async function Page({
               <StatusSelect
                 key="s"
                 value={o.status}
-                options={ORDER_STATUS_OPTIONS}
+                options={ORDER_STATUS_OPTIONS.map((x) => ({ ...x, hidden: x.hidden || isBackward(o.status, x.slug) }))}
                 action={setOrderStatus.bind(null, o.id)}
                 disabled={o.status === "cancelled"}
               />,

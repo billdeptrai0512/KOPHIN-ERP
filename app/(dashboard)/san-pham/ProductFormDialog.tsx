@@ -1,15 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, Search, X } from "lucide-react";
+import { ImageField } from "@/components/dashboard/ImageField";
+import { Plus, Search, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { MoneyInput } from "@/components/dashboard/MoneyInput";
 import { Textarea } from "@/components/ui/textarea";
-import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { TagInput } from "@/components/ui/tag-input";
-import { Thumb } from "@/components/dashboard/Thumb";
 import {
   Dialog,
   DialogClose,
@@ -75,6 +74,7 @@ export type ProductEdit = {
   low_stock_alert: boolean;
   low_stock_threshold: number;
   units: UnitRow[];
+  bom: { material_id: string; qty_per_unit: string }[];
   variants: ProductVariantEdit[];
 };
 
@@ -170,13 +170,14 @@ export function ProductFormDialog({
 }: {
   suppliers: Supplier[];
   categories?: string[];
-  materials?: string[];
+  materials?: { id: string; name: string; unit: string }[];
   product?: ProductEdit;
   trigger?: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState(product?.code ?? "");
   const [units, setUnits] = useState<UnitRow[]>(product?.units ?? []);
+  const [bom, setBom] = useState(product?.bom ?? []);
   const [attributes, setAttributes] = useState<AttributeRow[]>(
     product ? attributesFromVariants(product.variants) : []
   );
@@ -242,6 +243,7 @@ export function ProductFormDialog({
         >
           {product && <input type="hidden" name="id" value={product.id} />}
           <input type="hidden" name="units" value={JSON.stringify(units)} />
+          <input type="hidden" name="bom" value={JSON.stringify(bom.filter((b) => b.material_id && Number(b.qty_per_unit) > 0))} />
           <input type="hidden" name="variants" value={JSON.stringify(variantRows)} />
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -295,14 +297,6 @@ export function ProductFormDialog({
                   <option key={c} value={c} />
                 ))}
               </datalist>
-              <Field label="Chất liệu">
-                <Input name="material" placeholder="Chất liệu sản phẩm" defaultValue={product?.material} list="product-materials" />
-              </Field>
-              <datalist id="product-materials">
-                {materials.map((m) => (
-                  <option key={m} value={m} />
-                ))}
-              </datalist>
               <Field label="Thẻ">
                 <TagInput name="tags" placeholder="Thêm thẻ..." defaultValue={product?.tags} />
               </Field>
@@ -329,11 +323,8 @@ export function ProductFormDialog({
                 <Input name="purchase_link" placeholder="Enter để thêm link sản phẩm" defaultValue={product?.purchase_link} />
               </Field>
               <div className="grid grid-cols-2 gap-3">
-                <Field label="Hình ảnh (URL)">
-                  <div className="flex items-center gap-2">
-                    <Thumb src={product?.image_url} alt={product?.name} />
-                    <Input name="image_url" placeholder="https://..." defaultValue={product?.image_url} />
-                  </div>
+                <Field label="Hình ảnh">
+                  <ImageField name="image_url" defaultValue={product?.image_url} />
                 </Field>
                 <Field label="Video (URL)">
                   <Input name="video_url" placeholder="https://..." defaultValue={product?.video_url} />
@@ -427,6 +418,46 @@ export function ProductFormDialog({
 
           <div className="space-y-3 rounded-xl border bg-card p-4">
             <div className="flex items-center justify-between">
+              <h4 className="text-sm font-semibold">Định mức nguyên phụ liệu (cho 1 {product?.unit || "đơn vị"})</h4>
+              <Button type="button" variant="outline" size="sm" onClick={() => setBom([...bom, { material_id: "", qty_per_unit: "" }])}>
+                + Thêm NPL
+              </Button>
+            </div>
+            {bom.length === 0 && <p className="text-sm text-muted-foreground">Chưa có định mức. Thêm NPL cấu thành sản phẩm.</p>}
+            {bom.map((b, i) => (
+              <div key={i} className="flex items-center gap-2">
+                <select
+                  value={b.material_id}
+                  onChange={(e) => setBom(bom.map((r, j) => (j === i ? { ...r, material_id: e.target.value } : r)))}
+                  className="h-9 min-w-0 flex-1 rounded-md border bg-card px-2 text-sm"
+                  aria-label="Nguyên phụ liệu"
+                >
+                  <option value="">Chọn NPL</option>
+                  {materials.map((m) => (
+                    <option key={m.id} value={m.id} disabled={bom.some((r, j) => j !== i && r.material_id === m.id)}>
+                      {m.name} ({m.unit})
+                    </option>
+                  ))}
+                </select>
+                <Input
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={b.qty_per_unit}
+                  onChange={(e) => setBom(bom.map((r, j) => (j === i ? { ...r, qty_per_unit: e.target.value } : r)))}
+                  placeholder="Số lượng"
+                  className="w-28"
+                  aria-label="Số lượng NPL"
+                />
+                <Button type="button" variant="ghost" size="icon" aria-label="Xoá dòng" onClick={() => setBom(bom.filter((_, j) => j !== i))}>
+                  <Trash2 className="size-4" />
+                </Button>
+              </div>
+            ))}
+          </div>
+
+          <div className="space-y-3 rounded-xl border bg-card p-4">
+            <div className="flex items-center justify-between">
               <h4 className="text-sm font-semibold">Thuộc tính sản phẩm</h4>
               <Button
                 type="button"
@@ -497,15 +528,7 @@ export function ProductFormDialog({
                   {variantRows.map((v) => (
                     <tr key={v.code} className="border-b last:border-0">
                       <td className="px-3 py-2">
-                        <div className="flex items-center gap-2">
-                          <Thumb src={v.image_url} />
-                          <Input
-                            className="h-8 w-36"
-                            placeholder="URL ảnh"
-                            value={v.image_url}
-                            onChange={(e) => updateVariant(v.code, { image_url: e.target.value })}
-                          />
-                        </div>
+                        <ImageField className="h-8 w-28" value={v.image_url} onChange={(url) => updateVariant(v.code, { image_url: url })} />
                       </td>
                       <td className="whitespace-nowrap px-3 py-2 font-medium text-primary">{v.code}</td>
                       <td className="px-3 py-2">

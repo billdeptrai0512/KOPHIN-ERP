@@ -48,6 +48,19 @@ export async function saveShopSettings(form: FormData) {
   redirect("/cau-hinh?saved=shop");
 }
 
+// Thuế GTGT (cột từ 0042): tỷ lệ % và có tính trên phí vận chuyển hay không.
+export async function saveVatSettings(form: FormData) {
+  const rate = Number(form.get("vat_rate"));
+  if (!(rate >= 0 && rate <= 100)) throw new Error("Thuế suất phải từ 0 đến 100");
+  const { error } = await (await createClient())
+    .from("app_settings")
+    .update({ vat_rate: rate, vat_on_shipping: form.get("vat_on_shipping") === "on" })
+    .eq("id", 1);
+  if (error) throw new Error(error.message);
+  revalidatePath("/cau-hinh");
+  redirect("/cau-hinh?saved=vat");
+}
+
 // Kho hàng: thêm / đổi tên. ponytail: chưa cho xoá — phiếu nhập/xuất và lệnh
 // sản xuất trỏ tới kho (khoá ngoại); cần thì làm "ngừng dùng" thay vì xoá.
 export async function saveWarehouse(form: FormData) {

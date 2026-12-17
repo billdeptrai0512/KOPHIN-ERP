@@ -163,7 +163,7 @@ async function Overview() {
       </section>
 
       <div className="grid gap-4 max-md:contents lg:grid-cols-2">
-        <div className="max-md:order-4">
+        <div className="max-md:order-4 [&>*]:h-full">
           <Suspense fallback={<div className="h-40 animate-pulse rounded-xl bg-muted" />}>
             <Forecast />
           </Suspense>

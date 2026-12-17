@@ -23,7 +23,7 @@ export function Panel({
   const header = divider === "header";
 
   return (
-    <section className={cn("rounded-xl border bg-card", header ? "" : "p-4", className)}>
+    <section className={cn("h-full rounded-xl border bg-card", header ? "" : "p-4", className)}>
       <div
         className={cn(
           "flex items-center justify-between",

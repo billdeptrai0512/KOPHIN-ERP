@@ -111,7 +111,10 @@ export function DebtFormDialog({
                   name="party_type"
                   value="supplier"
                   checked={partyType === "supplier"}
-                  onChange={() => setPartyType("supplier")}
+                  onChange={() => {
+                    setPartyType("supplier");
+                    if (!debt) setKind("phai_tra");
+                  }}
                 />
                 Nhà cung cấp
               </label>
@@ -121,7 +124,10 @@ export function DebtFormDialog({
                   name="party_type"
                   value="customer"
                   checked={partyType === "customer"}
-                  onChange={() => setPartyType("customer")}
+                  onChange={() => {
+                    setPartyType("customer");
+                    if (!debt) setKind("phai_thu");
+                  }}
                 />
                 Khách hàng
               </label>

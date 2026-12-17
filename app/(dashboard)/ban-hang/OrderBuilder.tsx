@@ -5,6 +5,7 @@ import { Plus, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { emptyDraft, type Draft, type OrderProduct, type StaffOption } from "./types";
 import { OrderForm } from "./OrderForm";
+import type { Vat } from "@/lib/settings";
 import type { CustomerPick } from "@/lib/customer-picks";
 
 export function OrderBuilder({
@@ -14,11 +15,13 @@ export function OrderBuilder({
   currentUserId,
   initialCustomer,
   shippingUnits,
+  vat,
 }: {
   products: OrderProduct[];
   staff: StaffOption[];
   customers: CustomerPick[];
   shippingUnits: string[];
+  vat: Vat;
   currentUserId: string;
   // Chỉ điền cho tab đơn đầu tiên — tab mở thêm sau đó vẫn là đơn trắng.
   initialCustomer?: CustomerPick;
@@ -86,6 +89,7 @@ export function OrderBuilder({
         staff={staff}
         customers={customers}
         shippingUnits={shippingUnits}
+        vat={vat}
       />
     </div>
   );

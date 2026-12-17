@@ -33,7 +33,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         </Link>
         <h2 className="text-lg font-semibold">{order.code}</h2>
         <StatusBadge status={order.status} />
-        <CopyTrackLink token={order.track_token} />
+        <CopyTrackLink token={order.track_token} code={order.code} />
       </div>
       <OrderDetail
         // Đơn đổi (lưu, đổi trạng thái) thì dựng lại draft.

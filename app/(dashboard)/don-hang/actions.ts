@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { ORDER_STATUSES } from "@/lib/orderStatus";
+import { ORDER_STATUSES, isBackward, isLocked } from "@/lib/orderStatus";
 import type { SaveOrderPayload } from "../ban-hang/types";
 
 // Restocks every lot the order consumed and flips status to 'cancelled' — see cancel_order in
@@ -35,6 +35,7 @@ export async function updateOrderStatus(orderId: string, status: string) {
   if (order.status === "cancelled") {
     throw new Error("Đơn hàng đã huỷ, không thể đổi trạng thái");
   }
+  if (isBackward(order.status, status)) throw new Error("Đơn đã gửi hàng, không thể lùi về trạng thái trước");
 
   const { error } = await supabase.from("orders").update({ status }).eq("id", orderId);
   if (error) throw new Error(error.message);
@@ -62,11 +63,11 @@ export async function bulkUpdateOrderStatus(ids: string[], status: string) {
     throw new Error("Trạng thái không hợp lệ");
   }
   const supabase = await createClient();
-  const { error } = await supabase
-    .from("orders")
-    .update({ status })
-    .in("id", ids)
-    .neq("status", "cancelled");
+  // Bỏ qua đơn đã huỷ và đơn đã khoá mà trạng thái mới là lùi.
+  const { data: cur } = await supabase.from("orders").select("id, status").in("id", ids);
+  const ok = (cur ?? []).filter((o) => o.status !== "cancelled" && !isBackward(o.status, status)).map((o) => o.id);
+  if (!ok.length) return;
+  const { error } = await supabase.from("orders").update({ status }).in("id", ok);
   if (error) throw new Error(error.message);
 
   revalidatePath("/don-hang");
@@ -79,15 +80,36 @@ export async function bulkUpdateOrderStatus(ids: string[], status: string) {
 export async function updateOrder(orderId: string, payload: SaveOrderPayload) {
   const supabase = await createClient();
 
+  // Đã gửi hàng/nhận/thu tiền: không lùi trạng thái, không đổi sản phẩm (thanh toán vẫn sửa được).
+  const { data: cur } = await supabase
+    .from("orders")
+    .select("status, order_items(quantity, product_lots(product_id))")
+    .eq("id", orderId)
+    .single();
+  if (cur && isLocked(cur.status)) {
+    if (isBackward(cur.status, payload.status)) return { error: "Đơn đã gửi hàng, không thể lùi về trạng thái trước" };
+    // So tổng số lượng theo sản phẩm (đơn giá không sửa được khi khoá).
+    const qty = (rows: { product_id: string; quantity: number }[]) => {
+      const m = new Map<string, number>();
+      for (const r of rows) m.set(r.product_id, (m.get(r.product_id) ?? 0) + Number(r.quantity));
+      return JSON.stringify([...m].sort());
+    };
+    const old = ((cur.order_items ?? []) as unknown as { quantity: number; product_lots: { product_id: string } | null }[]).map((i) => ({
+      product_id: i.product_lots?.product_id ?? "",
+      quantity: i.quantity,
+    }));
+    if (qty(old) !== qty(payload.lines)) return { error: "Đơn đã gửi hàng, không thể sửa sản phẩm" };
+  }
+
   const { error } = await supabase.rpc("update_sales_order", {
     p_order_id: orderId,
     payload,
   });
   if (error) return { error: error.message };
-  // Ghi chú theo dòng nằm ngoài RPC (khỏi sửa hai hàm SQL lớn). Cột chưa có (chưa chạy 0039) thì bỏ qua.
+  // Ghi chú theo dòng nằm ngoài RPC (khỏi sửa hai hàm SQL lớn).
   const line_notes = payload.lines.filter((l) => l.note?.trim()).map((l) => ({ product_id: l.product_id, note: l.note!.trim() }));
   const { error: noteError } = await supabase.from("orders").update({ line_notes }).eq("id", orderId);
-  if (noteError && !noteError.message.includes("line_notes")) return { error: noteError.message };
+  if (noteError) return { error: noteError.message };
 
   revalidatePath("/don-hang");
   revalidatePath("/khach-hang");

@@ -63,7 +63,7 @@ export function RowLink({
           <DialogHeader>
             <DialogTitle>{code}</DialogTitle>
           </DialogHeader>
-          <button type="button" onClick={() => copyTrackLink(token).then(() => setOpen(false))} className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm hover:bg-muted">
+          <button type="button" onClick={() => copyTrackLink(token, code).then(() => setOpen(false))} className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm hover:bg-muted">
             <Link2 className="size-4" /> Sao chép link theo dõi
           </button>
           <a href={`/in/${id}`} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm hover:bg-muted">

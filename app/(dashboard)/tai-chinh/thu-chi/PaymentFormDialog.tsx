@@ -93,15 +93,6 @@ export function PaymentFormDialog({
               </Field>
             </div>
 
-            {/* Phiếu quảng cáo là luồng riêng của Pancake (gắn tài khoản ads) —
-                để đúng chỗ, chưa nối được gì. */}
-            <div className="flex w-fit gap-1 rounded-lg bg-background p-1 text-sm">
-              <span className="rounded-md bg-card px-3 py-1 font-medium shadow-sm">
-                Phiếu {direction} mặc định
-              </span>
-              <span className="px-3 py-1 text-muted-foreground/50">Phiếu {direction} quảng cáo</span>
-            </div>
-
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Thẻ:">
                 <TagInput name="tags" defaultValue={payment?.tags ?? []} placeholder="Nhập thẻ rồi Enter" />

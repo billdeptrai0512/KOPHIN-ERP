@@ -76,7 +76,7 @@ export default async function Page({
   const { view = "list", q = "" } = await searchParams;
   const supabase = await createClient();
 
-  const [products, suppliers, variants, units, lots, receiptLines, awaitingItems, issueLines] = await Promise.all([
+  const [products, suppliers, variants, units, lots, receiptLines, awaitingItems, issueLines, materials, boms] = await Promise.all([
     supabase.from("products").select("*").order("code"),
     supabase.from("suppliers").select("id, name").order("name"),
     supabase.from("product_variants").select("*").order("code"),
@@ -95,6 +95,8 @@ export default async function Page({
       .from("product_issue_lines")
       .select("product_id, quantity, product_issues!inner(status)")
       .eq("product_issues.status", "draft"),
+    supabase.from("materials").select("id, name, unit").order("name"),
+    supabase.from("boms").select("product_id, material_id, qty_per_unit"),
   ]);
 
   const allProducts = (products.data ?? []) as any[];
@@ -105,13 +107,10 @@ export default async function Page({
     : allProducts;
 
   const categorySet = new Set<string>();
-  const materialSet = new Set<string>();
   for (const p of allProducts) {
     if (p.category) categorySet.add(p.category);
-    if (p.material) materialSet.add(p.material);
   }
   const categories = [...categorySet];
-  const materialKinds = [...materialSet];
 
   const variantsByProduct = new Map<string, any[]>();
   for (const v of variantRows) {
@@ -248,6 +247,9 @@ export default async function Page({
         low_stock_alert: p.low_stock_alert ?? false,
         low_stock_threshold: Number(p.low_stock_threshold ?? 0),
         units: unitsByProduct.get(p.id) ?? [],
+        bom: (boms.data ?? [])
+          .filter((b) => b.product_id === p.id)
+          .map((b) => ({ material_id: b.material_id, qty_per_unit: String(b.qty_per_unit) })),
         variants: productVariants.map((v) => ({
           id: v.id,
           code: v.code,
@@ -334,7 +336,7 @@ export default async function Page({
     { remaining: 0, sellableMoney: 0, remainingMoney: 0 }
   );
 
-  const formProps = { suppliers: suppliers.data ?? [], categories, materials: materialKinds };
+  const formProps = { suppliers: suppliers.data ?? [], categories, materials: materials.data ?? [] };
   const listIds = listRows.map((r) => r.id);
   return (
     <div className="space-y-3 max-md:flex max-md:flex-col max-md:gap-3 max-md:space-y-0">

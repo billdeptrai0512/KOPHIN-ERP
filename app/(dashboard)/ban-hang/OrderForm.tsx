@@ -31,8 +31,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import type { Vat } from "@/lib/settings";
 import { vnd, vndate } from "@/lib/format";
-import { ORDER_STATUSES } from "@/lib/orderStatus";
+import { ORDER_STATUSES, isBackward, isLocked } from "@/lib/orderStatus";
 import { Row } from "@/components/dashboard/Row";
 import { Panel } from "@/components/dashboard/Panel";
 import { PaymentQr } from "@/components/dashboard/PaymentQr";
@@ -64,6 +65,7 @@ export function OrderForm({
   staff,
   customers,
   shippingUnits,
+  vat,
   orderId,
   currentStatus,
   onSaved,
@@ -74,6 +76,7 @@ export function OrderForm({
   staff: StaffOption[];
   customers: CustomerPick[];
   shippingUnits: string[];
+  vat: Vat;
   // Có orderId = đang sửa đơn cũ (/don-hang/[id]) chứ không phải tạo
   // đơn mới ở trang /ban-hang: lưu bằng updateOrder, footer dính đáy <main>
   // thay vì fixed, và nút lưu chính giữ nguyên trạng thái hiện tại.
@@ -90,7 +93,9 @@ export function OrderForm({
   const patch = (p: Partial<Draft>) => onChange({ ...draft, ...p });
 
   const subtotal = draft.lines.reduce((s, l) => s + l.quantity * l.unit_price, 0);
-  const taxAmount = draft.applyTax ? subtotal * 0.08 : 0;
+  // Thuế tính trên tiền sau giảm giá (+ phí vận chuyển nếu cấu hình), làm tròn đồng.
+  const taxBase = Math.max(0, subtotal - draft.discountAmount + (vat.onShipping ? draft.shippingFee : 0));
+  const taxAmount = draft.applyTax ? Math.round((taxBase * vat.rate) / 100) : 0;
   const totalDue = Math.max(
     0,
     subtotal - draft.discountAmount + draft.shippingFee + draft.surcharge + taxAmount
@@ -163,13 +168,13 @@ export function OrderForm({
     startTransition(async () => {
       try {
         if (orderId) {
-          const res = await updateOrder(orderId, { ...draft, status });
+          const res = await updateOrder(orderId, { ...draft, status, taxAmount });
           if (res?.error) return setError(res.error);
           onSaved?.();
         } else {
           // Không còn trang chi tiết để redirect sang — báo bằng toast (kiểu
           // Pancake) và về thẳng danh sách, nơi đơn vừa tạo đã nằm trên cùng.
-          const created = await saveOrder({ ...draft, status });
+          const created = await saveOrder({ ...draft, status, taxAmount });
           if ("error" in created) return setError(created.error ?? "Có lỗi xảy ra");
           toast("Thành công", `Tạo đơn hàng thành công (${created.code})`);
           router.push("/don-hang");
@@ -210,26 +215,26 @@ export function OrderForm({
           → Ghi chú. Các div bọc thành `contents` để order-* xếp lại được; từ lg
           vẫn là 2 cột như cũ. */}
       <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[2fr_1fr]">
-        <div className="max-lg:contents lg:space-y-4">
+        <div className="max-lg:contents lg:flex lg:flex-col lg:gap-4">
           <div className={cn("max-lg:order-4", at(1))}>
-            <ProductPanel products={products} lines={draft.lines} onAdd={addProduct} onUpdateLine={updateLine} onRemoveLine={removeLine} />
+            <ProductPanel locked={isLocked(currentStatus ?? "")} products={products} lines={draft.lines} onAdd={addProduct} onUpdateLine={updateLine} onRemoveLine={removeLine} />
           </div>
-          <div className="max-lg:contents lg:grid lg:grid-cols-2 lg:gap-4">
+          <div className="max-lg:contents lg:grid lg:flex-1 lg:grid-cols-2 lg:gap-4">
             <div className={cn("max-lg:order-5", at(2))}>
-              <OrderValuePanel draft={draft} patch={patch} subtotal={subtotal} taxAmount={taxAmount} totalDue={totalDue} />
+              <OrderValuePanel draft={draft} patch={patch} subtotal={subtotal} taxAmount={taxAmount} vatRate={vat.rate} totalDue={totalDue} />
             </div>
-            <div className="max-lg:contents lg:space-y-4">
+            <div className="max-lg:contents lg:flex lg:flex-col lg:gap-4">
               <div className={cn("max-lg:order-6", at(2))}>
                 <PaymentPanel draft={draft} patch={patch} remaining={remaining} totalDue={totalDue} />
               </div>
-              <div className={cn("max-lg:order-8", at(3))}>
+              <div className={cn("max-lg:order-8 lg:flex-1", at(3))}>
                 <NotePanel draft={draft} patch={patch} />
               </div>
             </div>
           </div>
         </div>
 
-        <div className="max-lg:contents lg:space-y-4">
+        <div className="max-lg:contents lg:flex lg:flex-col lg:gap-4">
           <div className={cn("max-lg:order-1", at(0))}>
             <InfoPanel draft={draft} patch={patch} staff={staff} />
           </div>
@@ -239,7 +244,7 @@ export function OrderForm({
           <div className={cn("max-lg:order-3", at(0))}>
             <ReceivingPanel draft={draft} patch={patch} customers={customers} />
           </div>
-          <div className={cn("max-lg:order-7", at(3))}>
+          <div className={cn("max-lg:order-7 lg:flex-1", at(3))}>
             <ShippingPanel draft={draft} patch={patch} units={shippingUnits} />
           </div>
         </div>
@@ -266,12 +271,14 @@ export function OrderForm({
 
 
 function ProductPanel({
+  locked,
   products,
   lines,
   onAdd,
   onUpdateLine,
   onRemoveLine,
 }: {
+  locked?: boolean;
   products: OrderProduct[];
   lines: Draft["lines"];
   onAdd: (p: OrderProduct) => void;
@@ -291,7 +298,8 @@ function ProductPanel({
 
   return (
     <Panel title="Sản phẩm">
-      <div className="relative">
+      {locked && <p className="mb-2 text-xs text-muted-foreground">Đơn đã gửi hàng — không sửa sản phẩm nữa.</p>}
+      <div className={cn("relative", locked && "hidden")}>
         <Input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -333,7 +341,7 @@ function ProductPanel({
           const product = byId.get(l.product_id);
           const issue = lineIssue(l, product);
           return (
-            <div key={i} className="relative rounded-xl border p-2 max-md:p-3">
+            <div key={i} className={cn("relative rounded-xl border p-2 max-md:p-3", locked && "pointer-events-none opacity-70")}>
               <div className="flex items-center gap-2 max-md:flex-wrap max-md:justify-between max-md:gap-1.5">
                 <div className="flex flex-1 items-center gap-2 text-sm font-medium max-md:mb-1.5 max-md:basis-full max-md:border-b max-md:pb-2.5 max-md:pr-8">
                   {product?.image_url && (
@@ -371,6 +379,7 @@ function ProductPanel({
                 value={l.note ?? ""}
                 onChange={(e) => onUpdateLine(i, { note: e.target.value })}
                 aria-label={`Ghi chú ${l.product_name}`}
+                placeholder="Ghi chú: xay thô, rang đậm..."
                 className="mt-2 h-8 text-sm"
               />
               {issue === "qty" && (
@@ -400,12 +409,14 @@ function OrderValuePanel({
   patch,
   subtotal,
   taxAmount,
+  vatRate,
   totalDue,
 }: {
   draft: Draft;
   patch: (p: Partial<Draft>) => void;
   subtotal: number;
   taxAmount: number;
+  vatRate: number;
   totalDue: number;
 }) {
   // Free shipping and a manual shipping fee are mutually exclusive: setting one clears the other.
@@ -430,7 +441,7 @@ function OrderValuePanel({
           </label>
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={draft.applyTax} onChange={(e) => patch({ applyTax: e.target.checked })} />
-            Tính thuế đơn hàng (8%)
+            Tính thuế đơn hàng ({vatRate}%)
           </label>
         </div>
 
@@ -930,6 +941,13 @@ function ReceivingPanel({
                   ))}
                 </select>
               )}
+              <button
+                type="button"
+                onClick={() => patch({ recipientName: "", recipientPhone: "", recipientAddress: "" })}
+                className="text-sm font-semibold text-primary"
+              >
+                + Thêm địa chỉ mới
+              </button>
               <div className="grid grid-cols-2 gap-2">
                 <Input
                   className="bg-card"
@@ -1094,7 +1112,7 @@ function FooterBar({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              {ORDER_STATUSES.filter((s) => s.slug !== primaryStatus && s.slug !== "new").map((s) => (
+              {ORDER_STATUSES.filter((s) => s.slug !== primaryStatus && s.slug !== "new" && !isBackward(primaryStatus, s.slug)).map((s) => (
                 <DropdownMenuItem key={s.slug} onClick={() => onSave(s.slug)}>
                   {s.label}
                 </DropdownMenuItem>

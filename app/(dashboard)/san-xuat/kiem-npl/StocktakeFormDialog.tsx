@@ -46,7 +46,7 @@ export function StocktakeFormDialog({ pickItems }: { pickItems: PickItem[] }) {
   // Dòng đã vào phiếu mặc định đếm 0 (chênh lệch = -tồn kho) như Pancake.
   const [open, setOpen] = useState(false);
   const [lines, setLines] = useState<Line[]>([]);
-  const [tab, setTab] = useState<(typeof TABS)[number]["key"]>("da-kiem");
+  const [tab, setTab] = useState<(typeof TABS)[number]["key"]>("chua-kiem");
   const [query, setQuery] = useState("");
 
   // Server action chạy xong không tự đóng modal, mà React lại reset các input
@@ -119,10 +119,10 @@ export function StocktakeFormDialog({ pickItems }: { pickItems: PickItem[] }) {
           <DialogTitle>Tạo phiếu kiểm NPL</DialogTitle>
         </DialogHeader>
 
-        <form className="grid max-h-[calc(90vh-64px)] grid-cols-1 md:grid-cols-[320px_1fr]">
+        <form className="grid max-h-[calc(90vh-64px)] grid-cols-1 overflow-y-auto md:grid-cols-[320px_1fr] md:overflow-visible">
           <input type="hidden" name="lines" value={JSON.stringify(lineData)} />
 
-          <div className="space-y-4 overflow-y-auto border-r p-4">
+          <div className="space-y-4 border-b p-4 md:overflow-y-auto md:border-b-0 md:border-r">
             <h4 className="text-sm font-semibold">Thông tin</h4>
             <StaticField label="Kho kiểm hàng:" value="Kho nguyên liệu" />
             <StaticField label="Tạo lúc:" value={vndatetime()} />
@@ -134,7 +134,7 @@ export function StocktakeFormDialog({ pickItems }: { pickItems: PickItem[] }) {
             </Field>
           </div>
 
-          <div className="flex flex-col overflow-hidden">
+          <div className="flex min-h-[60vh] flex-col md:overflow-hidden">
             <div className="border-b p-3">
               <div className="relative">
                 <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/50" />

@@ -10,6 +10,8 @@ export type AppSettings = BankSettings & {
   shop_phone?: string | null;
   invoice_footer?: string | null;
   shipping_units?: string[] | null;
+  vat_rate?: number | null;
+  vat_on_shipping?: boolean | null;
 };
 
 // select("*") chứ không liệt kê cột: cột của migration chưa chạy (0037) chỉ
@@ -19,8 +21,15 @@ export async function getSettings(): Promise<AppSettings | null> {
   return data;
 }
 
-// Cột từ migration 0039; chưa chạy thì dùng danh sách mặc định.
+// Chưa cấu hình thì dùng danh sách mặc định.
 export async function getShippingUnits(): Promise<string[]> {
   const s = await getSettings();
   return s?.shipping_units?.length ? s.shipping_units : DEFAULT_SHIPPING_UNITS;
+}
+
+// Thuế GTGT do khách cấu hình (cột từ 0042): mặc định 8%, không tính trên phí vận chuyển.
+export type Vat = { rate: number; onShipping: boolean };
+export async function getVat(): Promise<Vat> {
+  const s = await getSettings();
+  return { rate: Number(s?.vat_rate ?? 8), onShipping: !!s?.vat_on_shipping };
 }

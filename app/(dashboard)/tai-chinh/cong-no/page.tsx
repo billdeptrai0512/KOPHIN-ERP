@@ -167,6 +167,7 @@ export default async function Page({
         </div>
 
         <DataTable
+          mobileHide={["ID", "Số điện thoại", "Mã đơn hàng", "Đã trả / thu", "Tạo lúc"]}
           headers={[<BulkCheckAll key="all" ids={rowIds} />, ...HEADERS]}
           rowWrapper={(row, i) => (
             <DebtFormDialog

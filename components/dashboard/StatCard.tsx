@@ -14,7 +14,7 @@ export function StatCard({
   iconClass?: string;
 }) {
   return (
-    <div className="rounded-xl border bg-card p-4 shadow-sm">
+    <div className="h-full rounded-xl border bg-card p-4 shadow-sm">
       <CardHeader label={label} icon={icon} iconClass={iconClass} />
       <p className="mt-3 text-2xl font-semibold">{value}</p>
       {sub && <p className="mt-1 text-xs text-muted-foreground">{sub}</p>}

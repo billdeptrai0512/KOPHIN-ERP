@@ -34,3 +34,10 @@ export const ORDER_STATUS_BG: Record<string, string> = {
 };
 
 
+
+// Đã gửi hàng trở đi: không lùi về trạng thái trước và không sửa sản phẩm nữa
+// (vẫn sửa được thanh toán). Thứ tự = thứ tự trong ORDER_STATUSES.
+const rank = (s: string) => ORDER_STATUSES.findIndex((x) => x.slug === s);
+export const isLocked = (s: string) => rank(s) >= rank("shipped");
+// Đơn đã khoá thì không được chuyển về trạng thái đứng trước nó.
+export const isBackward = (from: string, to: string) => isLocked(from) && rank(to) >= 0 && rank(to) < rank(from);

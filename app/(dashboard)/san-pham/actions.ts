@@ -49,6 +49,20 @@ function variantValues(v: any, productId: string) {
   };
 }
 
+// Định mức: thay cả bộ NPL của sản phẩm (xoá rồi chèn lại, giống đơn vị quy đổi).
+// Không có trường "bom" (form cũ) thì để yên.
+async function saveBom(supabase: Awaited<ReturnType<typeof createClient>>, productId: string, formData: FormData) {
+  if (formData.get("bom") == null) return;
+  const bom = parseJsonArray(formData.get("bom")) as { material_id: string; qty_per_unit: string }[];
+  const { error: delError } = await supabase.from("boms").delete().eq("product_id", productId);
+  if (delError) throw new Error(delError.message);
+  if (!bom.length) return;
+  const { error } = await supabase
+    .from("boms")
+    .insert(bom.map((b) => ({ product_id: productId, material_id: b.material_id, qty_per_unit: Number(b.qty_per_unit) })));
+  if (error) throw new Error(error.message);
+}
+
 // ponytail: non-atomic multi-step writes (product -> units -> variants), same
 // ceiling noted in ban-hang/actions.ts — move to an RPC if partial failures
 // under concurrent creation become a real problem.
@@ -63,6 +77,8 @@ export async function createProduct(formData: FormData) {
     .select("id")
     .single();
   if (error) throw new Error(error.message);
+
+  await saveBom(supabase, product.id, formData);
 
   if (units.length) {
     const { error: unitsError } = await supabase.from("product_units").insert(
@@ -83,6 +99,7 @@ export async function createProduct(formData: FormData) {
   }
 
   revalidatePath(PATH);
+  revalidatePath("/san-xuat/dinh-muc");
 }
 
 export async function updateProduct(formData: FormData) {
@@ -93,6 +110,8 @@ export async function updateProduct(formData: FormData) {
 
   const { error } = await supabase.from("products").update(productValues(formData)).eq("id", id);
   if (error) throw new Error(error.message);
+
+  await saveBom(supabase, id, formData);
 
   // Đơn vị quy đổi không được bảng nào tham chiếu nên xoá sạch rồi chèn lại;
   // mẫu mã thì product_lots trỏ vào (0020) nên phải upsert theo id.
@@ -127,6 +146,7 @@ export async function updateProduct(formData: FormData) {
   }
 
   revalidatePath(PATH);
+  revalidatePath("/san-xuat/dinh-muc");
 }
 
 export async function toggleProductActive(id: string, active: boolean) {

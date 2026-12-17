@@ -5,7 +5,7 @@ import { Label } from "@/components/ui/label";
 import { Panel } from "@/components/dashboard/Panel";
 import { BANKS, vietQrUrl } from "@/lib/bank";
 import { DEFAULT_SHIPPING_UNITS, getSettings } from "@/lib/settings";
-import { saveBankSettings, saveShippingUnits, saveShopSettings, saveWarehouse, saveOrderTag, deleteOrderTag } from "./actions";
+import { saveBankSettings, saveShippingUnits, saveShopSettings, saveVatSettings, saveWarehouse, saveOrderTag, deleteOrderTag } from "./actions";
 
 function Field({ name, label, initial, ...rest }: { name: string; label: string; initial?: string | null } & React.ComponentProps<"input">) {
   return (
@@ -32,7 +32,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
   const qr = vietQrUrl(s);
 
   return (
-    <div className="grid max-w-5xl gap-4 lg:grid-cols-2 lg:items-start">
+    <div className="grid max-w-5xl gap-4 lg:grid-cols-2">
       <Panel title="Mẫu in" divider="body">
         <form action={saveShopSettings} className="space-y-4">
           <p className="text-sm text-muted-foreground">In ở đầu Hoá đơn bán hàng và Phiếu giao hàng.</p>
@@ -43,6 +43,21 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
           <div className="flex items-center gap-3">
             <Button type="submit">Lưu</Button>
             <Saved show={saved === "shop"} />
+          </div>
+        </form>
+      </Panel>
+
+      <Panel title="Thuế GTGT" divider="body">
+        <form action={saveVatSettings} className="space-y-4">
+          <p className="text-sm text-muted-foreground">Áp khi bật &ldquo;Tính thuế đơn hàng&rdquo; ở đơn (thường 5%, 8% hoặc 10%).</p>
+          <Field name="vat_rate" label="Thuế suất (%)" initial={String(s?.vat_rate ?? 8)} type="number" min={0} max={100} step="0.5" required />
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" name="vat_on_shipping" defaultChecked={!!s?.vat_on_shipping} />
+            Tính thuế cả trên phí vận chuyển
+          </label>
+          <div className="flex items-center gap-3">
+            <Button type="submit">Lưu</Button>
+            <Saved show={saved === "vat"} />
           </div>
         </form>
       </Panel>
@@ -119,7 +134,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
 
       <Panel title="Thẻ đơn hàng" divider="body">
         <div className="space-y-2">
-          {tags.error && <p className="text-sm text-destructive">Cần chạy migration 0038_order_tags.sql trên Supabase.</p>}
           {(tags.data ?? []).map((t) => (
             <div key={t.name} className="flex items-center gap-2">
               <form action={saveOrderTag} className="flex flex-1 items-center gap-2">

@@ -379,7 +379,7 @@ export function CustomerProfile({ customer, staff }: { customer: CustomerRecord;
         <form id="customer-form" className="grid gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
           <input type="hidden" name="id" value={customer.id} />
 
-          <div className="space-y-4">
+          <div className="flex flex-col gap-4">
             <Panel title="Thông tin cá nhân" divider="header">
               <InfoGrid>
                 <InfoRow label="Tên khách hàng">
@@ -445,7 +445,7 @@ export function CustomerProfile({ customer, staff }: { customer: CustomerRecord;
               />
             </Panel>
 
-            <Panel title="Thông tin xuất hóa đơn" divider="header">
+            <Panel title="Thông tin xuất hóa đơn" divider="header" className="flex-1">
               <InfoGrid>
                 <InfoRow label="Tên đơn vị / công ty">
                   <Input

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { HelpCircle, Inbox, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
+import { ImageField } from "@/components/dashboard/ImageField";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -16,7 +17,6 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Field } from "@/components/dashboard/Field";
 import { MoneyInput } from "@/components/dashboard/MoneyInput";
-import { Thumb } from "@/components/dashboard/Thumb";
 import { createMaterial, updateMaterial } from "./actions";
 
 type Supplier = { id: string; name: string };
@@ -317,15 +317,7 @@ export function MaterialFormDialog({
                   {variantRows.map((v, i) => (
                     <tr key={i} className="border-b last:border-0">
                       <td className="px-3 py-2">
-                        <div className="flex items-center gap-2">
-                          <Thumb src={v.image_url} />
-                          <Input
-                            className="h-8 w-36"
-                            placeholder="URL ảnh"
-                            value={v.image_url}
-                            onChange={(e) => updateVariant(i, { image_url: e.target.value })}
-                          />
-                        </div>
+                        <ImageField className="h-8 w-28" value={v.image_url} onChange={(url) => updateVariant(i, { image_url: url })} />
                       </td>
                       <td className="px-3 py-2">
                         <Input

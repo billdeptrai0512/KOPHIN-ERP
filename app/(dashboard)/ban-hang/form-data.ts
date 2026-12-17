@@ -1,12 +1,12 @@
 import { createClient } from "@/lib/supabase/server";
 import { buildStockByProduct } from "@/lib/product-picks";
 import { buildCustomerPicks } from "@/lib/customer-picks";
-import { getShippingUnits } from "@/lib/settings";
+import { getShippingUnits, getVat } from "@/lib/settings";
 
 // Dữ liệu cho OrderForm, dùng chung giữa tạo đơn (/ban-hang) và sửa đơn (/don-hang/[id]).
 export async function getOrderFormData() {
   const supabase = await createClient();
-  const [products, lots, staff, customers, orders, shippingUnits] = await Promise.all([
+  const [products, lots, staff, customers, orders, shippingUnits, vat] = await Promise.all([
     supabase
       .from("products")
       .select("id, code, name, unit, sale_price, allow_negative_stock, image_url")
@@ -21,6 +21,7 @@ export async function getOrderFormData() {
       .from("orders")
       .select("customer_id, recipient_name, recipient_phone, recipient_address, status, total_amount, order_date"),
     getShippingUnits(),
+    getVat(),
   ]);
   const stock = buildStockByProduct(lots.data ?? []);
 
@@ -28,6 +29,7 @@ export async function getOrderFormData() {
     products: (products.data ?? []).map((p) => ({ ...p, stock: stock.get(p.id) ?? 0 })),
     staff: staff.data ?? [],
     shippingUnits,
+    vat,
     customers: buildCustomerPicks(customers.data ?? [], orders.data ?? []),
   };
 }

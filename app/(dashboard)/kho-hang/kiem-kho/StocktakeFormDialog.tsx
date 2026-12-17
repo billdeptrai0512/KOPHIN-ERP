@@ -80,7 +80,7 @@ export function StocktakeFormDialog({
   // (chênh lệch = -tồn kho) như Pancake.
   const [open, setOpen] = useState(false);
   const [lines, setLines] = useState<Line[]>(docLines);
-  const [tab, setTab] = useState<(typeof TABS)[number]["key"]>("da-kiem");
+  const [tab, setTab] = useState<(typeof TABS)[number]["key"]>(doc?.lines?.length ? "da-kiem" : "chua-kiem");
   const [query, setQuery] = useState("");
   // "Kiểm kho theo": thu hẹp danh sách "Chưa kiểm" để khỏi phải lọc tay khi
   // xưởng chỉ kiểm một danh mục / một nhà cung cấp.
@@ -154,7 +154,7 @@ export function StocktakeFormDialog({
         setOpen(next);
         if (!next) {
           setQuery("");
-          setTab("da-kiem");
+          setTab(lines.length ? "da-kiem" : "chua-kiem");
         }
       }}
     >
@@ -168,11 +168,11 @@ export function StocktakeFormDialog({
           </DialogTitle>
         </DialogHeader>
 
-        <form className="grid max-h-[calc(90vh-64px)] grid-cols-1 md:grid-cols-[320px_1fr]">
+        <form className="grid max-h-[calc(90vh-64px)] grid-cols-1 overflow-y-auto md:grid-cols-[320px_1fr] md:overflow-visible">
           <input type="hidden" name="lines" value={JSON.stringify(lineData)} />
           {doc?.id && <input type="hidden" name="id" value={doc.id} />}
 
-          <div className="space-y-4 overflow-y-auto border-r p-4">
+          <div className="space-y-4 border-b p-4 md:overflow-y-auto md:border-b-0 md:border-r">
             <h4 className="text-sm font-semibold">Thông tin</h4>
             <StaticField label="Kho kiểm hàng:" value="Kho thành phẩm" />
             <Field label="Kiểm kho theo:">
@@ -226,7 +226,7 @@ export function StocktakeFormDialog({
             </Field>
           </div>
 
-          <div className="flex flex-col overflow-hidden">
+          <div className="flex min-h-[60vh] flex-col md:overflow-hidden">
             <div className="border-b p-3">
               <div className="relative">
                 <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/50" />

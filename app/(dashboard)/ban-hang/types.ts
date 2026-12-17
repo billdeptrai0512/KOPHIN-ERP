@@ -113,6 +113,7 @@ export function emptyDraft(
 
 export type SaveOrderPayload = Omit<Draft, "key" | "createdAt"> & {
   status: OrderStatusSlug;
+  taxAmount: number;
 };
 
 // Dựng lại Draft từ đơn đã lưu để mở lại đúng form bán hàng lúc sửa đơn.
