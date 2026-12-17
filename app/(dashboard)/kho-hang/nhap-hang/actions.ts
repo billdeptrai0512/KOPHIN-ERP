@@ -4,14 +4,13 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { parseJsonArray, nextDocCode, vnLocalToIso } from "@/lib/utils";
 import { guard } from "@/lib/action-result";
+import { Batch, uuid } from "@/lib/batch";
 import { reverseProductWarehouseDoc } from "@/lib/warehouse-cancel";
 import { setDocStatus } from "@/lib/doc-status";
 import { assertPositiveQty } from "@/lib/lines";
 
 const PATH = "/kho-hang/nhap-hang";
 
-// ponytail: non-atomic multi-step writes (receipt -> lines -> lots ->
-// ledger), same ceiling noted in san-xuat/nhap-npl/actions.ts.
 async function saveReceipt(formData: FormData, confirmNow: boolean) {
   const supabase = await createClient();
   const lines = parseJsonArray(formData.get("lines"));
@@ -36,51 +35,30 @@ async function saveReceipt(formData: FormData, confirmNow: boolean) {
     confirmed_at: confirmNow ? new Date().toISOString() : null,
   };
 
+  const batch = new Batch();
   let code: string;
   let receiptId: string;
 
   if (id) {
     // Bấm vào dòng ở bảng để sửa: giữ nguyên mã phiếu, thay sạch dòng hàng.
-    const { data: existing } = await supabase
-      .from("product_receipts")
-      .select("code, status")
-      .eq("id", id)
-      .single();
+    const { data: existing } = await supabase.from("product_receipts").select("code, status").eq("id", id).single();
     if (!existing) throw new Error("Không tìm thấy phiếu nhập");
-    // ponytail: phiếu đã nhập kho đã sinh product_lots + ghi sổ kho, sửa lại
-    // phải đảo từng bút toán đó — chưa làm, nên chặn thẳng (modal cũng khoá
-    // nút Lưu). Mở ra khi có luồng huỷ/đảo phiếu nhập.
+    // Phiếu đã nhập kho đã sinh product_lots + ghi sổ kho; muốn bỏ phải huỷ phiếu (đảo bút toán), không sửa.
     if (existing.status === "confirmed" || existing.status === "cancelled")
       throw new Error("Phiếu đã chốt, không sửa được nữa");
-
-    const { error: updError } = await supabase
-      .from("product_receipts")
-      .update({ ...header, updated_at: new Date().toISOString() })
-      .eq("id", id);
-    if (updError) throw new Error(updError.message);
-
-    const { error: delError } = await supabase
-      .from("product_receipt_lines")
-      .delete()
-      .eq("receipt_id", id);
-    if (delError) throw new Error(delError.message);
-
+    batch.update("product_receipts", { ...header, updated_at: new Date().toISOString() }, "id", id);
+    batch.remove("product_receipt_lines", "receipt_id", id);
     code = existing.code;
     receiptId = id;
   } else {
-    const { data, error } = await supabase
-      .from("product_receipts")
-      .insert({ ...header, code: await nextDocCode(supabase, "PNH", "product_receipts_code_seq"), created_by: user?.email ?? null })
-      .select("id, code")
-      .single();
-    if (error) throw new Error(error.message);
-    code = data.code;
-    receiptId = data.id;
+    code = await nextDocCode(supabase, "PNH", "product_receipts_code_seq");
+    receiptId = uuid();
+    batch.insert("product_receipts", [{ ...header, id: receiptId, code, created_by: user?.email ?? null }]);
   }
 
   const lotCodes = lines.map((_, i) => `${code}-${i + 1}`);
-
-  const { error: linesError } = await supabase.from("product_receipt_lines").insert(
+  batch.insert(
+    "product_receipt_lines",
     lines.map((l, i) => ({
       receipt_id: receiptId,
       product_id: String(l.product_id),
@@ -90,29 +68,26 @@ async function saveReceipt(formData: FormData, confirmNow: boolean) {
       note: String(l.note ?? "").trim() || null,
     }))
   );
-  if (linesError) throw new Error(linesError.message);
 
   if (confirmNow) {
-    const { data: lots, error: lotsError } = await supabase
-      .from("product_lots")
-      .insert(
-        lines.map((l, i) => ({
-          product_id: String(l.product_id),
-          lot_code: lotCodes[i],
-          supplier_id: supplierId,
-          receipt_id: receiptId,
-          quantity_produced: Number(l.quantity),
-          quantity_remaining: Number(l.quantity),
-        }))
-      )
-      .select("id, lot_code");
-    if (lotsError) throw new Error(lotsError.message);
-
-    const lotIdByCode = new Map(lots.map((lot) => [lot.lot_code, lot.id]));
-    const { error: txError } = await supabase.from("warehouse_transactions").insert(
+    const lotIds = lines.map(() => uuid());
+    batch.insert(
+      "product_lots",
+      lines.map((l, i) => ({
+        id: lotIds[i],
+        product_id: String(l.product_id),
+        lot_code: lotCodes[i],
+        supplier_id: supplierId,
+        receipt_id: receiptId,
+        quantity_produced: Number(l.quantity),
+        quantity_remaining: Number(l.quantity),
+      }))
+    );
+    batch.insert(
+      "warehouse_transactions",
       lines.map((l, i) => ({
         direction: "in",
-        product_lot_id: lotIdByCode.get(lotCodes[i]),
+        product_lot_id: lotIds[i],
         quantity: Number(l.quantity),
         transaction_type: "receive",
         ref_table: "product_receipts",
@@ -121,9 +96,9 @@ async function saveReceipt(formData: FormData, confirmNow: boolean) {
         created_by_name: user?.email ?? null,
       }))
     );
-    if (txError) throw new Error(txError.message);
   }
 
+  await batch.commit(supabase);
   revalidatePath(PATH);
 }
 

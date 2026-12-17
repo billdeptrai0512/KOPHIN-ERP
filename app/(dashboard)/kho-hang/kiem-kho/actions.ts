@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { parseJsonArray, nextDocCode, vnLocalToIso } from "@/lib/utils";
 import { guard } from "@/lib/action-result";
+import { Batch, uuid } from "@/lib/batch";
 import { assertCounted, isCounted } from "@/lib/lines";
 import { reverseProductWarehouseDoc } from "@/lib/warehouse-cancel";
 import { setDocStatus } from "@/lib/doc-status";
@@ -46,49 +47,29 @@ async function saveStocktake(formData: FormData, finalize: boolean) {
     completed_at: status === "completed" ? new Date().toISOString() : null,
   };
 
+  const batch = new Batch();
   let code: string;
   let stocktakeId: string;
 
   if (id) {
     // Bấm vào dòng ở bảng để sửa: giữ nguyên mã phiếu, thay sạch dòng hàng.
-    const { data: existing } = await supabase
-      .from("product_stocktakes")
-      .select("code, status")
-      .eq("id", id)
-      .single();
+    const { data: existing } = await supabase.from("product_stocktakes").select("code, status").eq("id", id).single();
     if (!existing) throw new Error("Không tìm thấy phiếu kiểm");
-    // ponytail: phiếu đã kiểm xong đã sinh lô điều chỉnh + ghi sổ kho, sửa lại
-    // phải đảo từng bút toán đó — chưa làm, nên chặn thẳng (modal cũng khoá
-    // nút Lưu). Mở ra khi có luồng huỷ/đảo phiếu kiểm.
+    // Phiếu đã kiểm xong đã sinh lô điều chỉnh + ghi sổ kho; muốn bỏ phải huỷ phiếu, không sửa.
     if (existing.status === "completed" || existing.status === "cancelled")
       throw new Error("Phiếu đã chốt, không sửa được nữa");
-
-    const { error: updError } = await supabase
-      .from("product_stocktakes")
-      .update({ ...header, updated_at: new Date().toISOString() })
-      .eq("id", id);
-    if (updError) throw new Error(updError.message);
-
-    const { error: delError } = await supabase
-      .from("product_stocktake_lines")
-      .delete()
-      .eq("stocktake_id", id);
-    if (delError) throw new Error(delError.message);
-
+    batch.update("product_stocktakes", { ...header, updated_at: new Date().toISOString() }, "id", id);
+    batch.remove("product_stocktake_lines", "stocktake_id", id);
     code = existing.code;
     stocktakeId = id;
   } else {
-    const { data, error } = await supabase
-      .from("product_stocktakes")
-      .insert({ ...header, code: await nextDocCode(supabase, "PKK", "product_stocktakes_code_seq"), created_by: user?.email ?? null })
-      .select("id, code")
-      .single();
-    if (error) throw new Error(error.message);
-    code = data.code;
-    stocktakeId = data.id;
+    code = await nextDocCode(supabase, "PKK", "product_stocktakes_code_seq");
+    stocktakeId = uuid();
+    batch.insert("product_stocktakes", [{ ...header, id: stocktakeId, code, created_by: user?.email ?? null }]);
   }
 
-  const { error: linesError } = await supabase.from("product_stocktake_lines").insert(
+  batch.insert(
+    "product_stocktake_lines",
     lines.map((l) => ({
       stocktake_id: stocktakeId,
       product_id: String(l.product_id),
@@ -97,44 +78,38 @@ async function saveStocktake(formData: FormData, finalize: boolean) {
       note: String(l.note ?? "").trim() || null,
     }))
   );
-  if (linesError) throw new Error(linesError.message);
 
   if (status === "completed") {
     const adjustments = lines
-      .map((l, idx) => ({ l, idx: idx + 1, diff: Number(l.counted_qty) - Number(l.system_qty) }))
+      .map((l, idx) => ({ l, idx: idx + 1, diff: Number(l.counted_qty) - Number(l.system_qty), lotId: uuid() }))
       .filter(({ l, diff }) => isCounted(l.counted_qty) && Math.abs(diff) >= 0.0001);
 
-    if (adjustments.length) {
-      const { data: adjLots, error: lotError } = await supabase
-        .from("product_lots")
-        .insert(
-          adjustments.map(({ l, idx, diff }) => ({
-            product_id: String(l.product_id),
-            lot_code: `DC-${code}-${idx}`,
-            quantity_produced: diff,
-            quantity_remaining: diff,
-          }))
-        )
-        .select("id, lot_code");
-      if (lotError) throw new Error(lotError.message);
-
-      const lotIdByCode = new Map(adjLots.map((lot) => [lot.lot_code, lot.id]));
-      const { error: txError } = await supabase.from("warehouse_transactions").insert(
-        adjustments.map(({ idx, diff }) => ({
-          direction: "adjust",
-          product_lot_id: lotIdByCode.get(`DC-${code}-${idx}`),
-          quantity: diff,
-          transaction_type: "adjust",
-          ref_table: "product_stocktakes",
-          ref_id: stocktakeId,
-          note: `Điều chỉnh tồn kho theo phiếu kiểm ${code}`,
-          created_by_name: user?.email ?? null,
-        }))
-      );
-      if (txError) throw new Error(txError.message);
-    }
+    batch.insert(
+      "product_lots",
+      adjustments.map(({ l, idx, diff, lotId }) => ({
+        id: lotId,
+        product_id: String(l.product_id),
+        lot_code: `DC-${code}-${idx}`,
+        quantity_produced: diff,
+        quantity_remaining: diff,
+      }))
+    );
+    batch.insert(
+      "warehouse_transactions",
+      adjustments.map(({ diff, lotId }) => ({
+        direction: "adjust",
+        product_lot_id: lotId,
+        quantity: diff,
+        transaction_type: "adjust",
+        ref_table: "product_stocktakes",
+        ref_id: stocktakeId,
+        note: `Điều chỉnh tồn kho theo phiếu kiểm ${code}`,
+        created_by_name: user?.email ?? null,
+      }))
+    );
   }
 
+  await batch.commit(supabase);
   revalidatePath(PATH);
 }
 

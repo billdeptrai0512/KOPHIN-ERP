@@ -4,6 +4,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { Batch } from "@/lib/batch";
 import type { StatusOption } from "@/components/dashboard/StatusSelect";
 import type { reverseProductWarehouseDoc } from "@/lib/warehouse-cancel";
 
@@ -46,19 +47,22 @@ export async function setDocStatus({
   if (doc.status === status) return;
   if (doc.status === "cancelled") throw new Error("Phiếu đã huỷ");
 
+  // Đảo kho và đổi trạng thái chạy chung một giao dịch.
+  const batch = new Batch();
+
   if (status === "cancelled") {
     if (doc.status === finalStatus) {
       const {
         data: { user },
       } = await supabase.auth.getUser();
-      await reverse(supabase, table, id, `${cancelNote} ${doc.code}`, user?.email ?? null);
+      await reverse(supabase, batch, table, id, `${cancelNote} ${doc.code}`, user?.email ?? null);
     }
   } else if (doc.status === finalStatus || !freeStatuses.includes(status)) {
     throw new Error("Trạng thái không hợp lệ");
   }
 
-  const { error } = await supabase.from(table).update({ status, ...extra }).eq("id", id);
-  if (error) throw new Error(error.message);
+  batch.update(table, { status, ...extra }, "id", id);
+  await batch.commit(supabase);
 
   for (const p of paths) revalidatePath(p);
 }

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { parseJsonArray, nextDocCode, vnLocalToIso } from "@/lib/utils";
 import { guard } from "@/lib/action-result";
+import { Batch, uuid } from "@/lib/batch";
 import { assertCounted, isCounted } from "@/lib/lines";
 
 const PATH = "/san-xuat/kiem-npl";
@@ -39,23 +40,23 @@ async function saveStocktake(formData: FormData, finalize: boolean) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const { data: stocktake, error } = await supabase
-    .from("material_stocktakes")
-    .insert({
+  const batch = new Batch();
+  const stocktakeId = uuid();
+  batch.insert("material_stocktakes", [
+    {
+      id: stocktakeId,
       code,
       note: String(formData.get("note") ?? "").trim() || null,
       status,
       created_by: user?.email ?? null,
       checked_at: vnLocalToIso(formData.get("checked_at")),
       completed_at: status === "completed" ? new Date().toISOString() : null,
-    })
-    .select("id")
-    .single();
-  if (error) throw new Error(error.message);
-
-  const { error: linesError } = await supabase.from("material_stocktake_lines").insert(
+    },
+  ]);
+  batch.insert(
+    "material_stocktake_lines",
     lines.map((l) => ({
-      stocktake_id: stocktake.id,
+      stocktake_id: stocktakeId,
       material_id: String(l.material_id),
       material_variant_id: l.material_variant_id || null,
       system_qty: Number(l.system_qty) || 0,
@@ -63,49 +64,42 @@ async function saveStocktake(formData: FormData, finalize: boolean) {
       note: String(l.note ?? "").trim() || null,
     }))
   );
-  if (linesError) throw new Error(linesError.message);
 
   // Chỉ đụng vào tồn kho khi phiếu thực sự "Đã kiểm hàng" — gate theo status
-  // chứ không theo `finalize`, để phiếu lưu dở không bao giờ điều chỉnh tồn mà
-  // vẫn hiện "Đang kiểm hàng". Cùng cách gate với kho-hang/kiem-kho/actions.ts.
+  // chứ không theo `finalize`, cùng cách với kho-hang/kiem-kho/actions.ts.
   if (status === "completed") {
     const adjustments = lines
-      .map((l, idx) => ({ l, idx: idx + 1, diff: Number(l.counted_qty) - Number(l.system_qty) }))
+      .map((l, idx) => ({ l, idx: idx + 1, diff: Number(l.counted_qty) - Number(l.system_qty), lotId: uuid() }))
       .filter(({ l, diff }) => isCounted(l.counted_qty) && Math.abs(diff) >= 0.0001);
 
-    if (adjustments.length) {
-      const { data: adjLots, error: lotError } = await supabase
-        .from("material_lots")
-        .insert(
-          adjustments.map(({ l, idx, diff }) => ({
-            material_id: String(l.material_id),
-            material_variant_id: l.material_variant_id || null,
-            lot_code: `DC-${code}-${idx}`,
-            quantity_received: diff,
-            quantity_remaining: diff,
-            note: `Điều chỉnh theo phiếu kiểm ${code}`,
-          }))
-        )
-        .select("id, lot_code");
-      if (lotError) throw new Error(lotError.message);
-
-      const lotIdByCode = new Map(adjLots.map((lot) => [lot.lot_code, lot.id]));
-      const { error: txError } = await supabase.from("warehouse_transactions").insert(
-        adjustments.map(({ idx, diff }) => ({
-          direction: "adjust",
-          material_lot_id: lotIdByCode.get(`DC-${code}-${idx}`),
-          quantity: diff,
-          transaction_type: "adjust",
-          ref_table: "material_stocktakes",
-          ref_id: stocktake.id,
-          note: `Điều chỉnh tồn kho theo phiếu kiểm ${code}`,
-          created_by_name: user?.email ?? null,
-        }))
-      );
-      if (txError) throw new Error(txError.message);
-    }
+    batch.insert(
+      "material_lots",
+      adjustments.map(({ l, idx, diff, lotId }) => ({
+        id: lotId,
+        material_id: String(l.material_id),
+        material_variant_id: l.material_variant_id || null,
+        lot_code: `DC-${code}-${idx}`,
+        quantity_received: diff,
+        quantity_remaining: diff,
+        note: `Điều chỉnh theo phiếu kiểm ${code}`,
+      }))
+    );
+    batch.insert(
+      "warehouse_transactions",
+      adjustments.map(({ diff, lotId }) => ({
+        direction: "adjust",
+        material_lot_id: lotId,
+        quantity: diff,
+        transaction_type: "adjust",
+        ref_table: "material_stocktakes",
+        ref_id: stocktakeId,
+        note: `Điều chỉnh tồn kho theo phiếu kiểm ${code}`,
+        created_by_name: user?.email ?? null,
+      }))
+    );
   }
 
+  await batch.commit(supabase);
   revalidatePath(PATH);
 }
 

@@ -4,18 +4,13 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { parseJsonArray, nextDocCode } from "@/lib/utils";
 import { guard } from "@/lib/action-result";
+import { Batch, uuid } from "@/lib/batch";
 import { reverseProductWarehouseDoc } from "@/lib/warehouse-cancel";
 import { setDocStatus } from "@/lib/doc-status";
 import { assertNoDuplicate, assertPositiveQty } from "@/lib/lines";
 
 const PATH = "/kho-hang/xuat-hang";
 
-// ponytail: non-atomic multi-step writes (issue -> lines -> FIFO lot
-// deduction -> ledger), same ceiling noted in san-xuat/xuat-npl/actions.ts —
-// move to an RPC if partial failures under concurrent confirmation become
-// a real problem. Stock is validated before any insert so a rejected xuất
-// leaves no header/lines behind (a validate-after-insert order used to
-// orphan a "confirmed" issue with nothing actually deducted).
 async function saveIssue(formData: FormData, confirmNow: boolean) {
   const supabase = await createClient();
   const lines = parseJsonArray(formData.get("lines"));
@@ -63,46 +58,29 @@ async function saveIssue(formData: FormData, confirmNow: boolean) {
     confirmed_at: confirmNow ? new Date().toISOString() : null,
   };
 
+  const batch = new Batch();
   let code: string;
   let issueId: string;
 
   if (id) {
     // Bấm vào dòng ở bảng để sửa: giữ nguyên mã phiếu, thay sạch dòng hàng.
-    const { data: existing } = await supabase
-      .from("product_issues")
-      .select("code, status")
-      .eq("id", id)
-      .single();
+    const { data: existing } = await supabase.from("product_issues").select("code, status").eq("id", id).single();
     if (!existing) throw new Error("Không tìm thấy phiếu xuất");
-    // ponytail: phiếu đã xuất kho đã trừ lô theo FIFO + ghi sổ kho, sửa lại
-    // phải hoàn hàng về đúng từng lô — chưa làm, nên chặn thẳng (modal cũng
-    // khoá nút Lưu). Mở ra khi có luồng huỷ/đảo phiếu xuất.
+    // Phiếu đã xuất kho đã trừ lô + ghi sổ kho; muốn bỏ phải huỷ phiếu (hoàn hàng), không sửa.
     if (existing.status === "confirmed" || existing.status === "cancelled")
       throw new Error("Phiếu đã chốt, không sửa được nữa");
-
-    const { error: updError } = await supabase.from("product_issues").update(header).eq("id", id);
-    if (updError) throw new Error(updError.message);
-
-    const { error: delError } = await supabase
-      .from("product_issue_lines")
-      .delete()
-      .eq("issue_id", id);
-    if (delError) throw new Error(delError.message);
-
+    batch.update("product_issues", header, "id", id);
+    batch.remove("product_issue_lines", "issue_id", id);
     code = existing.code;
     issueId = id;
   } else {
-    const { data, error } = await supabase
-      .from("product_issues")
-      .insert({ ...header, code: await nextDocCode(supabase, "PXH", "product_issues_code_seq"), created_by: user?.email ?? null })
-      .select("id, code")
-      .single();
-    if (error) throw new Error(error.message);
-    code = data.code;
-    issueId = data.id;
+    code = await nextDocCode(supabase, "PXH", "product_issues_code_seq");
+    issueId = uuid();
+    batch.insert("product_issues", [{ ...header, id: issueId, code, created_by: user?.email ?? null }]);
   }
 
-  const { error: linesError } = await supabase.from("product_issue_lines").insert(
+  batch.insert(
+    "product_issue_lines",
     lines.map((l) => ({
       issue_id: issueId,
       product_id: String(l.product_id),
@@ -111,25 +89,17 @@ async function saveIssue(formData: FormData, confirmNow: boolean) {
       note: String(l.note ?? "").trim() || null,
     }))
   );
-  if (linesError) throw new Error(linesError.message);
 
   if (confirmNow) {
-    const ledgerRows: { direction: string; product_lot_id: string; quantity: number; transaction_type: string; ref_table: string; ref_id: string; note: string; created_by_name: string | null }[] = [];
+    const ledgerRows: Record<string, unknown>[] = [];
 
     for (const [i, l] of lines.entries()) {
       let required = Number(l.quantity);
-      const lots = lotsByLine[i];
 
-      for (const lot of lots) {
+      for (const lot of lotsByLine[i]) {
         if (required <= 0) break;
         const take = Math.min(required, Number(lot.quantity_remaining));
-
-        const { error: updError } = await supabase
-          .from("product_lots")
-          .update({ quantity_remaining: Number(lot.quantity_remaining) - take })
-          .eq("id", lot.id);
-        if (updError) throw new Error(updError.message);
-
+        batch.update("product_lots", { quantity_remaining: Number(lot.quantity_remaining) - take }, "id", lot.id);
         ledgerRows.push({
           direction: "out",
           product_lot_id: lot.id,
@@ -140,15 +110,14 @@ async function saveIssue(formData: FormData, confirmNow: boolean) {
           note: `Xuất kho theo phiếu ${code}`,
           created_by_name: user?.email ?? null,
         });
-
         required -= take;
       }
     }
 
-    const { error: txError } = await supabase.from("warehouse_transactions").insert(ledgerRows);
-    if (txError) throw new Error(txError.message);
+    batch.insert("warehouse_transactions", ledgerRows);
   }
 
+  await batch.commit(supabase);
   revalidatePath(PATH);
 }
 

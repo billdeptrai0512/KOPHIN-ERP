@@ -1,5 +1,5 @@
 import type { createClient } from "@/lib/supabase/server";
-import type { TablesInsert } from "@/lib/supabase/database.types";
+import type { Batch } from "@/lib/batch";
 
 type Db = Awaited<ReturnType<typeof createClient>>;
 
@@ -23,8 +23,10 @@ const delta = (t: { direction: string; quantity: number | string }) =>
 // Lô thành phẩm và lô NPL cùng cấu trúc (id, quantity_remaining) và
 // warehouse_transactions có sẵn cả product_lot_id lẫn material_lot_id, nên một
 // hàm chung tham số hoá bằng tên bảng/cột là đủ — không cần viết lại hai lần.
+// Không ghi gì ngay: gom lệnh ghi vào `batch` để người gọi chạy cùng lúc với việc đổi trạng thái phiếu.
 async function reverseWarehouseDoc(
   db: Db,
+  batch: Batch,
   lotTable: "product_lots" | "material_lots",
   lotIdField: "product_lot_id" | "material_lot_id",
   refTable: string,
@@ -63,13 +65,7 @@ async function reverseWarehouseDoc(
     next.set(lot.id, value);
   }
 
-  for (const [id, value] of next) {
-    const { error: updError } = await db
-      .from(lotTable)
-      .update({ quantity_remaining: value })
-      .eq("id", id);
-    if (updError) throw new Error(updError.message);
-  }
+  for (const [id, value] of next) batch.update(lotTable, { quantity_remaining: value }, "id", id);
 
   // Bút toán đảo, một dòng cho mỗi lô — để Xuất – nhập kho đọc ra được là kho
   // đã động vì huỷ phiếu, chứ không phải số tự nhảy.
@@ -84,29 +80,28 @@ async function reverseWarehouseDoc(
       ref_id: refId,
       note,
       created_by_name: createdBy,
-    })) as TablesInsert<"warehouse_transactions">[];
-  if (!rows.length) return;
-
-  const { error: txError } = await db.from("warehouse_transactions").insert(rows);
-  if (txError) throw new Error(txError.message);
+    }));
+  batch.insert("warehouse_transactions", rows);
 }
 
 export function reverseProductWarehouseDoc(
   db: Db,
+  batch: Batch,
   refTable: string,
   refId: string,
   note: string,
   createdBy: string | null
 ) {
-  return reverseWarehouseDoc(db, "product_lots", "product_lot_id", refTable, refId, note, createdBy);
+  return reverseWarehouseDoc(db, batch, "product_lots", "product_lot_id", refTable, refId, note, createdBy);
 }
 
 export function reverseMaterialWarehouseDoc(
   db: Db,
+  batch: Batch,
   refTable: string,
   refId: string,
   note: string,
   createdBy: string | null
 ) {
-  return reverseWarehouseDoc(db, "material_lots", "material_lot_id", refTable, refId, note, createdBy);
+  return reverseWarehouseDoc(db, batch, "material_lots", "material_lot_id", refTable, refId, note, createdBy);
 }
