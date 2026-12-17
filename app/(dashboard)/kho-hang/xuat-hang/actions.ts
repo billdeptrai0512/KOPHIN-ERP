@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { parseJsonArray, nextDocCode } from "@/lib/utils";
 import { reverseProductWarehouseDoc } from "@/lib/warehouse-cancel";
 import { setDocStatus } from "@/lib/doc-status";
+import { assertNoDuplicate, assertPositiveQty } from "@/lib/lines";
 
 const PATH = "/kho-hang/xuat-hang";
 
@@ -18,6 +19,8 @@ async function saveIssue(formData: FormData, confirmNow: boolean) {
   const supabase = await createClient();
   const lines = parseJsonArray(formData.get("lines"));
   if (!lines.length) throw new Error("Chưa có sản phẩm nào trong phiếu");
+  assertPositiveQty(lines);
+  assertNoDuplicate(lines, (l) => String(l.product_id));
 
   const id = String(formData.get("id") ?? "").trim();
   const supplierId = String(formData.get("supplier_id") ?? "").trim() || null;
@@ -27,17 +30,19 @@ async function saveIssue(formData: FormData, confirmNow: boolean) {
       .from("product_lots")
       .select("id, quantity_remaining")
       .eq("product_id", String(l.product_id))
-      .gt("quantity_remaining", 0)
       .order("produced_at", { ascending: true })
       .order("created_at", { ascending: true });
     return data ?? [];
   }
 
-  const lotsByLine = confirmNow ? await Promise.all(lines.map(fetchLots)) : [];
+  // Lô âm (kiểm thiếu hàng) vẫn tính vào tồn: kiểm theo tồn ròng như màn hình
+  // hiển thị, còn FIFO chỉ trừ vào các lô dương.
+  const allLots = confirmNow ? await Promise.all(lines.map(fetchLots)) : [];
+  const lotsByLine = allLots.map((ls) => ls.filter((lot) => Number(lot.quantity_remaining) > 0));
 
   if (confirmNow) {
     lines.forEach((l, i) => {
-      const available = lotsByLine[i].reduce((s, lot) => s + Number(lot.quantity_remaining), 0);
+      const available = allLots[i].reduce((s, lot) => s + Number(lot.quantity_remaining), 0);
       const required = Number(l.quantity);
       if (available < required - 0.0001) {
         throw new Error(`Không đủ tồn kho cho sản phẩm (thiếu ${(required - available).toFixed(3)})`);

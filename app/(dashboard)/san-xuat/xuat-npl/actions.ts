@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { parseJsonArray, nextDocCode, vnLocalToIso } from "@/lib/utils";
 import { reverseMaterialWarehouseDoc } from "@/lib/warehouse-cancel";
 import { setDocStatus } from "@/lib/doc-status";
+import { assertPositiveQty } from "@/lib/lines";
 
 const PATH = "/san-xuat/xuat-npl";
 
@@ -18,6 +19,7 @@ async function saveIssue(formData: FormData, confirmNow: boolean) {
   const supabase = await createClient();
   const lines = parseJsonArray(formData.get("lines"));
   if (!lines.length) throw new Error("Chưa có nguyên phụ liệu nào trong phiếu");
+  assertPositiveQty(lines);
 
   // Hai dòng cùng một NPL sẽ lập kế hoạch FIFO độc lập trên cùng số tồn:
   // validate từng dòng vẫn qua dù tổng vượt kho, và lệnh update lô sau ghi đè
@@ -37,7 +39,6 @@ async function saveIssue(formData: FormData, confirmNow: boolean) {
       .from("material_lots")
       .select("id, quantity_remaining, unit_cost")
       .eq("material_id", String(l.material_id))
-      .gt("quantity_remaining", 0)
       .order("received_at", { ascending: true })
       .order("created_at", { ascending: true });
     if (l.material_variant_id) lotsQuery = lotsQuery.eq("material_variant_id", l.material_variant_id);
@@ -45,7 +46,9 @@ async function saveIssue(formData: FormData, confirmNow: boolean) {
     return data ?? [];
   }
 
-  const lotsByLine = await Promise.all(lines.map(fetchLots));
+  // Lô âm (kiểm thiếu hàng) vẫn tính vào tồn: kiểm theo tồn ròng, FIFO chỉ trừ lô dương.
+  const allLots = await Promise.all(lines.map(fetchLots));
+  const lotsByLine = allLots.map((ls) => ls.filter((lot) => Number(lot.quantity_remaining) > 0));
 
   // Kế hoạch trừ FIFO, tính trước khi ghi gì cả: dùng luôn cho unit_cost của
   // dòng phiếu và cho vòng trừ lô bên dưới, nên giá lưu đúng bằng giá các lô
@@ -68,7 +71,7 @@ async function saveIssue(formData: FormData, confirmNow: boolean) {
   // deduct-then-check order would drain real lots on a rejected xuất.
   if (confirmNow) {
     lines.forEach((l, i) => {
-      const available = lotsByLine[i].reduce((s, lot) => s + Number(lot.quantity_remaining), 0);
+      const available = allLots[i].reduce((s, lot) => s + Number(lot.quantity_remaining), 0);
       const required = Number(l.quantity);
       if (available < required - 0.0001) {
         throw new Error(`Không đủ tồn kho cho nguyên phụ liệu (thiếu ${(required - available).toFixed(3)})`);

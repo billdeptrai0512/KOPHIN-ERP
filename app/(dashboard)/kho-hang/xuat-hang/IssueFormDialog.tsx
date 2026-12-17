@@ -64,6 +64,8 @@ export function IssueFormDialog({
 
   const [open, setOpen] = useState(false);
   const [lines, setLines] = useState<Line[]>(docLines);
+  // Số lượng trống, 0 hoặc âm: nút lưu khoá (server cũng chặn).
+  const badLines = lines.length === 0 || lines.some((l) => !(Number(l.quantity) > 0));
   const [discount, setDiscount] = useState(String(doc?.discount ?? "0"));
 
   // Server action chạy xong không tự đóng modal, mà React lại reset các input
@@ -75,6 +77,7 @@ export function IssueFormDialog({
     : makeSubmitThen(setOpen, () => setLines([]), () => setDiscount("0"));
 
   function addLine(pick: PickItem) {
+    if (lines.some((l) => l.product_id === pick.product_id)) return; // 2 dòng cùng sản phẩm: server từ chối
     setLines((rows) => [
       ...rows,
       { key: pick.key, product_id: pick.product_id, name: pick.label, code: pick.code, unit: pick.unit, stock: pick.stock, unit_price: "", quantity: "", note: "" },
@@ -258,14 +261,14 @@ export function IssueFormDialog({
                   type="submit"
                   variant="outline"
                   formAction={(fd) => submitThen(createProductIssueDraft, fd)}
-                  disabled={locked || lines.length === 0}
+                  disabled={locked || badLines}
                 >
                   {doc ? "Lưu" : "Mới"}
                 </Button>
                 <Button
                   type="submit"
                   formAction={(fd) => submitThen(confirmProductIssue, fd)}
-                  disabled={locked || lines.length === 0}
+                  disabled={locked || badLines}
                 >
                   Hoàn thành
                 </Button>

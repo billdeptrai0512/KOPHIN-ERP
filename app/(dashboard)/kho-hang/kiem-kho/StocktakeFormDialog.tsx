@@ -80,6 +80,8 @@ export function StocktakeFormDialog({
   // (chênh lệch = -tồn kho) như Pancake.
   const [open, setOpen] = useState(false);
   const [lines, setLines] = useState<Line[]>(docLines);
+  // Số đếm để trống = chưa kiểm; có số thì phải ≥ 0 (server cũng chặn).
+  const badCount = lines.some((l) => l.counted_qty !== "" && !(Number(l.counted_qty) >= 0));
   const [tab, setTab] = useState<(typeof TABS)[number]["key"]>(doc?.lines?.length ? "da-kiem" : "chua-kiem");
   const [query, setQuery] = useState("");
   // "Kiểm kho theo": thu hẹp danh sách "Chưa kiểm" để khỏi phải lọc tay khi
@@ -359,6 +361,7 @@ export function StocktakeFormDialog({
                         <td className="px-3 py-2">
                           <Input
                             type="number"
+                            min={0}
                             className="h-8 w-24"
                             value={l.counted_qty}
                             onChange={(e) => updateLine(l.key, { counted_qty: e.target.value })}
@@ -413,14 +416,14 @@ export function StocktakeFormDialog({
                   type="submit"
                   variant="secondary"
                   formAction={(fd) => submitThen(saveStocktakeInProgress, fd)}
-                  disabled={locked || lines.length === 0}
+                  disabled={locked || lines.length === 0 || badCount}
                 >
                   Đang kiểm hàng
                 </Button>
                 <Button
                   type="submit"
                   formAction={(fd) => submitThen(finalizeStocktake, fd)}
-                  disabled={locked || lines.length === 0}
+                  disabled={locked || lines.length === 0 || badCount}
                 >
                   {doc ? "Đã kiểm hàng" : "Tạo"}
                 </Button>

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { parseJsonArray, nextDocCode, vnLocalToIso } from "@/lib/utils";
+import { assertCounted, isCounted } from "@/lib/lines";
 
 const PATH = "/san-xuat/kiem-npl";
 
@@ -14,6 +15,7 @@ async function saveStocktake(formData: FormData, finalize: boolean) {
   const supabase = await createClient();
   const lines = parseJsonArray(formData.get("lines"));
   if (!lines.length) throw new Error("Chưa có nguyên phụ liệu nào trong phiếu kiểm");
+  assertCounted(lines);
 
   // Dòng nào vào được phiếu là đã có số đếm (mặc định 0 lúc thêm ở modal), nên
   // không còn khái niệm "đếm dở" như trước — phiếu chốt là chốt cho đúng những
@@ -57,7 +59,7 @@ async function saveStocktake(formData: FormData, finalize: boolean) {
   if (status === "completed") {
     const adjustments = lines
       .map((l, idx) => ({ l, idx: idx + 1, diff: Number(l.counted_qty) - Number(l.system_qty) }))
-      .filter(({ diff }) => Math.abs(diff) >= 0.0001);
+      .filter(({ l, diff }) => isCounted(l.counted_qty) && Math.abs(diff) >= 0.0001);
 
     if (adjustments.length) {
       const { data: adjLots, error: lotError } = await supabase

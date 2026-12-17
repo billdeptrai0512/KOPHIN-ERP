@@ -68,6 +68,8 @@ export function ReceiptFormDialog({
 
   const [open, setOpen] = useState(false);
   const [lines, setLines] = useState<Line[]>(docLines);
+  // Số lượng trống, 0 hoặc âm: nút lưu khoá (server cũng chặn).
+  const badLines = lines.length === 0 || lines.some((l) => !(Number(l.quantity) > 0));
   const [kind, setKind] = useState<"phieu_chi" | "dieu_chinh">(doc?.kind ?? "dieu_chinh");
 
   // Server action chạy xong không tự đóng modal, mà React lại reset các input
@@ -333,14 +335,14 @@ export function ReceiptFormDialog({
                   type="submit"
                   variant="outline"
                   formAction={(fd) => submitThen(createMaterialReceiptDraft, fd)}
-                  disabled={locked || lines.length === 0}
+                  disabled={locked || badLines}
                 >
                   {doc ? "Lưu" : "Tạo"}
                 </Button>
                 <Button
                   type="submit"
                   formAction={(fd) => submitThen(confirmMaterialReceipt, fd)}
-                  disabled={locked || lines.length === 0}
+                  disabled={locked || badLines}
                 >
                   Đã xác nhận
                 </Button>

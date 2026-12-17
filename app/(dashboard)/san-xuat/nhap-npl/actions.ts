@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { parseJsonArray, nextDocCode, vnLocalToIso } from "@/lib/utils";
 import { reverseMaterialWarehouseDoc } from "@/lib/warehouse-cancel";
 import { setDocStatus } from "@/lib/doc-status";
+import { assertPositiveQty } from "@/lib/lines";
 
 const PATH = "/san-xuat/nhap-npl";
 
@@ -19,6 +20,7 @@ async function saveReceipt(formData: FormData, confirmNow: boolean) {
   const supabase = await createClient();
   const lines = parseJsonArray(formData.get("lines"));
   if (!lines.length) throw new Error("Chưa có nguyên phụ liệu nào trong phiếu");
+  assertPositiveQty(lines);
 
   const id = String(formData.get("id") ?? "").trim();
   const supplierId = String(formData.get("supplier_id") ?? "").trim() || null;

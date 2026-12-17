@@ -64,6 +64,8 @@ export function IssueFormDialog({
 
   const [open, setOpen] = useState(false);
   const [lines, setLines] = useState<Line[]>(docLines);
+  // Số lượng trống, 0 hoặc âm: nút lưu khoá (server cũng chặn).
+  const badLines = lines.length === 0 || lines.some((l) => !(Number(l.quantity) > 0));
 
   // Server action chạy xong không tự đóng modal, mà React lại reset các input
   // không kiểm soát trong khi state `lines` vẫn còn — bấm nhầm lần nữa là ra
@@ -273,7 +275,7 @@ export function IssueFormDialog({
                   type="submit"
                   variant="outline"
                   formAction={(fd) => submitThen(createMaterialIssueDraft, fd)}
-                  disabled={locked || lines.length === 0}
+                  disabled={locked || badLines}
                 >
                   {doc ? "Lưu" : "Tạo"}
                 </Button>
@@ -281,7 +283,7 @@ export function IssueFormDialog({
                   type="submit"
                   variant="secondary"
                   formAction={(fd) => submitThen(confirmMaterialIssue, fd)}
-                  disabled={locked || lines.length === 0}
+                  disabled={locked || badLines}
                 >
                   Đã nhập hàng
                 </Button>

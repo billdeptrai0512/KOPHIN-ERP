@@ -64,6 +64,8 @@ export function ReceiptFormDialog({
 
   const [open, setOpen] = useState(false);
   const [lines, setLines] = useState<Line[]>(docLines);
+  // Số lượng trống, 0 hoặc âm: nút lưu khoá (server cũng chặn).
+  const badLines = lines.length === 0 || lines.some((l) => !(Number(l.quantity) > 0));
   const [kind, setKind] = useState<"phieu_chi" | "dieu_chinh">(doc?.kind ?? "dieu_chinh");
   const [shippingFee, setShippingFee] = useState(String(doc?.shipping_fee ?? "0"));
   const [discount, setDiscount] = useState(String(doc?.discount ?? "0"));
@@ -298,14 +300,14 @@ export function ReceiptFormDialog({
                   type="submit"
                   variant="outline"
                   formAction={(fd) => submitThen(createProductReceiptDraft, fd)}
-                  disabled={locked || lines.length === 0}
+                  disabled={locked || badLines}
                 >
                   {doc ? "Lưu" : "Tạo"}
                 </Button>
                 <Button
                   type="submit"
                   formAction={(fd) => submitThen(confirmProductReceipt, fd)}
-                  disabled={locked || lines.length === 0}
+                  disabled={locked || badLines}
                 >
                   Đã nhập hàng
                 </Button>

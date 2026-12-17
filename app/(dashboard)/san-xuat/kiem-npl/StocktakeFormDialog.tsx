@@ -46,6 +46,8 @@ export function StocktakeFormDialog({ pickItems }: { pickItems: PickItem[] }) {
   // Dòng đã vào phiếu mặc định đếm 0 (chênh lệch = -tồn kho) như Pancake.
   const [open, setOpen] = useState(false);
   const [lines, setLines] = useState<Line[]>([]);
+  // Số đếm để trống = chưa kiểm; có số thì phải ≥ 0 (server cũng chặn).
+  const badCount = lines.some((l) => l.counted_qty !== "" && !(Number(l.counted_qty) >= 0));
   const [tab, setTab] = useState<(typeof TABS)[number]["key"]>("chua-kiem");
   const [query, setQuery] = useState("");
 
@@ -273,6 +275,7 @@ export function StocktakeFormDialog({ pickItems }: { pickItems: PickItem[] }) {
                         <td className="px-3 py-2">
                           <Input
                             type="number"
+                            min={0}
                             className="h-8 w-24"
                             value={l.counted_qty}
                             onChange={(e) => updateLine(l.key, { counted_qty: e.target.value })}
@@ -310,7 +313,7 @@ export function StocktakeFormDialog({ pickItems }: { pickItems: PickItem[] }) {
                 type="submit"
                 variant="secondary"
                 formAction={(fd) => submitThen(saveStocktakeInProgress, fd)}
-                disabled={lines.length === 0}
+                disabled={lines.length === 0 || badCount}
               >
                 Đang kiểm hàng
               </Button>
@@ -318,7 +321,7 @@ export function StocktakeFormDialog({ pickItems }: { pickItems: PickItem[] }) {
                 type="submit"
                 variant="outline"
                 formAction={(fd) => submitThen(finalizeStocktake, fd)}
-                disabled={lines.length === 0}
+                disabled={lines.length === 0 || badCount}
               >
                 Lưu
               </Button>
