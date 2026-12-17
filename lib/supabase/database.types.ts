@@ -1,4 +1,4 @@
-﻿export type Json =
+export type Json =
   | string
   | number
   | boolean
@@ -2121,7 +2121,12 @@ export type Database = {
         }
         Returns: undefined
       }
+      apply_ops: { Args: { ops: Json }; Returns: undefined }
       cancel_order: { Args: { p_order_id: string }; Returns: undefined }
+      complete_production_order: {
+        Args: { p_actual_qty: number; p_lot_code: string; p_order_id: string }
+        Returns: undefined
+      }
       create_sales_order: {
         Args: { payload: Json }
         Returns: {

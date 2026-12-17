@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { createClient } from "@/lib/supabase/server";
+import type { Json } from "@/lib/supabase/database.types";
 
 type Db = Awaited<ReturnType<typeof createClient>>;
 type Row = Record<string, unknown>;
@@ -22,9 +23,7 @@ export class Batch {
   }
   async commit(db: Db) {
     if (!this.ops.length) return;
-    // ponytail: kiểu Supabase chưa có hàm này — bỏ cast sau khi sinh lại database.types.ts.
-    const rpc = (db as unknown as { rpc: (fn: string, args: object) => Promise<{ error: { message: string } | null }> }).rpc;
-    const { error } = await rpc.call(db, "apply_ops", { ops: this.ops });
+    const { error } = await db.rpc("apply_ops", { ops: this.ops as Json });
     if (error) throw new Error(error.message);
   }
 }

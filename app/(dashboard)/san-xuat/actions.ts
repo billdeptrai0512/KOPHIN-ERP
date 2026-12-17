@@ -55,8 +55,7 @@ async function completeProductionOrderRaw(formData: FormData) {
   if (!lotCode) throw new Error("Chưa nhập mã lô thành phẩm");
 
   // Toàn bộ các bước (trừ NPL, ghi sổ, tạo lô, đóng lệnh) chạy trong một giao dịch ở DB — migration 0044.
-  // ponytail: kiểu Supabase chưa có hàm này — bỏ cast sau khi sinh lại database.types.ts.
-  const { error } = await (supabase as unknown as { rpc: (fn: string, args: object) => Promise<{ error: { message: string } | null }> }).rpc("complete_production_order", { p_order_id: orderId, p_actual_qty: actualQty, p_lot_code: lotCode });
+  const { error } = await supabase.rpc("complete_production_order", { p_order_id: orderId, p_actual_qty: actualQty, p_lot_code: lotCode });
   if (error) throw new Error(error.message);
 
   revalidatePath("/san-xuat");
