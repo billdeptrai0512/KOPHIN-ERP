@@ -188,7 +188,7 @@ export default async function Page({
         <ViewTabs tabs={VIEWS.map((v) => ({ ...v, href: `/kho-hang/xuat-nhap-kho?view=${v.key}&range=${range}` }))} active={view} />
         <div className="flex gap-2">
           {!isNpl && (
-            <Button variant="outline" disabled>
+            <Button variant="outline" disabled className="max-md:hidden">
               Tính giá vốn
             </Button>
           )}
@@ -201,7 +201,7 @@ export default async function Page({
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
-        <span className="border-b-2 border-primary px-1 pb-2 text-sm font-medium text-primary">{current.label}</span>
+        <span className="border-b-2 border-primary px-1 pb-2 text-sm font-medium text-primary max-md:hidden">{current.label}</span>
         <div className="flex flex-wrap gap-1">
           {!isNpl && (
             // ponytail: lô thành phẩm bị trừ ngay lúc tạo đơn (create_sales_order,

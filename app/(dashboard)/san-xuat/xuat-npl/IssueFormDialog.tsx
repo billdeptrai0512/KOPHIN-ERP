@@ -1,5 +1,6 @@
 "use client";
 
+import { CreateButton } from "@/components/dashboard/CreateButton";
 import { useState } from "react";
 import { ScanLine, Search, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -109,7 +110,7 @@ export function IssueFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>{children ?? <Button>+ Tạo phiếu xuất</Button>}</DialogTrigger>
+      <DialogTrigger asChild>{children ?? <CreateButton label="+ Tạo phiếu xuất" />}</DialogTrigger>
       <DialogContent className="max-h-[90vh] max-w-6xl overflow-hidden gap-0 p-0 sm:max-w-6xl">
         <DialogHeader className="border-b p-4">
           <DialogTitle className="flex flex-wrap items-center gap-2 pr-10">

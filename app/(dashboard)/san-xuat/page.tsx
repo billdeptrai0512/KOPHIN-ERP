@@ -128,15 +128,17 @@ export default async function Page({
     <div className="space-y-3">
       <div className="flex items-center gap-3">
         <ViewTabs tabs={VIEWS.map((v) => ({ key: v.slug, label: v.label, href: v.slug === "lenh" ? "/san-xuat" : `/san-xuat?view=${v.slug}` }))} active={view} />
-        <div className="ml-auto flex gap-2">
+        <div className="ml-auto flex gap-2 max-md:w-full">
           {view === "thong-ke" ? (
             <ExportButton
+              className="max-md:h-10 max-md:flex-1"
               filename="thong-ke-san-xuat"
               headers={STAT_HEADERS}
               rows={statRows.map((r) => [r.name, r.code, r.orders, r.planned, r.actual, r.planned - r.actual])}
             />
           ) : (
             <ExportButton
+              className="max-md:h-10 max-md:flex-1"
               filename="lenh-san-xuat"
               headers={ORDER_HEADERS}
               rows={orders.map((o) => [

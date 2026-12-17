@@ -81,6 +81,7 @@ export default async function Page() {
     <div className="space-y-4">
       <div className="flex justify-end gap-2">
         <ExportButton
+          className="max-md:h-10 max-md:flex-1"
           filename="dinh-muc-npl"
           headers={BOM_HEADERS.slice(0, -1)}
           rows={rows.map((r) => [r.product.code, r.product.name, r.variantCode, r.cost, r.lines.length, r.totalQty])}

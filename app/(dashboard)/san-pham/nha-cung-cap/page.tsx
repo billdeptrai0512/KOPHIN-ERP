@@ -88,9 +88,9 @@ export default async function Page({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-3">
-          <h2 className="shrink-0 text-lg font-semibold whitespace-nowrap">Nhà cung cấp</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2 max-md:-mx-3 max-md:-mt-3 max-md:border-b max-md:bg-card max-md:p-3 max-md:[&_form]:flex-1 max-md:[&_input]:h-11">
+        <div className="flex items-center gap-3 max-md:contents">
+          <h2 className="shrink-0 text-lg font-semibold whitespace-nowrap max-md:hidden">Nhà cung cấp</h2>
           <SearchBox
             action="/san-pham/nha-cung-cap"
             hidden={{ status: statusFilter === "all" ? "" : statusFilter }}
@@ -98,14 +98,15 @@ export default async function Page({
             placeholder="Tên / SĐT nhà cung cấp"
           />
         </div>
-        <div className="flex items-center gap-2">
-          <button type="button" disabled className="rounded-lg border p-1.5 text-muted-foreground/50">
+        <div className="flex items-center gap-2 max-md:contents">
+          <button type="button" disabled className="rounded-lg border p-1.5 max-md:hidden text-muted-foreground/50">
             <Star className="h-4 w-4" />
           </button>
-          <button type="button" disabled className="rounded-lg border p-1.5 text-muted-foreground/50">
+          <button type="button" disabled className="rounded-lg border p-1.5 text-muted-foreground/50 max-md:hidden">
             <Tag className="h-4 w-4" />
           </button>
           <ExportButton
+            className="max-md:order-3 max-md:h-10 max-md:basis-full"
             filename="nha-cung-cap"
             headers={HEADERS}
             rows={rows.map((s) => [
@@ -120,7 +121,7 @@ export default async function Page({
               totalPurchase.get(s.id) ?? 0,
             ])}
           />
-          <Button variant="outline" disabled>
+          <Button variant="outline" disabled className="max-md:hidden">
             Nhập
           </Button>
           <SupplierFormDialog />

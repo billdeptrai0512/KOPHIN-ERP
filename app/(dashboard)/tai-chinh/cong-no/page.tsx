@@ -2,6 +2,7 @@ import { Input } from "@/components/ui/input";
 import { createClient } from "@/lib/supabase/server";
 import { DataTable } from "@/components/dashboard/DataTable";
 import { Button } from "@/components/ui/button";
+import { CreateButton } from "@/components/dashboard/CreateButton";
 import { ExportButton } from "@/components/dashboard/ExportButton";
 import { SearchBox } from "@/components/dashboard/SearchBox";
 import { FilterPills, pillHref } from "@/components/dashboard/FilterPills";
@@ -94,9 +95,9 @@ export default async function Page({
   return (
     <BulkSelect>
       <div className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-3">
-            <h2 className="shrink-0 text-lg font-semibold">Công nợ</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2 max-md:-mx-3 max-md:-mt-3 max-md:border-b max-md:bg-card max-md:p-3 max-md:[&_form]:flex-1 max-md:[&_input]:h-11">
+          <div className="flex items-center gap-3 max-md:contents">
+            <h2 className="shrink-0 text-lg font-semibold max-md:hidden">Công nợ</h2>
             <SearchBox
               action="/tai-chinh/cong-no"
               hidden={keep("q")}
@@ -104,11 +105,12 @@ export default async function Page({
               placeholder="Tên khách hàng / nhà cung cấp"
             />
           </div>
-          <div className="flex gap-2">
-            <Button variant="outline" disabled>
+          <div className="flex gap-2 max-md:contents">
+            <Button variant="outline" disabled className="max-md:hidden">
               Nhập
             </Button>
             <ExportButton
+              className="max-md:order-3 max-md:h-10 max-md:basis-full"
               filename="cong-no"
               headers={HEADERS}
               rows={rows.map((d) => [
@@ -122,7 +124,9 @@ export default async function Page({
                 STATUSES.find((s) => s.slug === d.status)?.label ?? d.status,
               ])}
             />
-            <DebtFormDialog suppliers={suppliers.data ?? []} customers={customers.data ?? []} />
+            <DebtFormDialog suppliers={suppliers.data ?? []} customers={customers.data ?? []}>
+              <CreateButton label="+ Tạo công nợ" />
+            </DebtFormDialog>
           </div>
         </div>
 

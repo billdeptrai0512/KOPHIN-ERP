@@ -18,7 +18,9 @@ export function ExportButton({
   filename,
   headers,
   rows,
+  className,
 }: {
+  className?: string;
   filename: string;
   headers: string[];
   rows: (string | number)[][];
@@ -34,7 +36,7 @@ export function ExportButton({
   }
 
   return (
-    <Button type="button" variant="outline" onClick={download} disabled={rows.length === 0}>
+    <Button type="button" variant="outline" className={className} onClick={download} disabled={rows.length === 0}>
       <Download className="size-3.5" /> Xuất
     </Button>
   );

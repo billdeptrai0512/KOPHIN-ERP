@@ -1,5 +1,6 @@
 "use client";
 
+import { CreateButton } from "@/components/dashboard/CreateButton";
 import { useState } from "react";
 import { Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -114,7 +115,7 @@ export function StocktakeFormDialog({ pickItems }: { pickItems: PickItem[] }) {
       }}
     >
       <DialogTrigger asChild>
-        <Button>+ Tạo phiếu kiểm</Button>
+        <CreateButton label="+ Tạo phiếu kiểm" />
       </DialogTrigger>
       <DialogContent className="max-h-[90vh] max-w-6xl overflow-hidden gap-0 p-0 sm:max-w-6xl">
         <DialogHeader className="border-b p-4">

@@ -1,5 +1,6 @@
 "use client";
 
+import { CreateButton } from "@/components/dashboard/CreateButton";
 import { useState } from "react";
 import { HelpCircle, Inbox, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
 import { ImageField } from "@/components/dashboard/ImageField";
@@ -96,7 +97,7 @@ export function MaterialFormDialog({
       }}
     >
       <DialogTrigger asChild>
-        {trigger ?? <Button>+ Tạo nguyên phụ liệu</Button>}
+        {trigger ?? <CreateButton label="+ Tạo nguyên phụ liệu" />}
       </DialogTrigger>
       <DialogContent className="max-h-[85vh] max-w-5xl overflow-y-auto bg-muted sm:max-w-5xl">
         <DialogHeader>

@@ -1,5 +1,6 @@
 "use client";
 
+import { CreateButton } from "@/components/dashboard/CreateButton";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/lib/toast";
@@ -24,7 +25,7 @@ export function SupplierFormDialog() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button>Tạo nhà cung cấp</Button>
+        <CreateButton label="Tạo nhà cung cấp" />
       </DialogTrigger>
       <DialogContent className="max-h-[85vh] max-w-xl overflow-y-auto sm:max-w-xl">
         <DialogHeader>

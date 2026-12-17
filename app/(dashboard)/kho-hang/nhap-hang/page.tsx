@@ -9,6 +9,7 @@ import { FilterPills, pillHref } from "@/components/dashboard/FilterPills";
 import { vnd, vntime, num } from "@/lib/format";
 import { buildProductPicks } from "@/lib/product-picks";
 import { RECEIPT_STATUS_LABEL as STATUS_LABEL } from "@/lib/receiptStatus";
+import { CreateButton } from "@/components/dashboard/CreateButton";
 import { ExportButton } from "@/components/dashboard/ExportButton";
 import { SearchBox } from "@/components/dashboard/SearchBox";
 import { StatusSelect } from "@/components/dashboard/StatusSelect";
@@ -143,20 +144,21 @@ export default async function Page({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 max-md:-mx-3 max-md:-mt-3 max-md:border-b max-md:bg-card max-md:p-3 max-md:[&_form]:flex-1 max-md:[&_input]:h-11">
+        <div className="flex items-center gap-3 max-md:contents">
           <ViewTabs tabs={VIEWS.map((v) => ({ ...v, href: `/kho-hang/nhap-hang?${new URLSearchParams({ view: v.key, ...(q ? { q } : {}) })}` }))} active={view} />
           <SearchBox action="/kho-hang/nhap-hang" hidden={{ view, status: statusFilter }} defaultValue={q} />
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" disabled>
+        <div className="flex gap-2 max-md:contents">
+          <Button variant="outline" disabled className="max-md:hidden">
             Tính giá vốn
           </Button>
-          <Button variant="outline" disabled>
+          <Button variant="outline" disabled className="max-md:hidden">
             Vận hành
           </Button>
           {view === "phieu" ? (
             <ExportButton
+              className="max-md:order-3 max-md:h-10 max-md:basis-full"
               filename="phieu-nhap-hang"
               headers={RECEIPT_HEADERS}
               rows={rows.map((r) => [
@@ -179,6 +181,7 @@ export default async function Page({
             />
           ) : (
             <ExportButton
+              className="max-md:order-3 max-md:h-10 max-md:basis-full"
               filename="nhap-hang-theo-mau-ma"
               headers={LINE_HEADERS}
               rows={lineRows.map((l) => [
@@ -197,14 +200,16 @@ export default async function Page({
               ])}
             />
           )}
-          <Button variant="outline" disabled>
+          <Button variant="outline" disabled className="max-md:hidden">
             Nhập
           </Button>
-          <ReceiptFormDialog suppliers={suppliers.data ?? []} pickItems={pickItems} />
+          <ReceiptFormDialog suppliers={suppliers.data ?? []} pickItems={pickItems}>
+            <CreateButton label="+ Tạo phiếu nhập" />
+          </ReceiptFormDialog>
         </div>
       </div>
 
-      <div className="flex items-center justify-between border-b pb-2">
+      <div className="flex items-center justify-between border-b pb-2 max-md:hidden">
         <span className="border-b-2 border-primary px-1 pb-2 text-sm font-medium text-primary">
           {VIEWS.find((v) => v.key === view)?.label}
         </span>

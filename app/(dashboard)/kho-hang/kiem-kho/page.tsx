@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { FilterPills, pillHref } from "@/components/dashboard/FilterPills";
 import { vntime } from "@/lib/format";
 import { buildProductPicks } from "@/lib/product-picks";
+import { CreateButton } from "@/components/dashboard/CreateButton";
 import { ExportButton } from "@/components/dashboard/ExportButton";
 import { SearchBox } from "@/components/dashboard/SearchBox";
 import { StatusSelect, type StatusOption } from "@/components/dashboard/StatusSelect";
@@ -97,16 +98,17 @@ export default async function Page({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 max-md:-mx-3 max-md:-mt-3 max-md:border-b max-md:bg-card max-md:p-3 max-md:[&_form]:flex-1 max-md:[&_input]:h-11">
+        <div className="flex items-center gap-3 max-md:contents">
           <SearchBox
             action="/kho-hang/kiem-kho"
             hidden={{ status: statusFilter === "all" ? "" : statusFilter }}
             defaultValue={q}
           />
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 max-md:contents">
           <ExportButton
+            className="max-md:order-3 max-md:h-10 max-md:basis-full"
             filename="phieu-kiem-kho"
             headers={STOCKTAKE_HEADERS}
             rows={rows.map((s) => [
@@ -120,18 +122,20 @@ export default async function Page({
               STATUS_LABEL[s.status] ?? s.status,
             ])}
           />
-          <Button variant="outline" disabled>
+          <Button variant="outline" disabled className="max-md:hidden">
             Nhập
           </Button>
           <StocktakeFormDialog
             pickItems={pickItems}
             categories={categories}
             suppliers={suppliers.data ?? []}
-          />
+          >
+            <CreateButton label="+ Tạo phiếu kiểm" />
+          </StocktakeFormDialog>
         </div>
       </div>
 
-      <div className="flex items-center justify-between border-b pb-2">
+      <div className="flex items-center justify-between border-b pb-2 max-md:hidden">
         <span className="border-b-2 border-primary px-1 pb-2 text-sm font-medium text-primary">Kiểm kho</span>
         <UtilityIcons icons={UTILITY_ICONS} />
       </div>

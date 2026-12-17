@@ -116,6 +116,7 @@ export default async function Page({
     <div className="space-y-3">
       <div className="flex justify-end gap-2">
         <ExportButton
+          className="max-md:h-10 max-md:flex-1"
           filename="phieu-xuat-npl"
           headers={ISSUE_HEADERS}
           rows={issueRows.map((i) => [

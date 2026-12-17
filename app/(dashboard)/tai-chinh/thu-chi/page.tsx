@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { DataTable } from "@/components/dashboard/DataTable";
+import { CreateButton } from "@/components/dashboard/CreateButton";
 import { ExportButton } from "@/components/dashboard/ExportButton";
 import { SearchBox } from "@/components/dashboard/SearchBox";
 import { FilterPills, pillHref } from "@/components/dashboard/FilterPills";
@@ -114,8 +115,8 @@ export default async function Page({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 max-md:-mx-3 max-md:-mt-3 max-md:border-b max-md:bg-card max-md:p-3 max-md:[&_form]:flex-1 max-md:[&_input]:h-11">
+        <div className="flex items-center gap-3 max-md:contents">
           <SearchBox
             action="/tai-chinh/thu-chi"
             hidden={{ status: statusFilter === "all" ? "" : statusFilter }}
@@ -123,11 +124,12 @@ export default async function Page({
             placeholder="Mã phiếu / Mô tả / Khách hàng"
           />
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" disabled>
+        <div className="flex gap-2 max-md:contents">
+          <Button variant="outline" disabled className="max-md:hidden">
             Nhập
           </Button>
           <ExportButton
+            className="max-md:order-3 max-md:h-10 max-md:basis-full"
             filename="thu-chi"
             headers={HEADERS}
             rows={rows.map((p) => [
@@ -142,11 +144,13 @@ export default async function Page({
               STATUS_LABEL[p.status] ?? p.status,
             ])}
           />
-          <PaymentFormDialog customers={customers.data ?? []} orders={orders.data ?? []} />
+          <PaymentFormDialog customers={customers.data ?? []} orders={orders.data ?? []}>
+            <CreateButton label="Tạo thu chi" />
+          </PaymentFormDialog>
         </div>
       </div>
 
-      <div className="flex items-center justify-between border-b pb-2">
+      <div className="flex items-center justify-between border-b pb-2 max-md:hidden">
         <span className="border-b-2 border-primary px-1 pb-2 text-sm font-medium text-primary">
           Thu chi
         </span>

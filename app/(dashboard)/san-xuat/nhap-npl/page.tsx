@@ -126,11 +126,12 @@ export default async function Page({
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 max-md:flex-wrap">
         <FilterPills variant="segmented" pills={TABS} active={tab} href={(key) => `/san-xuat/nhap-npl?tab=${key}`} />
-        <div className="ml-auto flex gap-2">
+        <div className="ml-auto flex gap-2 max-md:w-full">
           {tab === "phieu" ? (
             <ExportButton
+              className="max-md:h-10 max-md:flex-1"
               filename="phieu-nhap-npl"
               headers={RECEIPT_HEADERS}
               rows={receiptRows.map((r) => [
@@ -153,6 +154,7 @@ export default async function Page({
             />
           ) : (
             <ExportButton
+              className="max-md:h-10 max-md:flex-1"
               filename="nhap-npl-theo-mau-ma"
               headers={LINE_HEADERS}
               rows={lineRows.map((l) => [

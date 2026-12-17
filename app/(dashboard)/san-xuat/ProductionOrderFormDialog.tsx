@@ -1,5 +1,6 @@
 "use client";
 
+import { CreateButton } from "@/components/dashboard/CreateButton";
 import { useState } from "react";
 import { Plus, Search, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -70,7 +71,7 @@ export function ProductionOrderFormDialog({
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button>+ Tạo lệnh sản xuất</Button>
+        <CreateButton label="+ Tạo lệnh sản xuất" />
       </DialogTrigger>
       <DialogContent className="max-h-[90vh] max-w-6xl overflow-hidden gap-0 p-0 sm:max-w-6xl">
         <DialogHeader className="border-b p-4">

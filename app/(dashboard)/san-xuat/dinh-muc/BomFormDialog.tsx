@@ -1,5 +1,6 @@
 "use client";
 
+import { CreateButton } from "@/components/dashboard/CreateButton";
 import { useState } from "react";
 import { Plus, Search, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -63,7 +64,7 @@ export function BomFormDialog({
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button>+ Tạo định mức NPL</Button>
+        <CreateButton label="+ Tạo định mức NPL" />
       </DialogTrigger>
       <DialogContent className="max-h-[90vh] max-w-5xl overflow-y-auto bg-muted sm:max-w-5xl">
         <DialogHeader>

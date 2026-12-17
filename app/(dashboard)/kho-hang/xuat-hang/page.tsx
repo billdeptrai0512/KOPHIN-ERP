@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { FilterPills, pillHref } from "@/components/dashboard/FilterPills";
 import { vnd, vntime, num } from "@/lib/format";
 import { buildProductPicks } from "@/lib/product-picks";
+import { CreateButton } from "@/components/dashboard/CreateButton";
 import { ExportButton } from "@/components/dashboard/ExportButton";
 import { SearchBox } from "@/components/dashboard/SearchBox";
 import { StatusSelect, type StatusOption } from "@/components/dashboard/StatusSelect";
@@ -112,16 +113,17 @@ export default async function Page({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-3">
-          <div className="flex w-fit shrink-0 gap-1 rounded-lg bg-muted p-1 whitespace-nowrap">
+      <div className="flex flex-wrap items-center justify-between gap-2 max-md:-mx-3 max-md:-mt-3 max-md:border-b max-md:bg-card max-md:p-3 max-md:[&_form]:flex-1 max-md:[&_input]:h-11">
+        <div className="flex items-center gap-3 max-md:contents">
+          <div className="flex w-fit shrink-0 gap-1 rounded-lg bg-muted p-1 whitespace-nowrap max-md:hidden">
             <span className="rounded-md bg-card px-3 py-1.5 text-sm font-medium shadow-sm">Mặc định</span>
             <span className="px-3 py-1.5 text-sm text-muted-foreground/50">Xuất hàng ký gửi</span>
           </div>
           <SearchBox action="/kho-hang/xuat-hang" hidden={{ status: statusFilter }} defaultValue={q} />
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 max-md:contents">
           <ExportButton
+            className="max-md:order-3 max-md:h-10 max-md:basis-full"
             filename="phieu-xuat-hang"
             headers={ISSUE_HEADERS}
             rows={rows.map((i) => [
@@ -138,14 +140,16 @@ export default async function Page({
               STATUS_LABEL[i.status] ?? i.status,
             ])}
           />
-          <Button variant="outline" disabled>
+          <Button variant="outline" disabled className="max-md:hidden">
             Nhập
           </Button>
-          <IssueFormDialog suppliers={suppliers.data ?? []} pickItems={pickItems} />
+          <IssueFormDialog suppliers={suppliers.data ?? []} pickItems={pickItems}>
+            <CreateButton label="+ Tạo phiếu xuất hàng" />
+          </IssueFormDialog>
         </div>
       </div>
 
-      <div className="flex items-center justify-between border-b pb-2">
+      <div className="flex items-center justify-between border-b pb-2 max-md:hidden">
         <span className="border-b-2 border-primary px-1 pb-2 text-sm font-medium text-primary">Xuất hàng</span>
         <UtilityIcons icons={UTILITY_ICONS} />
       </div>
