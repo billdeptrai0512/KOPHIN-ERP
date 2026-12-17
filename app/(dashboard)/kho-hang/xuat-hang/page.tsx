@@ -1,3 +1,5 @@
+import { DateFilter } from "@/components/dashboard/DateFilter";
+import { dayParam, inDateRange, keepParams } from "@/lib/date-range";
 import { RefreshCw, Tag, Filter } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { DataTable } from "@/components/dashboard/DataTable";
@@ -67,9 +69,10 @@ const ISSUE_HEADERS = [
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; q?: string }>;
+  searchParams: Promise<{ status?: string; q?: string; from?: string; to?: string }>;
 }) {
-  const { status: rawStatus = "", q = "" } = await searchParams;
+  const { status: rawStatus = "", q = "", from: rawFrom, to: rawTo } = await searchParams;
+  const from = dayParam(rawFrom), to = dayParam(rawTo);
   const statusFilter = TABS.some((t) => t.slug === rawStatus) ? rawStatus : ""; // ?status= lạ thì về Tất cả
   const term = q.trim().toLowerCase();
   const supabase = await createClient();
@@ -89,7 +92,7 @@ export default async function Page({
   // Tìm theo mã phiếu hoặc ghi chú, áp trước khi đếm tab để số trên tab khớp
   // với bảng đang hiển thị.
   const all = (issues.data ?? []).filter(
-    (i) => !term || `${i.code} ${i.note ?? ""}`.toLowerCase().includes(term)
+    (i) => (!term || `${i.code} ${i.note ?? ""}`.toLowerCase().includes(term)) && inDateRange(i.created_at, from, to)
   );
 
   const issueQty = (i: (typeof all)[number]) =>
@@ -119,11 +122,11 @@ export default async function Page({
             <span className="rounded-md bg-card px-3 py-1.5 text-sm font-medium shadow-sm">Mặc định</span>
             <span className="px-3 py-1.5 text-sm text-muted-foreground/50">Xuất hàng ký gửi</span>
           </div>
-          <SearchBox action="/kho-hang/xuat-hang" hidden={{ status: statusFilter }} defaultValue={q} />
+          <SearchBox action="/kho-hang/xuat-hang" hidden={{ status: statusFilter, from, to }} defaultValue={q} />
         </div>
         <div className="flex gap-2 max-md:contents">
           <ExportButton
-            className="max-md:order-3 max-md:h-10 max-md:basis-full"
+            className="max-md:order-3 max-md:h-10 max-md:grow max-md:basis-[calc(100%-3.5rem)]"
             filename="phieu-xuat-hang"
             headers={ISSUE_HEADERS}
             rows={rows.map((i) => [
@@ -143,6 +146,7 @@ export default async function Page({
           <Button variant="outline" disabled className="max-md:hidden">
             Nhập
           </Button>
+          <DateFilter path="/kho-hang/xuat-hang" params={keepParams({ q, status: statusFilter })} from={from} to={to} />
           <IssueFormDialog suppliers={suppliers.data ?? []} pickItems={pickItems}>
             <CreateButton label="+ Tạo phiếu xuất hàng" />
           </IssueFormDialog>
@@ -157,7 +161,7 @@ export default async function Page({
       <FilterPills
         pills={TABS}
         active={statusFilter}
-        href={(slug) => pillHref("/kho-hang/xuat-hang", "status", slug, q ? { q } : {})}
+        href={(slug) => pillHref("/kho-hang/xuat-hang", "status", slug, keepParams({ q, from, to }))}
         count={(s) => counts[s] ?? 0}
       />
 

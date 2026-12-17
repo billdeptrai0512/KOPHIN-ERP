@@ -1,3 +1,5 @@
+import { DateFilter } from "@/components/dashboard/DateFilter";
+import { dayParam, inDateRange, keepParams } from "@/lib/date-range";
 import Link from "next/link";
 import { ViewTabs } from "@/components/layout/ViewTabs";
 import { RefreshCw, Calendar, Tag, MapPin, Filter } from "lucide-react";
@@ -74,9 +76,10 @@ const LINE_HEADERS = [
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string; status?: string; q?: string }>;
+  searchParams: Promise<{ view?: string; status?: string; q?: string; from?: string; to?: string }>;
 }) {
-  const { view = "phieu", status: rawStatus = "", q = "" } = await searchParams;
+  const { view = "phieu", status: rawStatus = "", q = "", from: rawFrom, to: rawTo } = await searchParams;
+  const from = dayParam(rawFrom), to = dayParam(rawTo);
   const statusFilter = TABS.some((t) => t.slug === rawStatus) ? rawStatus : ""; // ?status= lạ thì về Tất cả
   const term = q.trim().toLowerCase();
   const supabase = await createClient();
@@ -100,7 +103,7 @@ export default async function Page({
   // Tìm theo mã phiếu hoặc ghi chú, áp trước khi đếm tab để số trên tab khớp
   // với bảng đang hiển thị.
   const all = (receipts.data ?? []).filter(
-    (r) => !term || `${r.code} ${r.note ?? ""}`.toLowerCase().includes(term)
+    (r) => (!term || `${r.code} ${r.note ?? ""}`.toLowerCase().includes(term)) && inDateRange(r.created_at, from, to)
   );
 
   // Phiếu nháp chưa sinh lô nên không có dòng nào trong product_lots — "Còn
@@ -132,6 +135,7 @@ export default async function Page({
     .filter(
       (l) =>
         l.product_receipts &&
+        inDateRange(l.product_receipts.created_at, from, to) &&
         (!term ||
           `${l.product_receipts.code} ${l.products?.name ?? ""} ${l.products?.code ?? ""}`
             .toLowerCase()
@@ -140,14 +144,14 @@ export default async function Page({
     .sort((a: any, b: any) => (a.product_receipts.created_at < b.product_receipts.created_at ? 1 : -1));
 
   const statusHref = (s: string) =>
-    pillHref("/kho-hang/nhap-hang", "status", s, { view: "phieu", ...(q ? { q } : {}) });
+    pillHref("/kho-hang/nhap-hang", "status", s, { view: "phieu", ...keepParams({ q, from, to }) });
 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2 max-md:-mx-3 max-md:-mt-3 max-md:border-b max-md:bg-card max-md:p-3 max-md:[&_form]:flex-1 max-md:[&_input]:h-11">
         <div className="flex items-center gap-3 max-md:contents">
           <ViewTabs tabs={VIEWS.map((v) => ({ ...v, href: `/kho-hang/nhap-hang?${new URLSearchParams({ view: v.key, ...(q ? { q } : {}) })}` }))} active={view} />
-          <SearchBox action="/kho-hang/nhap-hang" hidden={{ view, status: statusFilter }} defaultValue={q} />
+          <SearchBox action="/kho-hang/nhap-hang" hidden={{ view, status: statusFilter, from, to }} defaultValue={q} />
         </div>
         <div className="flex gap-2 max-md:contents">
           <Button variant="outline" disabled className="max-md:hidden">
@@ -158,7 +162,7 @@ export default async function Page({
           </Button>
           {view === "phieu" ? (
             <ExportButton
-              className="max-md:order-3 max-md:h-10 max-md:basis-full"
+              className="max-md:order-3 max-md:h-10 max-md:grow max-md:basis-[calc(100%-3.5rem)]"
               filename="phieu-nhap-hang"
               headers={RECEIPT_HEADERS}
               rows={rows.map((r) => [
@@ -181,7 +185,7 @@ export default async function Page({
             />
           ) : (
             <ExportButton
-              className="max-md:order-3 max-md:h-10 max-md:basis-full"
+              className="max-md:order-3 max-md:h-10 max-md:grow max-md:basis-[calc(100%-3.5rem)]"
               filename="nhap-hang-theo-mau-ma"
               headers={LINE_HEADERS}
               rows={lineRows.map((l) => [
@@ -203,6 +207,7 @@ export default async function Page({
           <Button variant="outline" disabled className="max-md:hidden">
             Nhập
           </Button>
+          <DateFilter path="/kho-hang/nhap-hang" params={keepParams({ view, q, status: statusFilter })} from={from} to={to} />
           <ReceiptFormDialog suppliers={suppliers.data ?? []} pickItems={pickItems}>
             <CreateButton label="+ Tạo phiếu nhập" />
           </ReceiptFormDialog>

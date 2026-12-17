@@ -26,7 +26,7 @@ export function FilterPills({
     <HScroll
       className={cn(
         "flex gap-1 rounded-lg bg-muted p-1",
-        variant === "scroll" ? "overflow-x-auto [scrollbar-width:none]" : "w-fit shrink-0 whitespace-nowrap"
+        variant === "scroll" ? "overflow-x-auto [scrollbar-width:none]" : "w-fit shrink-0 whitespace-nowrap max-md:w-full max-md:[&>a]:flex-1 max-md:[&>a]:justify-center"
       )}
     >
       {pills.map((p) => (

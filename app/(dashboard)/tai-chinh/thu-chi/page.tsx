@@ -1,3 +1,5 @@
+import { DateFilter } from "@/components/dashboard/DateFilter";
+import { dayParam, inDateRange, keepParams } from "@/lib/date-range";
 import { RefreshCw, Calendar, LayoutGrid, Filter } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { Button } from "@/components/ui/button";
@@ -72,9 +74,10 @@ const matchesTab = (p: any, slug: string) =>
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; q?: string }>;
+  searchParams: Promise<{ status?: string; q?: string; from?: string; to?: string }>;
 }) {
-  const { status: statusFilter = "all", q = "" } = await searchParams;
+  const { status: statusFilter = "all", q = "", from: rawFrom, to: rawTo } = await searchParams;
+  const from = dayParam(rawFrom), to = dayParam(rawTo);
   const supabase = await createClient();
 
   const [payments, customers, orders] = await Promise.all([
@@ -89,10 +92,11 @@ export default async function Page({
   const term = q.trim().toLowerCase();
   const all = (payments.data ?? []).filter(
     (p) =>
-      !term ||
-      `${p.code} ${p.note ?? ""} ${p.customers?.name ?? ""} ${p.orders?.code ?? ""}`
-        .toLowerCase()
-        .includes(term)
+      inDateRange(p.created_at, from, to) &&
+      (!term ||
+        `${p.code} ${p.note ?? ""} ${p.customers?.name ?? ""} ${p.orders?.code ?? ""}`
+          .toLowerCase()
+          .includes(term))
   );
 
   const counts: Record<string, number> = {};
@@ -119,7 +123,7 @@ export default async function Page({
         <div className="flex items-center gap-3 max-md:contents">
           <SearchBox
             action="/tai-chinh/thu-chi"
-            hidden={{ status: statusFilter === "all" ? "" : statusFilter }}
+            hidden={{ status: statusFilter === "all" ? "" : statusFilter, from, to }}
             defaultValue={q}
             placeholder="Mã phiếu / Mô tả / Khách hàng"
           />
@@ -129,7 +133,7 @@ export default async function Page({
             Nhập
           </Button>
           <ExportButton
-            className="max-md:order-3 max-md:h-10 max-md:basis-full"
+            className="max-md:order-3 max-md:h-10 max-md:grow max-md:basis-[calc(100%-3.5rem)]"
             filename="thu-chi"
             headers={HEADERS}
             rows={rows.map((p) => [
@@ -144,6 +148,7 @@ export default async function Page({
               STATUS_LABEL[p.status] ?? p.status,
             ])}
           />
+          <DateFilter path="/tai-chinh/thu-chi" params={keepParams({ q, status: statusFilter === "all" ? "" : statusFilter })} from={from} to={to} />
           <PaymentFormDialog customers={customers.data ?? []} orders={orders.data ?? []}>
             <CreateButton label="Tạo thu chi" />
           </PaymentFormDialog>
@@ -160,7 +165,7 @@ export default async function Page({
       <FilterPills
         pills={TABS}
         active={statusFilter}
-        href={(slug) => pillHref("/tai-chinh/thu-chi", "status", slug, q ? { q } : {})}
+        href={(slug) => pillHref("/tai-chinh/thu-chi", "status", slug, keepParams({ q, from, to }))}
         count={(slug) => counts[slug] ?? 0}
       />
 

@@ -1,4 +1,6 @@
-import { FilterPills } from "@/components/dashboard/FilterPills";
+import { DateFilter } from "@/components/dashboard/DateFilter";
+import { dayParam, inDateRange, keepParams } from "@/lib/date-range";
+import { FilterPills, pillHref } from "@/components/dashboard/FilterPills";
 import { createClient } from "@/lib/supabase/server";
 import { DataTable } from "@/components/dashboard/DataTable";
 import { Badge } from "@/components/ui/badge";
@@ -46,9 +48,10 @@ const TABS = [
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string }>;
+  searchParams: Promise<{ status?: string; from?: string; to?: string }>;
 }) {
-  const { status: rawStatus = "" } = await searchParams;
+  const { status: rawStatus = "", from: rawFrom, to: rawTo } = await searchParams;
+  const from = dayParam(rawFrom), to = dayParam(rawTo);
   const status = TABS.some((t) => t.slug === rawStatus) ? rawStatus : ""; // ?status= lạ thì về Tất cả
   const supabase = await createClient();
   const [materials, variants, lots, stocktakes, attributes] = await Promise.all([
@@ -79,7 +82,7 @@ export default async function Page({
   }));
 
   // Lọc trong bộ nhớ: cần đếm cả 4 tab nên dù sao cũng phải tải hết phiếu.
-  const allRows = stocktakes.data ?? [];
+  const allRows = (stocktakes.data ?? []).filter((r) => inDateRange(r.created_at, from, to));
   const counts: Record<string, number> = { "": allRows.length };
   for (const r of allRows) counts[r.status] = (counts[r.status] ?? 0) + 1;
   const countByStatus = (s: string) => counts[s] ?? 0;
@@ -103,13 +106,14 @@ export default async function Page({
             STATUS_LABEL[s.status] ?? s.status,
           ])}
         />
-        <StocktakeFormDialog pickItems={pickItems} />
+        <DateFilter path="/san-xuat/kiem-npl" params={keepParams({ status })} from={from} to={to} className="max-md:order-1" />
+          <StocktakeFormDialog pickItems={pickItems} />
       </div>
 
       <FilterPills
         pills={TABS}
         active={status}
-        href={(s) => s ? `/san-xuat/kiem-npl?status=${s}` : "/san-xuat/kiem-npl"}
+        href={(s) => pillHref("/san-xuat/kiem-npl", "status", s, keepParams({ from, to }))}
         count={(s) => countByStatus(s)}
       />
 

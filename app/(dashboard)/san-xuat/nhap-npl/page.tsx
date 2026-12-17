@@ -1,3 +1,5 @@
+import { DateFilter } from "@/components/dashboard/DateFilter";
+import { dayParam, inDateRange, keepParams } from "@/lib/date-range";
 import { createClient } from "@/lib/supabase/server";
 import { DataTable } from "@/components/dashboard/DataTable";
 import { num, vnd, vntime } from "@/lib/format";
@@ -11,7 +13,7 @@ import { statusOptionsFor } from "@/lib/doc-status";
 import { receiptFigures, RECEIPT_KIND_LABEL, RECEIPT_STATUS_OPTIONS } from "@/lib/receiptStatus";
 import { ReceiptStatusBadge } from "@/components/dashboard/ReceiptStatusBadge";
 import { countByStatus, groupBy } from "@/lib/utils";
-import { FilterPills } from "@/components/dashboard/FilterPills";
+import { FilterPills, pillHref } from "@/components/dashboard/FilterPills";
 
 const TABS = [
   { slug: "phieu", label: "Theo phiếu nhập" },
@@ -61,9 +63,10 @@ const STATUS_TABS = [
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string; status?: string }>;
+  searchParams: Promise<{ tab?: string; status?: string; from?: string; to?: string }>;
 }) {
-  const { tab = "phieu", status: rawStatus = "" } = await searchParams;
+  const { tab = "phieu", status: rawStatus = "", from: rawFrom, to: rawTo } = await searchParams;
+  const from = dayParam(rawFrom), to = dayParam(rawTo);
   const status = STATUS_TABS.some((t) => t.slug === rawStatus) ? rawStatus : ""; // ?status= lạ thì về Tất cả
   const supabase = await createClient();
   const [materials, variants, suppliers, warehouses, receipts, lines, lots] = await Promise.all([
@@ -88,7 +91,7 @@ export default async function Page({
   ]);
 
   const pickItems = buildMaterialPicks(materials.data ?? [], variants.data ?? []);
-  const allReceipts = receipts.data ?? [];
+  const allReceipts = (receipts.data ?? []).filter((r) => inDateRange(r.created_at, from, to));
   const warehouseById = new Map((warehouses.data ?? []).map((w) => [w.id, w.name]));
 
   // Phiếu nháp chưa sinh lô nên không có dòng nào trong material_lots —
@@ -118,16 +121,16 @@ export default async function Page({
 
   // Tab "Theo mẫu mã": mỗi dòng phiếu nhập là 1 dòng.
   const lineRows = (lines.data ?? [])
-    .filter((l) => l.material_receipts)
+    .filter((l) => l.material_receipts && inDateRange(l.material_receipts.created_at, from, to))
     .sort((a: any, b: any) => (a.material_receipts.created_at < b.material_receipts.created_at ? 1 : -1));
 
   const statusHref = (s: string) =>
-    s ? `/san-xuat/nhap-npl?tab=phieu&status=${s}` : "/san-xuat/nhap-npl?tab=phieu";
+    pillHref("/san-xuat/nhap-npl", "status", s, { tab: "phieu", ...keepParams({ from, to }) });
 
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-3 max-md:flex-wrap">
-        <FilterPills variant="segmented" pills={TABS} active={tab} href={(key) => `/san-xuat/nhap-npl?tab=${key}`} />
+        <FilterPills variant="segmented" pills={TABS} active={tab} href={(key) => `/san-xuat/nhap-npl?${new URLSearchParams({ tab: key, ...keepParams({ from, to }) })}`} />
         <div className="ml-auto flex gap-2 max-md:w-full">
           {tab === "phieu" ? (
             <ExportButton
@@ -170,6 +173,7 @@ export default async function Page({
               ])}
             />
           )}
+          <DateFilter path="/san-xuat/nhap-npl" params={keepParams({ tab, status })} from={from} to={to} className="max-md:order-1" />
           <ReceiptFormDialog suppliers={suppliers.data ?? []} warehouses={warehouses.data ?? []} pickItems={pickItems} />
         </div>
       </div>

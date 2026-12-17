@@ -1,6 +1,8 @@
+import { DateFilter } from "@/components/dashboard/DateFilter";
+import { dayParam, inDateRange, keepParams } from "@/lib/date-range";
 import Link from "next/link";
 import { getStaff } from "@/lib/supabase/staff";
-import { FilterPills } from "@/components/dashboard/FilterPills";
+import { FilterPills, pillHref } from "@/components/dashboard/FilterPills";
 import { ViewTabs } from "@/components/layout/ViewTabs";
 import { createClient } from "@/lib/supabase/server";
 import { DataTable } from "@/components/dashboard/DataTable";
@@ -55,9 +57,10 @@ const VIEWS = [
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; view?: string }>;
+  searchParams: Promise<{ status?: string; view?: string; from?: string; to?: string }>;
 }) {
-  const { status = "", view = "lenh" } = await searchParams;
+  const { status = "", view = "lenh", from: rawFrom, to: rawTo } = await searchParams;
+  const from = dayParam(rawFrom), to = dayParam(rawTo);
   const supabase = await createClient();
   const [ordersRes, products, productVariants, boms, warehouses, workshops, staffRes] = await Promise.all([
     supabase
@@ -98,7 +101,7 @@ export default async function Page({
   }
 
   // Lọc trong bộ nhớ: cần đếm cả 6 tab nên dù sao cũng phải tải hết lệnh.
-  const allOrders = ordersRes.data ?? [];
+  const allOrders = (ordersRes.data ?? []).filter((o) => inDateRange(o.created_at, from, to));
   const counts: Record<string, number> = { "": allOrders.length, ...countByStatus(allOrders) };
   const orders = status === "" ? allOrders : allOrders.filter((o) => o.status === status);
 
@@ -156,6 +159,7 @@ export default async function Page({
               ])}
             />
           )}
+          <DateFilter path="/san-xuat" params={keepParams({ view: view === "lenh" ? "" : view, status })} from={from} to={to} className="max-md:order-1" />
           <ProductionOrderFormDialog
             productPicks={productPicks}
             bomsByProduct={bomsByProduct}
@@ -194,7 +198,7 @@ export default async function Page({
           <FilterPills
             pills={TABS}
             active={status}
-            href={(s) => s ? `/san-xuat?status=${s}` : "/san-xuat"}
+            href={(s) => pillHref("/san-xuat", "status", s, keepParams({ from, to }))}
             count={(s) => counts[s] ?? 0}
           />
 

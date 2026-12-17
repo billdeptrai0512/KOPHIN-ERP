@@ -1,4 +1,6 @@
-import { FilterPills } from "@/components/dashboard/FilterPills";
+import { DateFilter } from "@/components/dashboard/DateFilter";
+import { dayParam, inDateRange, keepParams } from "@/lib/date-range";
+import { FilterPills, pillHref } from "@/components/dashboard/FilterPills";
 import { createClient } from "@/lib/supabase/server";
 import { DataTable } from "@/components/dashboard/DataTable";
 import { Badge } from "@/components/ui/badge";
@@ -66,9 +68,10 @@ const TABS = [
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string }>;
+  searchParams: Promise<{ status?: string; from?: string; to?: string }>;
 }) {
-  const { status: rawStatus = "" } = await searchParams;
+  const { status: rawStatus = "", from: rawFrom, to: rawTo } = await searchParams;
+  const from = dayParam(rawFrom), to = dayParam(rawTo);
   const status = TABS.some((t) => t.slug === rawStatus) ? rawStatus : ""; // ?status= lạ thì về Tất cả
   const supabase = await createClient();
   const [materials, variants, suppliers, warehouses, lots, issues] = await Promise.all([
@@ -97,7 +100,7 @@ export default async function Page({
   const warehouseById = new Map((warehouses.data ?? []).map((w) => [w.id, w.name]));
 
   // Lọc trong bộ nhớ: cần đếm cả 5 tab nên dù sao cũng phải tải hết phiếu.
-  const allIssues = issues.data ?? [];
+  const allIssues = (issues.data ?? []).filter((i) => inDateRange(i.created_at, from, to));
   const counts: Record<string, number> = { "": allIssues.length, ...countByStatus(allIssues) };
 
   const issueQty = (i: (typeof allIssues)[number]) =>
@@ -132,13 +135,14 @@ export default async function Page({
             STATUS_LABEL[i.status] ?? i.status,
           ])}
         />
-        <IssueFormDialog suppliers={suppliers.data ?? []} warehouses={warehouses.data ?? []} pickItems={pickItems} />
+        <DateFilter path="/san-xuat/xuat-npl" params={keepParams({ status })} from={from} to={to} className="max-md:order-1" />
+          <IssueFormDialog suppliers={suppliers.data ?? []} warehouses={warehouses.data ?? []} pickItems={pickItems} />
       </div>
 
       <FilterPills
         pills={TABS}
         active={status}
-        href={(s) => s ? `/san-xuat/xuat-npl?status=${s}` : "/san-xuat/xuat-npl"}
+        href={(s) => pillHref("/san-xuat/xuat-npl", "status", s, keepParams({ from, to }))}
         count={(s) => counts[s] ?? 0}
       />
 

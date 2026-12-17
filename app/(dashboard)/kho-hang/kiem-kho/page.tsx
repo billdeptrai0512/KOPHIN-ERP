@@ -1,3 +1,5 @@
+import { DateFilter } from "@/components/dashboard/DateFilter";
+import { dayParam, inDateRange, keepParams } from "@/lib/date-range";
 import { RefreshCw, Calendar, Filter } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { DataTable } from "@/components/dashboard/DataTable";
@@ -60,9 +62,10 @@ const STOCKTAKE_HEADERS = [
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; q?: string }>;
+  searchParams: Promise<{ status?: string; q?: string; from?: string; to?: string }>;
 }) {
-  const { status: rawStatus = "all", q = "" } = await searchParams;
+  const { status: rawStatus = "all", q = "", from: rawFrom, to: rawTo } = await searchParams;
+  const from = dayParam(rawFrom), to = dayParam(rawTo);
   const statusFilter = TABS.some((t) => t.slug === rawStatus) ? rawStatus : "all"; // ?status= lạ thì về Tất cả
   const supabase = await createClient();
 
@@ -90,7 +93,7 @@ export default async function Page({
   // "Kiểm kho theo > Danh mục": danh mục là text tự do trên products (0004),
   // chưa có bảng danh mục riêng nên gom từ chính danh sách sản phẩm.
   const categories = [...new Set(pickItems.map((p) => p.category).filter(Boolean))].sort();
-  const all = (stocktakes.data ?? []).filter(matchesQuery);
+  const all = (stocktakes.data ?? []).filter((s) => matchesQuery(s) && inDateRange(s.created_at, from, to));
 
   const counts: Record<string, number> = { all: all.length, ...countByStatus(all) };
 
@@ -102,13 +105,13 @@ export default async function Page({
         <div className="flex items-center gap-3 max-md:contents">
           <SearchBox
             action="/kho-hang/kiem-kho"
-            hidden={{ status: statusFilter === "all" ? "" : statusFilter }}
+            hidden={{ status: statusFilter === "all" ? "" : statusFilter, from, to }}
             defaultValue={q}
           />
         </div>
         <div className="flex gap-2 max-md:contents">
           <ExportButton
-            className="max-md:order-3 max-md:h-10 max-md:basis-full"
+            className="max-md:order-3 max-md:h-10 max-md:grow max-md:basis-[calc(100%-3.5rem)]"
             filename="phieu-kiem-kho"
             headers={STOCKTAKE_HEADERS}
             rows={rows.map((s) => [
@@ -125,6 +128,7 @@ export default async function Page({
           <Button variant="outline" disabled className="max-md:hidden">
             Nhập
           </Button>
+          <DateFilter path="/kho-hang/kiem-kho" params={keepParams({ q, status: statusFilter === "all" ? "" : statusFilter })} from={from} to={to} />
           <StocktakeFormDialog
             pickItems={pickItems}
             categories={categories}
@@ -143,7 +147,7 @@ export default async function Page({
       <FilterPills
         pills={TABS}
         active={statusFilter}
-        href={(slug) => pillHref("/kho-hang/kiem-kho", "status", slug, q ? { q } : {})}
+        href={(slug) => pillHref("/kho-hang/kiem-kho", "status", slug, keepParams({ q, from, to }))}
         count={(slug) => counts[slug] ?? 0}
       />
 
