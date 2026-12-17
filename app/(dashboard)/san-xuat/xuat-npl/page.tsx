@@ -68,7 +68,8 @@ export default async function Page({
 }: {
   searchParams: Promise<{ status?: string }>;
 }) {
-  const { status = "" } = await searchParams;
+  const { status: rawStatus = "" } = await searchParams;
+  const status = TABS.some((t) => t.slug === rawStatus) ? rawStatus : ""; // ?status= lạ thì về Tất cả
   const supabase = await createClient();
   const [materials, variants, suppliers, warehouses, lots, issues] = await Promise.all([
     supabase.from("materials").select("id, code, name, unit").order("name"),

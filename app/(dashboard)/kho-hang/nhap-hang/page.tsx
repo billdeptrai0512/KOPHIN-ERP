@@ -75,7 +75,8 @@ export default async function Page({
 }: {
   searchParams: Promise<{ view?: string; status?: string; q?: string }>;
 }) {
-  const { view = "phieu", status: statusFilter = "", q = "" } = await searchParams;
+  const { view = "phieu", status: rawStatus = "", q = "" } = await searchParams;
+  const statusFilter = TABS.some((t) => t.slug === rawStatus) ? rawStatus : ""; // ?status= lạ thì về Tất cả
   const term = q.trim().toLowerCase();
   const supabase = await createClient();
 

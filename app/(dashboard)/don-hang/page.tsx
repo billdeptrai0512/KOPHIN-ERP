@@ -85,7 +85,7 @@ export default async function Page({
   // eslint-disable-next-line react-hooks/purity -- server component, mỗi request render một lần
   const now = Date.now();
   const {
-    status: statusFilter = "all",
+    status: rawStatus = "all",
     q = "",
     sort = SORTS[0].value,
     from = "",
@@ -96,6 +96,8 @@ export default async function Page({
     pay = "",
     customer = "",
   } = params;
+  // ?status= lạ (hoặc gõ tay sai) thì về "Tất cả"; bộ lọc điện thoại gửi nhiều trạng thái cách nhau dấu phẩy.
+  const statusFilter = rawStatus.split(",").every((s) => s === "all" || ALL_ORDER_STATUSES.some((a) => a.slug === s)) ? rawStatus : "all";
   const supabase = await createClient();
 
   const [{ data: orders }, customerRes, tagRes, shippingUnits] = await Promise.all([
