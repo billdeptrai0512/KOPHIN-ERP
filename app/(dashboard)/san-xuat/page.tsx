@@ -22,12 +22,12 @@ const STATUS_LABEL: Record<string, string> = {
 
 // key rỗng = tab "Tất cả"
 const TABS = [
-  { key: "", label: "Tất cả" },
-  { key: "draft", label: "Mới" },
-  { key: "in_progress", label: "Đang sản xuất" },
-  { key: "partial", label: "Sản xuất một phần" },
-  { key: "completed", label: "Hoàn thành" },
-  { key: "cancelled", label: "Hủy" },
+  { slug: "", label: "Tất cả" },
+  { slug: "draft", label: "Mới" },
+  { slug: "in_progress", label: "Đang sản xuất" },
+  { slug: "partial", label: "Sản xuất một phần" },
+  { slug: "completed", label: "Hoàn thành" },
+  { slug: "cancelled", label: "Hủy" },
 ] as const;
 
 const ORDER_HEADERS = [
@@ -189,7 +189,7 @@ export default async function Page({
       ) : (
         <>
           <FilterPills
-            pills={TABS.map((t) => ({ slug: t.key, label: t.label }))}
+            pills={TABS}
             active={status}
             href={(s) => s ? `/san-xuat?status=${s}` : "/san-xuat"}
             count={(s) => counts[s] ?? 0}

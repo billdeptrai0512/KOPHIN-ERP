@@ -50,12 +50,12 @@ const LINE_HEADERS = [
 
 // key rỗng = tab "Tất cả"
 const STATUS_TABS = [
-  { key: "", label: "Tất cả" },
-  { key: "draft", label: "Mới" },
-  { key: "approved", label: "Đã xác nhận" },
-  { key: "partial", label: "Nhập một phần" },
-  { key: "confirmed", label: "Đã nhập hàng" },
-  { key: "cancelled", label: "Đã huỷ" },
+  { slug: "", label: "Tất cả" },
+  { slug: "draft", label: "Mới" },
+  { slug: "approved", label: "Đã xác nhận" },
+  { slug: "partial", label: "Nhập một phần" },
+  { slug: "confirmed", label: "Đã nhập hàng" },
+  { slug: "cancelled", label: "Đã huỷ" },
 ] as const;
 
 export default async function Page({
@@ -174,7 +174,7 @@ export default async function Page({
       {tab === "phieu" && (
         <>
           <FilterPills
-            pills={STATUS_TABS.map((t) => ({ slug: t.key, label: t.label }))}
+            pills={STATUS_TABS}
             active={status}
             href={statusHref}
             count={(s) => counts[s] ?? 0}

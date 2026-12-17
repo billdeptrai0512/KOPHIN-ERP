@@ -37,10 +37,10 @@ const STOCKTAKE_HEADERS = [
 
 // key rỗng = tab "Tất cả"
 const TABS = [
-  { key: "", label: "Tất cả" },
-  { key: "in_progress", label: "Đang kiểm hàng" },
-  { key: "completed", label: "Đã kiểm hàng" },
-  { key: "cancelled", label: "Đã huỷ" },
+  { slug: "", label: "Tất cả" },
+  { slug: "in_progress", label: "Đang kiểm hàng" },
+  { slug: "completed", label: "Đã kiểm hàng" },
+  { slug: "cancelled", label: "Đã huỷ" },
 ] as const;
 
 export default async function Page({
@@ -105,7 +105,7 @@ export default async function Page({
       </div>
 
       <FilterPills
-        pills={TABS.map((t) => ({ slug: t.key, label: t.label }))}
+        pills={TABS}
         active={status}
         href={(s) => s ? `/san-xuat/kiem-npl?status=${s}` : "/san-xuat/kiem-npl"}
         count={(s) => countByStatus(s)}

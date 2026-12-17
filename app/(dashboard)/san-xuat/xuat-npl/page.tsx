@@ -56,11 +56,11 @@ const ISSUE_HEADERS = [
 
 // key rỗng = tab "Tất cả"
 const TABS = [
-  { key: "", label: "Tất cả" },
-  { key: "draft", label: "Mới" },
-  { key: "received", label: "Đã xác nhận" },
-  { key: "confirmed", label: "Đã nhập hàng" },
-  { key: "cancelled", label: "Đã huỷ" },
+  { slug: "", label: "Tất cả" },
+  { slug: "draft", label: "Mới" },
+  { slug: "received", label: "Đã xác nhận" },
+  { slug: "confirmed", label: "Đã nhập hàng" },
+  { slug: "cancelled", label: "Đã huỷ" },
 ] as const;
 
 export default async function Page({
@@ -134,7 +134,7 @@ export default async function Page({
       </div>
 
       <FilterPills
-        pills={TABS.map((t) => ({ slug: t.key, label: t.label }))}
+        pills={TABS}
         active={status}
         href={(s) => s ? `/san-xuat/xuat-npl?status=${s}` : "/san-xuat/xuat-npl"}
         count={(s) => counts[s] ?? 0}
