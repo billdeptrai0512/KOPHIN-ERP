@@ -46,7 +46,7 @@ export function ReceiptFormDialog({
   // thay vì ném lỗi lúc render.
   const docLines: Line[] = (doc?.lines ?? [])
     .filter((l: any) => pickByProduct.has(l.product_id))
-    .map((l: any, i: number) => {
+    .map((l: any, i: any) => {
       const p = pickByProduct.get(l.product_id)!;
       return {
         key: `${l.product_id}-${i}`,

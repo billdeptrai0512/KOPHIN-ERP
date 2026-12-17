@@ -90,11 +90,11 @@ export default async function Page({
     (i) => !term || `${i.code} ${i.note ?? ""}`.toLowerCase().includes(term)
   );
 
-  const issueQty = (i: any) =>
-    (i.product_issue_lines ?? []).reduce((s: number, l: any) => s + Number(l.quantity), 0);
-  const issueMoney = (i: any) =>
+  const issueQty = (i: (typeof all)[number]) =>
+    (i.product_issue_lines ?? []).reduce((s: number, l) => s + Number(l.quantity), 0);
+  const issueMoney = (i: (typeof all)[number]) =>
     (i.product_issue_lines ?? []).reduce(
-      (s: number, l: any) => s + Number(l.quantity) * Number(l.unit_price ?? 0),
+      (s: number, l) => s + Number(l.quantity) * Number(l.unit_price ?? 0),
       0
     ) - Number(i.discount ?? 0);
 

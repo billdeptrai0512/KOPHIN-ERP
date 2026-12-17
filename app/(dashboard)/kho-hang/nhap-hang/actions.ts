@@ -75,10 +75,10 @@ async function saveReceipt(formData: FormData, confirmNow: boolean) {
     receiptId = data.id;
   }
 
-  const lotCodes = lines.map((_: any, i: number) => `${code}-${i + 1}`);
+  const lotCodes = lines.map((_, i) => `${code}-${i + 1}`);
 
   const { error: linesError } = await supabase.from("product_receipt_lines").insert(
-    lines.map((l: any, i: number) => ({
+    lines.map((l, i) => ({
       receipt_id: receiptId,
       product_id: String(l.product_id),
       lot_code: lotCodes[i],
@@ -93,7 +93,7 @@ async function saveReceipt(formData: FormData, confirmNow: boolean) {
     const { data: lots, error: lotsError } = await supabase
       .from("product_lots")
       .insert(
-        lines.map((l: any, i: number) => ({
+        lines.map((l, i) => ({
           product_id: String(l.product_id),
           lot_code: lotCodes[i],
           supplier_id: supplierId,
@@ -107,7 +107,7 @@ async function saveReceipt(formData: FormData, confirmNow: boolean) {
 
     const lotIdByCode = new Map(lots.map((lot) => [lot.lot_code, lot.id]));
     const { error: txError } = await supabase.from("warehouse_transactions").insert(
-      lines.map((l: any, i: number) => ({
+      lines.map((l, i) => ({
         direction: "in",
         product_lot_id: lotIdByCode.get(lotCodes[i]),
         quantity: Number(l.quantity),

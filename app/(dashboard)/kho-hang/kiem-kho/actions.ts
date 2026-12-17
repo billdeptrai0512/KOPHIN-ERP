@@ -89,7 +89,7 @@ async function saveStocktake(formData: FormData, finalize: boolean) {
 
   if (status === "completed") {
     const adjustments = lines
-      .map((l: any, idx: number) => ({ l, idx: idx + 1, diff: Number(l.counted_qty) - Number(l.system_qty) }))
+      .map((l, idx) => ({ l, idx: idx + 1, diff: Number(l.counted_qty) - Number(l.system_qty) }))
       .filter(({ diff }) => Math.abs(diff) >= 0.0001);
 
     if (adjustments.length) {

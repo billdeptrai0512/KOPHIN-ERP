@@ -136,7 +136,7 @@ export default async function Page({
               ]}
               headers={STOCKTAKE_LINE_HEADERS}
               alignRight={[3, 4, 5]}
-              rows={docLines.map((l: any) => {
+              rows={docLines.map((l) => {
                 // Dòng chưa kiểm (counted_qty null) thì chưa có lệch, không
                 // phải lệch âm bằng cả tồn kho.
                 const diff = l.counted_qty == null ? null : Number(l.counted_qty) - Number(l.system_qty ?? 0);

@@ -36,7 +36,7 @@ async function saveIssue(formData: FormData, confirmNow: boolean) {
   const lotsByLine = confirmNow ? await Promise.all(lines.map(fetchLots)) : [];
 
   if (confirmNow) {
-    lines.forEach((l: any, i: number) => {
+    lines.forEach((l, i) => {
       const available = lotsByLine[i].reduce((s, lot) => s + Number(lot.quantity_remaining), 0);
       const required = Number(l.quantity);
       if (available < required - 0.0001) {

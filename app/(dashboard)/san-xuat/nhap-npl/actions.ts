@@ -85,10 +85,10 @@ async function saveReceipt(formData: FormData, confirmNow: boolean) {
   // Lot codes are generated here (not client-side) so they stay unique across
   // receipts — a client-guessed "MATCODE-1" collides once more than one
   // receipt has ever included that material.
-  const lotCodes = lines.map((_: any, i: number) => `${code}-${i + 1}`);
+  const lotCodes = lines.map((_, i) => `${code}-${i + 1}`);
 
   const { error: linesError } = await supabase.from("material_receipt_lines").insert(
-    lines.map((l: any, i: number) => ({
+    lines.map((l, i) => ({
       receipt_id: receiptId,
       material_id: String(l.material_id),
       material_variant_id: l.material_variant_id || null,
@@ -104,7 +104,7 @@ async function saveReceipt(formData: FormData, confirmNow: boolean) {
     const { data: lots, error: lotsError } = await supabase
       .from("material_lots")
       .insert(
-        lines.map((l: any, i: number) => ({
+        lines.map((l, i) => ({
           material_id: String(l.material_id),
           material_variant_id: l.material_variant_id || null,
           lot_code: lotCodes[i],
@@ -119,7 +119,7 @@ async function saveReceipt(formData: FormData, confirmNow: boolean) {
 
     const lotIdByCode = new Map(lots.map((lot) => [lot.lot_code, lot.id]));
     const { error: txError } = await supabase.from("warehouse_transactions").insert(
-      lines.map((l: any, i: number) => ({
+      lines.map((l, i) => ({
         direction: "in",
         material_lot_id: lotIdByCode.get(lotCodes[i]),
         quantity: Number(l.quantity),

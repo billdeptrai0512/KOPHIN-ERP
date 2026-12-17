@@ -99,11 +99,11 @@ export default async function Page({
   const allIssues = issues.data ?? [];
   const counts: Record<string, number> = { "": allIssues.length, ...countByStatus(allIssues) };
 
-  const issueQty = (i: any) =>
-    (i.material_issue_lines ?? []).reduce((s: number, l: any) => s + Number(l.quantity), 0);
-  const issueMoney = (i: any) =>
+  const issueQty = (i: (typeof allIssues)[number]) =>
+    (i.material_issue_lines ?? []).reduce((s: number, l) => s + Number(l.quantity), 0);
+  const issueMoney = (i: (typeof allIssues)[number]) =>
     (i.material_issue_lines ?? []).reduce(
-      (s: number, l: any) => s + Number(l.quantity) * Number(l.unit_cost ?? 0),
+      (s: number, l) => s + Number(l.quantity) * Number(l.unit_cost ?? 0),
       0
     ) + Number(i.shipping_fee ?? 0);
 

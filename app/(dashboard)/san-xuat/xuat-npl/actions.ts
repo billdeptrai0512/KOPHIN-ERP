@@ -50,7 +50,7 @@ async function saveIssue(formData: FormData, confirmNow: boolean) {
   // Kế hoạch trừ FIFO, tính trước khi ghi gì cả: dùng luôn cho unit_cost của
   // dòng phiếu và cho vòng trừ lô bên dưới, nên giá lưu đúng bằng giá các lô
   // thực sự bị trừ. Phiếu nháp chưa trừ lô nhưng vẫn tính để có giá tham khảo.
-  const planByLine = lines.map((l: any, i: number) => {
+  const planByLine = lines.map((l, i) => {
     let required = Number(l.quantity);
     return lotsByLine[i].flatMap((lot) => {
       if (required <= 0) return [];
@@ -59,7 +59,7 @@ async function saveIssue(formData: FormData, confirmNow: boolean) {
       return [{ lotId: lot.id, take, unitCost: Number(lot.unit_cost ?? 0) }];
     });
   });
-  const unitCostByLine = lines.map((l: any, i: number) => {
+  const unitCostByLine = lines.map((l, i) => {
     const qty = planByLine[i].reduce((s, p) => s + p.take, 0);
     return qty > 0 ? planByLine[i].reduce((s, p) => s + p.take * p.unitCost, 0) / qty : null;
   });
@@ -67,7 +67,7 @@ async function saveIssue(formData: FormData, confirmNow: boolean) {
   // Validate every line has enough stock before writing anything — a
   // deduct-then-check order would drain real lots on a rejected xuất.
   if (confirmNow) {
-    lines.forEach((l: any, i: number) => {
+    lines.forEach((l, i) => {
       const available = lotsByLine[i].reduce((s, lot) => s + Number(lot.quantity_remaining), 0);
       const required = Number(l.quantity);
       if (available < required - 0.0001) {
@@ -129,7 +129,7 @@ async function saveIssue(formData: FormData, confirmNow: boolean) {
   }
 
   const { error: linesError } = await supabase.from("material_issue_lines").insert(
-    lines.map((l: any, i: number) => ({
+    lines.map((l, i) => ({
       issue_id: issueId,
       material_id: String(l.material_id),
       material_variant_id: l.material_variant_id || null,

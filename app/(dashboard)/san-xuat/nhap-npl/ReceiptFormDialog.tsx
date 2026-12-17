@@ -49,7 +49,7 @@ export function ReceiptFormDialog({
   // ném lỗi lúc render.
   const docLines: Line[] = (doc?.lines ?? [])
     .filter((l: any) => pickByKey.has(`${l.material_id}-${l.material_variant_id ?? ""}`))
-    .map((l: any, i: number) => {
+    .map((l: any, i: any) => {
       const p = pickByKey.get(`${l.material_id}-${l.material_variant_id ?? ""}`)!;
       return {
         key: `${p.key}-${i}`,
