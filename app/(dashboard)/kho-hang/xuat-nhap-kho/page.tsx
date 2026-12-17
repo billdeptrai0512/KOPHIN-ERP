@@ -110,12 +110,14 @@ export default async function Page({
         .not("product_lot_id", "is", null)
         .order("created_at", { ascending: true });
 
-  const all = txs ?? [];
+  // Hai nhánh select khác bảng lô nên kiểu hợp nhất không có cả hai quan hệ.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const all: any[] = txs ?? [];
 
   // Số dư luỹ kế phải chạy trên TOÀN BỘ lịch sử rồi mới lọc theo khoảng thời
   // gian — lọc trước thì cột tồn kho của dòng đầu tiên sẽ sai.
   const runningByItem = new Map<string, number>();
-  const withBalance = all.map((t: any) => {
+  const withBalance = all.map((t) => {
     const lot = isNpl ? t.material_lots : t.product_lots;
     const itemId = (isNpl ? lot?.material_id : lot?.product_id) ?? "unknown";
     const delta = t.direction === "out" ? -Number(t.quantity) : Number(t.quantity);
@@ -126,7 +128,7 @@ export default async function Page({
 
   const { from, to } = rangeBounds(range);
   const rows = [...withBalance]
-    .filter((t: any) => {
+    .filter((t) => {
       const at = new Date(t.created_at);
       return (!from || at >= from) && (!to || at < to);
     })
@@ -157,7 +159,7 @@ export default async function Page({
   const itemName = (t: any) => (isNpl ? t.lot?.materials : t.lot?.products);
   const rangeHref = (key: string) => `/kho-hang/xuat-nhap-kho?view=${view}&range=${key}`;
 
-  const exportRows = rows.map((t: any) => {
+  const exportRows = rows.map((t) => {
     const item = itemName(t);
     const action = ACTION_LABEL[t.direction] ?? t.direction;
     return isNpl
@@ -225,7 +227,7 @@ export default async function Page({
 
       <DataTable
         headers={isNpl ? MATERIAL_HEADERS : PRODUCT_HEADERS}
-        rows={rows.map((t: any) => {
+        rows={rows.map((t) => {
           const item = itemName(t);
           const action = (
             <div key="a">

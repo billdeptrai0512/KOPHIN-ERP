@@ -26,7 +26,7 @@ export default async function Page({ params }: { params: Promise<{ lotId: string
       <TraceCard title="⬆ Nguồn gốc — Lô NPL đầu vào" tone="upstream">
         <DataTable
           headers={["Lô NPL", "Nguyên liệu", "Nhà cung cấp", "SL tiêu thụ", "Ngày nhập"]}
-          rows={(upstream.data ?? []).map((u: any) => [
+          rows={(upstream.data ?? []).map((u) => [
             <Link key="c" href={`/kho-hang/truy-vet/npl-${u.material_lot_id}`} className="font-medium text-primary hover:underline">
               {u.material_lot_code}
             </Link>,
@@ -55,7 +55,7 @@ export default async function Page({ params }: { params: Promise<{ lotId: string
       <TraceCard title="⬇ Phân phối — Đơn hàng & khách" tone="downstream">
         <DataTable
           headers={["Mã đơn", "Khách hàng", "SL", "Đơn giá", "Thành tiền", "Ngày"]}
-          rows={(downstream.data ?? []).map((d: any) => [
+          rows={(downstream.data ?? []).map((d) => [
             <Link key="c" href={`/don-hang/${d.order_id}`} className="font-medium text-primary hover:underline">
               {d.order_code}
             </Link>,
@@ -100,11 +100,11 @@ async function MaterialLotTrace({ id }: { id: string }) {
       <TraceCard title="⬇ Lô này đã dùng cho" tone="downstream">
         <DataTable
           headers={["Lệnh SX", "SL tiêu thụ", "Lô thành phẩm đầu ra"]}
-          rows={(consumptions ?? []).map((c: any) => [
+          rows={(consumptions ?? []).map((c) => [
             c.production_orders?.code ?? "—",
             `${num(c.qty_consumed)} ${lot.materials?.unit}`,
             <span key="pl" className="space-x-2">
-              {(c.production_orders?.product_lots ?? []).map((pl: any) => (
+              {(c.production_orders?.product_lots ?? []).map((pl) => (
                 <Link key={pl.id} href={`/kho-hang/truy-vet/${pl.id}`} className="font-medium text-primary hover:underline">
                   {pl.lot_code}
                 </Link>

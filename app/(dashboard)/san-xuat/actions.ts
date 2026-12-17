@@ -21,7 +21,7 @@ export async function createProductionOrders(formData: FormData) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const rows = await Promise.all(lines.map(async (l: any) => {
+  const rows = await Promise.all(lines.map(async (l) => {
     const qty = Number(l.planned_qty);
     if (!qty || qty <= 0) throw new Error(`Số lượng sản xuất không hợp lệ cho ${l.name ?? "sản phẩm"}`);
     return {

@@ -28,8 +28,8 @@ export async function createBom(formData: FormData) {
     if (costError) throw new Error(costError.message);
   }
 
-  const rows = products.flatMap((p: any) =>
-    materialLines.map((l: any) => ({
+  const rows = products.flatMap((p) =>
+    materialLines.map((l) => ({
       product_id: String(p.product_id),
       material_id: String(l.material_id),
       qty_per_unit: Number(l.qty_per_unit),

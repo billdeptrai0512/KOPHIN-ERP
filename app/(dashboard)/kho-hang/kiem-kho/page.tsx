@@ -92,7 +92,7 @@ export default async function Page({
 
   const counts: Record<string, number> = { all: all.length, ...countByStatus(all) };
 
-  const rows = statusFilter === "all" ? all : all.filter((s: any) => s.status === statusFilter);
+  const rows = statusFilter === "all" ? all : all.filter((s) => s.status === statusFilter);
 
   return (
     <div className="space-y-3">
@@ -108,7 +108,7 @@ export default async function Page({
           <ExportButton
             filename="phieu-kiem-kho"
             headers={STOCKTAKE_HEADERS}
-            rows={rows.map((s: any) => [
+            rows={rows.map((s) => [
               s.code,
               s.created_by ?? "",
               s.note ?? "",
@@ -160,7 +160,7 @@ export default async function Page({
             {row}
           </StocktakeFormDialog>
         )}
-        rows={rows.map((s: any) => [
+        rows={rows.map((s) => [
           <span key="c" className="font-medium text-primary">
             {s.code}
           </span>,

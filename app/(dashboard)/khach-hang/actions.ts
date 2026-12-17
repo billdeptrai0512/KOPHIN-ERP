@@ -258,12 +258,12 @@ export async function getCustomerDetail(id: string): Promise<CustomerDetail> {
   // Cộng thẳng các dòng đang hiện trong bảng Công nợ bên trên (trừ phiếu đã
   // huỷ) — tổng phải luôn khớp với chính bảng đó, không tính riêng theo một
   // nguồn khác (đơn hàng đã xác nhận) rồi lệch đi như trước.
-  const activeDebts = (debtRes.data ?? []).filter((d: any) => d.status !== "da_huy");
+  const activeDebts = (debtRes.data ?? []).filter((d) => d.status !== "da_huy");
   const ordered = activeDebts.reduce((s: number, d: any) => s + Number(d.total_amount), 0);
   const paid = activeDebts.reduce((s: number, d: any) => s + Number(d.paid_amount), 0);
 
   return {
-    orders: orders.map((o: any) => ({
+    orders: orders.map((o) => ({
       id: o.id,
       code: o.code,
       status: o.status,
@@ -272,7 +272,7 @@ export async function getCustomerDetail(id: string): Promise<CustomerDetail> {
       tags: o.tags ?? [],
       products: orderProductSummary(o) || "—",
     })),
-    debts: (debtRes.data ?? []).map((d: any) => ({
+    debts: (debtRes.data ?? []).map((d) => ({
       code: d.code,
       name: d.name,
       kind: d.kind,
@@ -281,7 +281,7 @@ export async function getCustomerDetail(id: string): Promise<CustomerDetail> {
       due_date: d.due_date,
     })),
     debtSummary: { ordered, paid, balance: ordered - paid },
-    payments: (paymentRes.data ?? []).map((p: any) => ({
+    payments: (paymentRes.data ?? []).map((p) => ({
       id: p.id,
       code: p.code,
       paid_at: p.paid_at,

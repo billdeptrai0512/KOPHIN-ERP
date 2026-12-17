@@ -33,7 +33,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   ]);
 
   // FIFO stock preview per BOM material
-  const materialIds = (bom.data ?? []).map((b: any) => b.material_id);
+  const materialIds = (bom.data ?? []).map((b) => b.material_id);
   const { data: stockLots } = await supabase
     .from("material_lots")
     .select("material_id, lot_code, quantity_remaining, received_at")
@@ -108,7 +108,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           <h3 className="font-semibold">NPL đã tiêu thụ (truy vết ngược)</h3>
           <DataTable
             headers={["Lô NPL", "Nguyên liệu", "SL tiêu thụ"]}
-            rows={(consumptions.data ?? []).map((c: any) => [
+            rows={(consumptions.data ?? []).map((c) => [
               c.material_lots?.lot_code ?? "—",
               c.material_lots?.materials?.name ?? "—",
               `${num(c.qty_consumed)} ${c.material_lots?.materials?.unit ?? ""}`,
@@ -123,7 +123,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           <h3 className="font-semibold">Lô thành phẩm đầu ra</h3>
           <DataTable
             headers={["Mã lô", "SL sản xuất", "SL còn lại", "Ngày SX", ""]}
-            rows={(outputLots.data ?? []).map((l: any) => [
+            rows={(outputLots.data ?? []).map((l) => [
               l.lot_code,
               num(l.quantity_produced),
               num(l.quantity_remaining),

@@ -26,7 +26,7 @@ export default async function Page() {
         <h3 className="font-semibold">Lô thành phẩm</h3>
         <DataTable
           headers={["Mã lô", "Sản phẩm", "SL sản xuất", "SL còn", "Ngày SX"]}
-          rows={(productLots.data ?? []).map((l: any) => [
+          rows={(productLots.data ?? []).map((l) => [
             <Link key="c" href={`/kho-hang/truy-vet/${l.id}`} className="font-medium text-primary hover:underline">
               {l.lot_code}
             </Link>,
@@ -43,7 +43,7 @@ export default async function Page() {
         <h3 className="font-semibold">Lô nguyên phụ liệu</h3>
         <DataTable
           headers={["Mã lô", "NPL", "NCC", "SL nhập", "SL còn", "Ngày nhập"]}
-          rows={(materialLots.data ?? []).map((l: any) => [
+          rows={(materialLots.data ?? []).map((l) => [
             <Link key="c" href={`/kho-hang/truy-vet/npl-${l.id}`} className="font-medium text-primary hover:underline">
               {l.lot_code}
             </Link>,

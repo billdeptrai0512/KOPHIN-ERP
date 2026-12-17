@@ -82,7 +82,7 @@ export default async function Page({
   const counts: Record<string, number> = { "": allRows.length };
   for (const r of allRows) counts[r.status] = (counts[r.status] ?? 0) + 1;
   const countByStatus = (s: string) => counts[s] ?? 0;
-  const rows = status === "" ? allRows : allRows.filter((r: any) => r.status === status);
+  const rows = status === "" ? allRows : allRows.filter((r) => r.status === status);
 
   return (
     <div className="space-y-3">
@@ -90,7 +90,7 @@ export default async function Page({
         <ExportButton
           filename="phieu-kiem-npl"
           headers={STOCKTAKE_HEADERS}
-          rows={rows.map((s: any) => [
+          rows={rows.map((s) => [
             s.code,
             s.created_by ?? "",
             s.note ?? "",
@@ -114,7 +114,7 @@ export default async function Page({
       <DataTable
         headers={STOCKTAKE_HEADERS}
         rowWrapper={(row, i) => {
-          const s: any = rows[i];
+          const s = rows[i];
           const docLines = s.material_stocktake_lines ?? [];
           return (
             <DocDetailDialog
@@ -170,7 +170,7 @@ export default async function Page({
             </DocDetailDialog>
           );
         }}
-        rows={rows.map((s: any) => [
+        rows={rows.map((s) => [
           <span key="c" className="font-medium text-primary">
             {s.code}
           </span>,

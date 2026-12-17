@@ -88,17 +88,17 @@ export default async function Page({
 
   const pickItems = buildMaterialPicks(materials.data ?? [], variants.data ?? []);
   const allReceipts = receipts.data ?? [];
-  const warehouseById = new Map((warehouses.data ?? []).map((w: any) => [w.id, w.name]));
+  const warehouseById = new Map((warehouses.data ?? []).map((w) => [w.id, w.name]));
 
   // Phiếu nháp chưa sinh lô nên không có dòng nào trong material_lots —
   // "Còn trong kho" của phiếu đó là 0, không phải thiếu dữ liệu.
   const remainingByLot = new Map(
-    (lots.data ?? []).map((l: any) => [l.lot_code, Number(l.quantity_remaining)])
+    (lots.data ?? []).map((l) => [l.lot_code, Number(l.quantity_remaining)])
   );
 
   // Lọc trong bộ nhớ: cần đếm cả 6 tab nên dù sao cũng phải tải hết phiếu.
   const counts: Record<string, number> = { "": allReceipts.length, ...countByStatus(allReceipts) };
-  const receiptRows = (status === "" ? allReceipts : allReceipts.filter((r: any) => r.status === status)).map((r: any) => ({
+  const receiptRows = (status === "" ? allReceipts : allReceipts.filter((r) => r.status === status)).map((r) => ({
     ...r,
     ...receiptFigures(r, r.material_receipt_lines ?? [], remainingByLot),
   }));
@@ -117,7 +117,7 @@ export default async function Page({
 
   // Tab "Theo mẫu mã": mỗi dòng phiếu nhập là 1 dòng.
   const lineRows = (lines.data ?? [])
-    .filter((l: any) => l.material_receipts)
+    .filter((l) => l.material_receipts)
     .sort((a: any, b: any) => (a.material_receipts.created_at < b.material_receipts.created_at ? 1 : -1));
 
   const statusHref = (s: string) =>
@@ -132,10 +132,10 @@ export default async function Page({
             <ExportButton
               filename="phieu-nhap-npl"
               headers={RECEIPT_HEADERS}
-              rows={receiptRows.map((r: any) => [
+              rows={receiptRows.map((r) => [
                 r.code,
                 r.created_by ?? "",
-                warehouseById.get(r.warehouse_id) ?? "",
+                warehouseById.get(r.warehouse_id ?? "") ?? "",
                 r.note ?? "",
                 r.suppliers?.name ?? "",
                 "",
@@ -154,7 +154,7 @@ export default async function Page({
             <ExportButton
               filename="nhap-npl-theo-mau-ma"
               headers={LINE_HEADERS}
-              rows={lineRows.map((l: any) => [
+              rows={lineRows.map((l) => [
                 l.material_receipts.code,
                 l.materials?.name ?? "",
                 l.material_variants?.code ?? "",
@@ -182,12 +182,12 @@ export default async function Page({
 
           <DataTable
             headers={RECEIPT_HEADERS}
-            rows={receiptRows.map((r: any) => [
+            rows={receiptRows.map((r) => [
               <span key="c" className="font-medium text-primary">
                 {r.code}
               </span>,
               r.created_by ?? "—",
-              warehouseById.get(r.warehouse_id) ?? "—",
+              warehouseById.get(r.warehouse_id ?? "") ?? "—",
               r.note || "—",
               r.suppliers?.name ?? "—",
               RECEIPT_KIND_LABEL[r.kind] ?? r.kind ?? "—",
@@ -244,7 +244,7 @@ export default async function Page({
       {tab === "mau-ma" && (
         <DataTable
           headers={LINE_HEADERS}
-          rows={lineRows.map((l: any) => {
+          rows={lineRows.map((l) => {
             const remaining = remainingByLot.get(l.lot_code);
             return [
               <span key="c" className="font-medium text-primary">
@@ -261,7 +261,7 @@ export default async function Page({
             ];
           })}
           rowWrapper={(row, i) => {
-            const r: any = receiptById.get(lineRows[i].receipt_id);
+            const r = receiptById.get(lineRows[i].receipt_id);
             if (!r) return row;
             return (
               <ReceiptFormDialog

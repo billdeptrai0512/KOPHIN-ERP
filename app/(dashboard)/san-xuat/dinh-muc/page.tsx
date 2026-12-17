@@ -34,8 +34,8 @@ export default async function Page() {
 
   const productVariantsByProduct = groupBy(productVariants.data ?? [], (v) => v.product_id);
   const productPicks = {
-    base: (products.data ?? []).map((p: any) => ({ key: p.id, product_id: p.id, label: `${p.name} (${p.code})`, variantCode: p.code })),
-    variant: (products.data ?? []).flatMap((p: any) => {
+    base: (products.data ?? []).map((p) => ({ key: p.id, product_id: p.id, label: `${p.name} (${p.code})`, variantCode: p.code })),
+    variant: (products.data ?? []).flatMap((p) => {
       const vs = productVariantsByProduct.get(p.id) ?? [];
       if (vs.length === 0) return [{ key: p.id, product_id: p.id, label: `${p.name} (${p.code})`, variantCode: p.code }];
       return vs.map((v) => ({ key: v.id, product_id: p.id, label: `${p.name} - ${v.code}`, variantCode: v.code }));
@@ -56,7 +56,7 @@ export default async function Page() {
   }
   const materialCost = (id: string) => costByMaterial.get(id) ?? lastCostByMaterial.get(id) ?? 0;
 
-  const materialById = new Map((materials.data ?? []).map((m: any) => [m.id, m]));
+  const materialById = new Map((materials.data ?? []).map((m) => [m.id, m]));
 
   const bomsByProduct = groupBy<any>(boms.data ?? [], (b) => b.product_id);
 
@@ -64,7 +64,7 @@ export default async function Page() {
   // mức sản phẩm nên mọi mẫu mã của cùng sản phẩm dùng chung số lượng — xem
   // ghi chú "Đồng bộ định mức cho tất cả mẫu mã" trong actions.ts. Muốn mỗi
   // mẫu mã một định mức riêng thì phải thêm boms.product_variant_id.
-  const rows = (products.data ?? []).flatMap((p: any) => {
+  const rows = (products.data ?? []).flatMap((p) => {
     const lines = bomsByProduct.get(p.id) ?? [];
     if (!lines.length) return [];
     const totalQty = lines.reduce((s: number, b: any) => s + Number(b.qty_per_unit), 0);
@@ -108,8 +108,8 @@ export default async function Page() {
               ]}
               headers={BOM_LINE_HEADERS}
               alignRight={[3, 4, 5]}
-              rows={r.lines.map((b: any) => {
-                const m: any = materialById.get(b.material_id);
+              rows={r.lines.map((b) => {
+                const m = materialById.get(b.material_id);
                 const cost = materialCost(b.material_id);
                 return [
                   <span key="c" className="font-medium text-primary">

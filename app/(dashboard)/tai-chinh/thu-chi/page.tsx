@@ -87,7 +87,7 @@ export default async function Page({
 
   const term = q.trim().toLowerCase();
   const all = (payments.data ?? []).filter(
-    (p: any) =>
+    (p) =>
       !term ||
       `${p.code} ${p.note ?? ""} ${p.customers?.name ?? ""} ${p.orders?.code ?? ""}`
         .toLowerCase()
@@ -98,7 +98,7 @@ export default async function Page({
   for (const t of TABS) counts[t.slug] = 0;
   for (const p of all) for (const t of TABS) if (matchesTab(p, t.slug)) counts[t.slug]++;
 
-  const rows = all.filter((p: any) => matchesTab(p, statusFilter));
+  const rows = all.filter((p) => matchesTab(p, statusFilter));
 
   // Chỉ phiếu đã hoàn thành mới vào sổ quỹ — nháp/huỷ/xoá không động tới tiền.
   let thu = 0;
@@ -130,13 +130,13 @@ export default async function Page({
           <ExportButton
             filename="thu-chi"
             headers={HEADERS}
-            rows={rows.map((p: any) => [
+            rows={rows.map((p) => [
               p.code,
               p.note ?? "",
               p.created_by ?? "",
               (p.tags ?? []).join("; "),
               (p.direction === "chi" ? "-" : "") + p.amount,
-              METHOD_LABEL[p.method] ?? p.method ?? "",
+              METHOD_LABEL[p.method ?? ""] ?? p.method ?? "",
               vntime(p.created_at),
               vndate(p.paid_at),
               STATUS_LABEL[p.status] ?? p.status,
@@ -172,7 +172,7 @@ export default async function Page({
             {row}
           </PaymentFormDialog>
         )}
-        rows={rows.map((p: any) => [
+        rows={rows.map((p) => [
           <span key="c" className="font-medium text-primary">
             {p.code}
           </span>,
@@ -192,7 +192,7 @@ export default async function Page({
           <span key="a" className={p.direction === "thu" ? "text-secondary" : "text-destructive"}>
             {p.direction === "chi" ? `-${vnd(p.amount)}` : vnd(p.amount)}
           </span>,
-          METHOD_LABEL[p.method] ?? p.method ?? "—",
+          METHOD_LABEL[p.method ?? ""] ?? p.method ?? "—",
           vntime(p.created_at),
           vndate(p.paid_at),
           <StatusSelect

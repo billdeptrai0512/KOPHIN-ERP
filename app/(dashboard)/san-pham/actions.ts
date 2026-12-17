@@ -82,7 +82,7 @@ export async function createProduct(formData: FormData) {
 
   if (units.length) {
     const { error: unitsError } = await supabase.from("product_units").insert(
-      units.map((u: any) => ({
+      units.map((u) => ({
         product_id: product.id,
         unit_name: String(u.unit_name),
         conversion_factor: Number(u.conversion_factor),
@@ -94,7 +94,7 @@ export async function createProduct(formData: FormData) {
   if (variants.length) {
     const { error: variantsError } = await supabase
       .from("product_variants")
-      .insert(variants.map((v: any) => variantValues(v, product.id)));
+      .insert(variants.map((v) => variantValues(v, product.id)));
     if (variantsError) throw new Error(variantsError.message);
   }
 
@@ -119,7 +119,7 @@ export async function updateProduct(formData: FormData) {
   if (unitsDeleteError) throw new Error(unitsDeleteError.message);
   if (units.length) {
     const { error: unitsError } = await supabase.from("product_units").insert(
-      units.map((u: any) => ({
+      units.map((u) => ({
         product_id: id,
         unit_name: String(u.unit_name),
         conversion_factor: Number(u.conversion_factor),
@@ -131,7 +131,7 @@ export async function updateProduct(formData: FormData) {
   // Bỏ bớt giá trị thuộc tính là mất mẫu mã tương ứng. Mẫu mã đã có lô hàng
   // thì khoá ngoại của product_lots chặn lại — đúng ý: xoá được thì tồn kho
   // của lô đó thành mồ côi.
-  const keptIds = variants.map((v: any) => v.id).filter(Boolean);
+  const keptIds = variants.map((v) => v.id).filter(Boolean);
   const removed = supabase.from("product_variants").delete().eq("product_id", id);
   const { error: variantDeleteError } = await (keptIds.length
     ? removed.not("id", "in", `(${keptIds.join(",")})`)
@@ -141,7 +141,7 @@ export async function updateProduct(formData: FormData) {
   if (variants.length) {
     const { error: variantsError } = await supabase
       .from("product_variants")
-      .upsert(variants.map((v: any) => ({ ...(v.id ? { id: v.id } : {}), ...variantValues(v, id) })));
+      .upsert(variants.map((v) => ({ ...(v.id ? { id: v.id } : {}), ...variantValues(v, id) })));
     if (variantsError) throw new Error(variantsError.message);
   }
 
@@ -266,7 +266,7 @@ export async function getSupplierDetail(id: string): Promise<SupplierDetail> {
       status: d.status,
     })),
     debtSummary: { receivable, payable, total: receivable + payable },
-    payments: (payments ?? []).map((p: any) => ({
+    payments: (payments ?? []).map((p) => ({
       id: p.id,
       code: p.code,
       paid_at: p.paid_at,

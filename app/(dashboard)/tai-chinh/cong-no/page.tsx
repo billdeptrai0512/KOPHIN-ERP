@@ -49,7 +49,7 @@ export default async function Page({
   ]);
 
   const term = q.trim().toLowerCase();
-  const byKind = (debts.data ?? []).filter((d: any) => kindFilter === "all" || d.kind === kindFilter);
+  const byKind = (debts.data ?? []).filter((d) => kindFilter === "all" || d.kind === kindFilter);
   // partner = "c:<id>" (khách) hoặc "s:<id>" (nhà cung cấp); ngày so theo giờ VN.
   const [lo, hi] = from && to && from > to ? [to, from] : [from, to]; // chọn ngược thì đổi chỗ
   const all = byKind.filter((d) => {
@@ -75,7 +75,7 @@ export default async function Page({
   const counts: Record<string, number> = { all: all.length };
   for (const s of STATUSES) counts[s.slug] = 0;
   for (const d of all) counts[d.status] = (counts[d.status] ?? 0) + 1;
-  const rows = statusFilter === "all" ? all : all.filter((d: any) => d.status === statusFilter);
+  const rows = statusFilter === "all" ? all : all.filter((d) => d.status === statusFilter);
 
   // Công nợ đã huỷ không còn là nghĩa vụ nên không cộng vào tổng; còn lại tính
   // phần chưa tất toán (tổng - đã trả/thu), khớp 2 số ở chân bảng Pancake.
@@ -111,7 +111,7 @@ export default async function Page({
             <ExportButton
               filename="cong-no"
               headers={HEADERS}
-              rows={rows.map((d: any) => [
+              rows={rows.map((d) => [
                 d.code,
                 d.suppliers?.name ?? d.customers?.name ?? "",
                 d.suppliers?.phone ?? d.customers?.phone ?? "",
@@ -179,7 +179,7 @@ export default async function Page({
               {row}
             </DebtFormDialog>
           )}
-          rows={rows.map((d: any) => [
+          rows={rows.map((d) => [
             <BulkCheckbox key="sel" id={d.id} />,
             <span key="c" className="font-medium text-primary">
               {d.code}

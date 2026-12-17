@@ -76,8 +76,8 @@ export default async function Page({
 
   const materialRows = materials.data ?? [];
   const variantRows = materialVariants.data ?? [];
-  const categories = [...new Set(materialRows.map((m: any) => m.category).filter(Boolean))] as string[];
-  const materialTypes = [...new Set(materialRows.map((m: any) => m.material_type).filter(Boolean))] as string[];
+  const categories = [...new Set(materialRows.map((m) => m.category).filter(Boolean))] as string[];
+  const materialTypes = [...new Set(materialRows.map((m) => m.material_type).filter(Boolean))] as string[];
 
   const attributesByMaterial = new Map<string, { name: string; value: string }[]>();
   for (const a of materialAttributes.data ?? []) {
@@ -138,10 +138,10 @@ export default async function Page({
 
   // Lịch sử điều chỉnh: sổ kho lọc theo các lô của mẫu mã đó,
   // "Tồn kho" là số dư cộng dồn theo thứ tự thời gian.
-  const keyByLot = new Map((lots.data ?? []).map((l: any) => [l.id, lotKey(l)]));
+  const keyByLot = new Map((lots.data ?? []).map((l) => [l.id, lotKey(l)]));
   const historyByKey = new Map<string, { action: string; change: number; balance: number; at: string }[]>();
   for (const t of transactions.data ?? []) {
-    const key = keyByLot.get(t.material_lot_id);
+    const key = keyByLot.get(t.material_lot_id ?? "");
     if (!key) continue;
     const rows = historyByKey.get(key) ?? [];
     const change = t.direction === "out" ? -Number(t.quantity) : Number(t.quantity);
@@ -155,14 +155,14 @@ export default async function Page({
   }
 
   // 1 NPL không có mẫu mã => 1 dòng mặc định mã "1" (giống Pancake).
-  const variantList = materialRows.flatMap((m: any) => {
+  const variantList = materialRows.flatMap((m) => {
     const vs = variantsByMaterial.get(m.id) ?? [];
     if (vs.length === 0)
       return [
         { id: "", key: m.id, material: m, code: "1", sale_price: null, cost_price: null, image_url: m.image_url },
       ];
     // Mẫu mã chưa có ảnh riêng thì mượn ảnh của NPL, khỏi để trống cả cột.
-    return vs.map((v: any) => ({
+    return vs.map((v) => ({
       id: v.id,
       key: v.id,
       material: m,
@@ -177,7 +177,7 @@ export default async function Page({
 
   // Bản thô cho nút Xuất: cùng thứ tự cột với bảng đang hiển thị, nhưng để số
   // trần (không format tiền/đơn vị) cho Excel còn tính toán được.
-  const nplExportRows = materialRows.map((m: any) => {
+  const nplExportRows = materialRows.map((m) => {
     const s = statsByMaterial.get(m.id) ?? { received: 0, remaining: 0, costIn: 0, lastCost: 0 };
     return [
       m.code,
@@ -247,7 +247,7 @@ export default async function Page({
                   </td>
                 </tr>
               )}
-              {materialRows.map((m: any) => (
+              {materialRows.map((m) => (
                 <MaterialFormDialog
                   key={m.id}
                   {...formProps}
@@ -264,7 +264,7 @@ export default async function Page({
                     low_stock_alert: m.low_stock_alert,
                     low_stock_threshold: Number(m.low_stock_threshold ?? 0),
                     attributes: attributesByMaterial.get(m.id) ?? [],
-                    variants: (variantsByMaterial.get(m.id) ?? []).map((v: any) => ({
+                    variants: (variantsByMaterial.get(m.id) ?? []).map((v) => ({
                       id: v.id,
                       code: v.code,
                       barcode: v.barcode ?? "",

@@ -97,7 +97,7 @@ async function saveIssue(formData: FormData, confirmNow: boolean) {
   }
 
   const { error: linesError } = await supabase.from("product_issue_lines").insert(
-    lines.map((l: any) => ({
+    lines.map((l) => ({
       issue_id: issueId,
       product_id: String(l.product_id),
       unit_price: l.unit_price ? Number(l.unit_price) : null,

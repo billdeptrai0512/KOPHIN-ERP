@@ -40,7 +40,7 @@ async function saveStocktake(formData: FormData, finalize: boolean) {
   if (error) throw new Error(error.message);
 
   const { error: linesError } = await supabase.from("material_stocktake_lines").insert(
-    lines.map((l: any) => ({
+    lines.map((l) => ({
       stocktake_id: stocktake.id,
       material_id: String(l.material_id),
       material_variant_id: l.material_variant_id || null,

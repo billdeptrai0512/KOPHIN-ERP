@@ -87,7 +87,7 @@ export default async function Page({
   // Tìm theo mã phiếu hoặc ghi chú, áp trước khi đếm tab để số trên tab khớp
   // với bảng đang hiển thị.
   const all = (issues.data ?? []).filter(
-    (i: any) => !term || `${i.code} ${i.note ?? ""}`.toLowerCase().includes(term)
+    (i) => !term || `${i.code} ${i.note ?? ""}`.toLowerCase().includes(term)
   );
 
   const issueQty = (i: any) =>
@@ -100,7 +100,7 @@ export default async function Page({
 
   // Lọc trong bộ nhớ: cần đếm cả 5 tab nên dù sao cũng phải tải hết phiếu.
   const counts: Record<string, number> = { "": all.length, ...countByStatus(all) };
-  const rows = (statusFilter === "" ? all : all.filter((i: any) => i.status === statusFilter)).map((i: any) => ({
+  const rows = (statusFilter === "" ? all : all.filter((i) => i.status === statusFilter)).map((i) => ({
     ...i,
     qty: issueQty(i),
     money: issueMoney(i),
@@ -123,7 +123,7 @@ export default async function Page({
           <ExportButton
             filename="phieu-xuat-hang"
             headers={ISSUE_HEADERS}
-            rows={rows.map((i: any) => [
+            rows={rows.map((i) => [
               i.code,
               i.created_by ?? "",
               "Kho thành phẩm",
@@ -173,7 +173,7 @@ export default async function Page({
             {row}
           </IssueFormDialog>
         )}
-        rows={rows.map((i: any) => [
+        rows={rows.map((i) => [
           <span key="c" className="font-medium text-primary">
             {i.code}
           </span>,

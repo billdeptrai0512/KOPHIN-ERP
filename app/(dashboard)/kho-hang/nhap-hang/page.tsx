@@ -98,18 +98,18 @@ export default async function Page({
   // Tìm theo mã phiếu hoặc ghi chú, áp trước khi đếm tab để số trên tab khớp
   // với bảng đang hiển thị.
   const all = (receipts.data ?? []).filter(
-    (r: any) => !term || `${r.code} ${r.note ?? ""}`.toLowerCase().includes(term)
+    (r) => !term || `${r.code} ${r.note ?? ""}`.toLowerCase().includes(term)
   );
 
   // Phiếu nháp chưa sinh lô nên không có dòng nào trong product_lots — "Còn
   // trong kho" của phiếu đó là 0, không phải thiếu dữ liệu.
   const remainingByLot = new Map(
-    (lots.data ?? []).map((l: any) => [l.lot_code, Number(l.quantity_remaining)])
+    (lots.data ?? []).map((l) => [l.lot_code, Number(l.quantity_remaining)])
   );
 
   // Lọc trong bộ nhớ: cần đếm cả 6 tab nên dù sao cũng phải tải hết phiếu.
   const counts: Record<string, number> = { "": all.length, ...countByStatus(all) };
-  const rows = (statusFilter === "" ? all : all.filter((r: any) => r.status === statusFilter)).map((r: any) => ({
+  const rows = (statusFilter === "" ? all : all.filter((r) => r.status === statusFilter)).map((r) => ({
     ...r,
     ...receiptFigures(r, r.product_receipt_lines ?? [], remainingByLot),
   }));
@@ -128,7 +128,7 @@ export default async function Page({
   // Tab "Theo mẫu mã": mỗi dòng phiếu nhập là 1 dòng.
   const lineRows = (lines.data ?? [])
     .filter(
-      (l: any) =>
+      (l) =>
         l.product_receipts &&
         (!term ||
           `${l.product_receipts.code} ${l.products?.name ?? ""} ${l.products?.code ?? ""}`
@@ -158,7 +158,7 @@ export default async function Page({
             <ExportButton
               filename="phieu-nhap-hang"
               headers={RECEIPT_HEADERS}
-              rows={rows.map((r: any) => [
+              rows={rows.map((r) => [
                 r.code,
                 r.created_by ?? "",
                 "Kho thành phẩm",
@@ -180,7 +180,7 @@ export default async function Page({
             <ExportButton
               filename="nhap-hang-theo-mau-ma"
               headers={LINE_HEADERS}
-              rows={lineRows.map((l: any) => [
+              rows={lineRows.map((l) => [
                 l.product_receipts.code,
                 l.products?.name ?? "",
                 l.products?.code ?? "",
@@ -232,7 +232,7 @@ export default async function Page({
                 {row}
               </ReceiptFormDialog>
             )}
-            rows={rows.map((r: any) => [
+            rows={rows.map((r) => [
               <span key="c" className="font-medium text-primary">
                 {r.code}
               </span>,
@@ -283,7 +283,7 @@ export default async function Page({
         <DataTable
           headers={LINE_HEADERS}
           rowWrapper={(row, i) => {
-            const r: any = receiptById.get(lineRows[i].receipt_id);
+            const r = receiptById.get(lineRows[i].receipt_id);
             if (!r) return row;
             return (
               <ReceiptFormDialog
@@ -297,7 +297,7 @@ export default async function Page({
               </ReceiptFormDialog>
             );
           }}
-          rows={lineRows.map((l: any) => {
+          rows={lineRows.map((l) => {
             const remaining = remainingByLot.get(l.lot_code);
             return [
               <span key="c" className="font-medium text-primary">

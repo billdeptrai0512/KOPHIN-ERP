@@ -69,12 +69,12 @@ export default async function Page({
 
   const term = q.trim().toLowerCase();
   const all = (customers.data ?? []).filter(
-    (c: any) =>
+    (c) =>
       !term || `${c.name} ${c.phone ?? ""} ${c.email ?? ""} ${c.address ?? ""}`.toLowerCase().includes(term)
   );
 
-  const rows = (typeFilter === "all" ? all : all.filter((c: any) => c.customer_type === typeFilter)).map(
-    (c: any) => ({ ...c, agg: statsById.get(c.id)! })
+  const rows = (typeFilter === "all" ? all : all.filter((c) => c.customer_type === typeFilter)).map(
+    (c) => ({ ...c, agg: statsById.get(c.id)! })
   );
   if (sort === "name_asc") rows.sort((a: any, b: any) => a.name.localeCompare(b.name, "vi"));
 
@@ -108,7 +108,7 @@ export default async function Page({
           <ExportButton
             filename="khach-hang"
             headers={HEADERS}
-            rows={rows.map((c: any) => [
+            rows={rows.map((c) => [
               c.name,
               statusLabel(c.status),
               c.level ?? "",
@@ -153,7 +153,7 @@ export default async function Page({
             {row}
           </RowNav>
         )}
-        rows={rows.map((c: any) => [
+        rows={rows.map((c) => [
           <span key="n" className="font-medium text-primary">
             {c.name}
           </span>,

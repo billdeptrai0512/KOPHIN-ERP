@@ -93,7 +93,7 @@ export default async function Page({
   ]);
 
   const pickItems = buildMaterialPicks(materials.data ?? [], variants.data ?? [], lots.data ?? []);
-  const warehouseById = new Map((warehouses.data ?? []).map((w: any) => [w.id, w.name]));
+  const warehouseById = new Map((warehouses.data ?? []).map((w) => [w.id, w.name]));
 
   // Lọc trong bộ nhớ: cần đếm cả 5 tab nên dù sao cũng phải tải hết phiếu.
   const allIssues = issues.data ?? [];
@@ -107,8 +107,8 @@ export default async function Page({
       0
     ) + Number(i.shipping_fee ?? 0);
 
-  const issueRows = (status === "" ? allIssues : allIssues.filter((i: any) => i.status === status)).map(
-    (i: any) => ({ ...i, qty: issueQty(i), money: issueMoney(i) })
+  const issueRows = (status === "" ? allIssues : allIssues.filter((i) => i.status === status)).map(
+    (i) => ({ ...i, qty: issueQty(i), money: issueMoney(i) })
   );
 
   return (
@@ -117,10 +117,10 @@ export default async function Page({
         <ExportButton
           filename="phieu-xuat-npl"
           headers={ISSUE_HEADERS}
-          rows={issueRows.map((i: any) => [
+          rows={issueRows.map((i) => [
             i.code,
             i.created_by ?? "",
-            warehouseById.get(i.warehouse_id) ?? "",
+            warehouseById.get(i.warehouse_id ?? "") ?? "",
             i.suppliers?.name ?? "",
             i.note ?? "",
             i.production_orders?.code ?? "",
@@ -143,7 +143,7 @@ export default async function Page({
       <DataTable
         headers={ISSUE_HEADERS}
         rowWrapper={(row, idx) => {
-          const i: any = issueRows[idx];
+          const i = issueRows[idx];
           return (
             <IssueFormDialog
               key={i.id}
@@ -157,12 +157,12 @@ export default async function Page({
             </IssueFormDialog>
           );
         }}
-        rows={issueRows.map((i: any) => [
+        rows={issueRows.map((i) => [
           <span key="c" className="font-medium text-primary">
             {i.code}
           </span>,
           i.created_by ?? "—",
-          warehouseById.get(i.warehouse_id) ?? "—",
+          warehouseById.get(i.warehouse_id ?? "") ?? "—",
           i.suppliers?.name ?? "—",
           i.note ?? "—",
           i.production_orders?.code ?? "—",

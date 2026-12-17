@@ -116,7 +116,7 @@ export default async function Page({
   // một cột chưa chắc đã có sẵn trên DB thật sẽ làm literally cả bảng đơn
   // hàng trống trơn nếu cột thiếu, xem 0028).
   const taxCodeByCustomer = new Map(
-    (customerRes.data ?? []).map((c: any) => [c.id, c.invoice_tax_code || c.cccd || ""])
+    (customerRes.data ?? []).map((c) => [c.id, c.invoice_tax_code || c.cccd || ""])
   );
 
   // Tìm theo mã đơn / khách hàng / SĐT / ghi chú nội bộ, áp trước khi đếm tab
@@ -154,7 +154,7 @@ export default async function Page({
 
   // Bộ lọc điện thoại chọn được nhiều trạng thái: "new,packing".
   const wanted = status.split(",");
-  const rows = status ? all.filter((o: any) => wanted.includes(o.status)) : all;
+  const rows = status ? all.filter((o) => wanted.includes(o.status)) : all;
   if (sort === "created_asc") rows.reverse();
   else if (sort === "name_asc" || sort === "name_desc") {
     rows.sort((a: any, b: any) => (a.customers?.name ?? "").localeCompare(b.customers?.name ?? "", "vi"));
@@ -163,7 +163,7 @@ export default async function Page({
 
   // Cả export lẫn bảng đều cần products theo từng dòng — tính 1 lần thay vì
   // gọi orderProductLines(o) riêng trong mỗi rows.map().
-  const rowsWithProducts = rows.map((o: any) => ({ o, products: orderProductLines(o) }));
+  const rowsWithProducts = rows.map((o) => ({ o, products: orderProductLines(o) }));
   const rowIds = rowsWithProducts.map(({ o }) => o.id as string);
 
   return (
@@ -220,7 +220,7 @@ export default async function Page({
                 o.code,
                 o.note_invoice ?? "",
                 vntime(o.created_at),
-                PAYMENT_METHOD_LABEL[o.payment_method] ?? "",
+                PAYMENT_METHOD_LABEL[o.payment_method ?? ""] ?? "",
                 o.customers?.name ?? "",
                 taxCodeByCustomer.get(o.customer_id) || "",
                 o.customers?.phone ?? "",
@@ -242,7 +242,7 @@ export default async function Page({
             <MobileFilters
               params={compact({ ...filters, status, sort: sortParam })}
               today={isoDay(now)}
-              customers={(customerRes.data ?? []).map((c: any) => ({ value: c.id, label: c.name }))}
+              customers={(customerRes.data ?? []).map((c) => ({ value: c.id, label: c.name }))}
               payments={Object.entries(PAYMENT_METHOD_LABEL).map(([value, label]) => ({ value, label }))}
               shippingUnits={shippingUnits}
             />
@@ -303,7 +303,7 @@ export default async function Page({
                 <Clock className="size-4 md:hidden" />
                 {vntime(o.created_at)}
               </span>,
-              <span key="pm">{PAYMENT_METHOD_LABEL[o.payment_method] ?? "—"}</span>,
+              <span key="pm">{PAYMENT_METHOD_LABEL[o.payment_method ?? ""] ?? "—"}</span>,
               // Tên khách để trơn: cả dòng đã dẫn sang chi tiết đơn, hồ sơ khách mở
               // từ thẻ khách trong đó. Giữ <span>: chuỗi trần ở ô này từng làm
               // Slot bọc dòng ném lỗi lúc render phía server.

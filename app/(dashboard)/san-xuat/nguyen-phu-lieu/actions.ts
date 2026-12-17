@@ -49,7 +49,7 @@ export async function createMaterial(formData: FormData) {
 
   if (attributes.length) {
     const { error: attrError } = await supabase.from("material_attributes").insert(
-      attributes.map((a: any) => ({
+      attributes.map((a) => ({
         material_id: material.id,
         name: String(a.name),
         value: String(a.value),
@@ -59,7 +59,7 @@ export async function createMaterial(formData: FormData) {
   }
 
   const { error: variantsError } = await supabase.from("material_variants").insert(
-    variants.map((v: any) => ({
+    variants.map((v) => ({
       material_id: material.id,
       ...variantValues(v),
     }))
@@ -125,12 +125,12 @@ export async function updateMaterial(formData: FormData) {
   if (attrDeleteError) throw new Error(attrDeleteError.message);
   if (attributes.length) {
     const { error: attrError } = await supabase.from("material_attributes").insert(
-      attributes.map((a: any) => ({ material_id: id, name: String(a.name), value: String(a.value) }))
+      attributes.map((a) => ({ material_id: id, name: String(a.name), value: String(a.value) }))
     );
     if (attrError) throw new Error(attrError.message);
   }
 
-  const keptIds = variants.map((v: any) => v.id).filter(Boolean);
+  const keptIds = variants.map((v) => v.id).filter(Boolean);
   const removed = supabase.from("material_variants").delete().eq("material_id", id);
   const { error: variantDeleteError } = await (keptIds.length
     ? removed.not("id", "in", `(${keptIds.join(",")})`)
@@ -138,7 +138,7 @@ export async function updateMaterial(formData: FormData) {
   if (variantDeleteError) throw new Error(variantDeleteError.message);
 
   const { error: variantsError } = await supabase.from("material_variants").upsert(
-    variants.map((v: any) => ({
+    variants.map((v) => ({
       ...(v.id ? { id: v.id } : {}),
       material_id: id,
       ...variantValues(v),

@@ -100,7 +100,7 @@ export default async function Page({
   // Lọc trong bộ nhớ: cần đếm cả 6 tab nên dù sao cũng phải tải hết lệnh.
   const allOrders = ordersRes.data ?? [];
   const counts: Record<string, number> = { "": allOrders.length, ...countByStatus(allOrders) };
-  const orders = status === "" ? allOrders : allOrders.filter((o: any) => o.status === status);
+  const orders = status === "" ? allOrders : allOrders.filter((o) => o.status === status);
 
   // Tab "Thống kê": gộp sản lượng theo sản phẩm, lệnh đã huỷ không tính vào.
   const statsByProduct = new Map<string, { name: string; code: string; orders: number; planned: number; actual: number }>();
@@ -139,7 +139,7 @@ export default async function Page({
             <ExportButton
               filename="lenh-san-xuat"
               headers={ORDER_HEADERS}
-              rows={orders.map((o: any) => [
+              rows={orders.map((o) => [
                 o.code,
                 `${o.products?.name ?? ""} x ${o.planned_qty}`,
                 o.product_variants?.code ?? o.products?.code ?? "",
@@ -202,7 +202,7 @@ export default async function Page({
           <DataTable
             headers={ORDER_HEADERS}
             rowWrapper={(row, i) => {
-              const o: any = orders[i];
+              const o = orders[i];
               const bomLines = bomsByProduct[o.product_id] ?? [];
               const planned = Number(o.planned_qty ?? 0);
               return (
@@ -252,7 +252,7 @@ export default async function Page({
                 </DocDetailDialog>
               );
             }}
-            rows={orders.map((o: any) => [
+            rows={orders.map((o) => [
               <span key="c" className="font-medium text-primary">
                 {o.code}
               </span>,
