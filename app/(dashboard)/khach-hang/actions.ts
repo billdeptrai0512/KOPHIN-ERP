@@ -3,6 +3,7 @@
 import type { Database } from "@/lib/supabase/db";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { normPhone } from "@/lib/format";
 import { parseJsonArray } from "@/lib/utils";
 import { buildCustomerPicks, type CustomerAddress } from "@/lib/customer-picks";
 import { orderProductSummary } from "@/lib/order-lines";
@@ -30,7 +31,8 @@ function customerValues(formData: FormData) {
     "invoice_tax_code",
     "invoice_address",
   ]) {
-    set(key, trimmed(key));
+    const v = trimmed(key);
+    set(key, key === "phone" && v ? normPhone(v) : v);
   }
   set("customer_type", String(formData.get("customer_type") || "ban_le"));
   set("status", String(formData.get("status") || "active"));
@@ -95,7 +97,7 @@ export async function updateCustomer(formData: FormData) {
 // Sửa nhanh SĐT/email ngay trên form tạo đơn (rời ô là lưu).
 export async function updateCustomerContact(id: string, field: "phone" | "email", value: string) {
   if (field !== "phone" && field !== "email") throw new Error("Trường không hợp lệ");
-  const trimmed = value.trim();
+  const trimmed = field === "phone" ? normPhone(value.trim()) : value.trim();
   if (!trimmed) return;
 
   const supabase = await createClient();

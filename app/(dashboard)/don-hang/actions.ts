@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { normPhone } from "@/lib/format";
 import { ORDER_STATUSES, isBackward, isLocked } from "@/lib/orderStatus";
 import type { SaveOrderPayload } from "../ban-hang/types";
 
@@ -10,6 +11,9 @@ import type { SaveOrderPayload } from "../ban-hang/types";
 // that ever set it, so stock deducted at order creation could never be returned.
 export async function cancelOrder(orderId: string) {
   const supabase = await createClient();
+  // Đã gửi/nhận/thu tiền thì không huỷ: cùng luật khoá với đổi trạng thái và sửa đơn.
+  const { data: cur } = await supabase.from("orders").select("status").eq("id", orderId).single();
+  if (cur && isBackward(cur.status, "cancelled")) throw new Error("Đơn đã gửi hàng, không thể huỷ");
   const { error } = await supabase.rpc("cancel_order", { p_order_id: orderId });
   if (error) throw new Error(error.message);
 
@@ -77,8 +81,9 @@ export async function bulkUpdateOrderStatus(ids: string[], status: string) {
 // update_sales_order (0022) hoàn lại tồn của các dòng cũ rồi phân bổ FIFO lại
 // theo dòng mới, nên đơn sửa hụt tồn sẽ rollback chứ không để kho lệch.
 // Lỗi trả về bằng { error }: production che mất câu báo lỗi nếu throw (xem saveOrder).
-export async function updateOrder(orderId: string, payload: SaveOrderPayload) {
+export async function updateOrder(orderId: string, input: SaveOrderPayload) {
   const supabase = await createClient();
+  const payload = { ...input, customerPhone: normPhone(input.customerPhone), recipientPhone: normPhone(input.recipientPhone) };
 
   // Đã gửi hàng/nhận/thu tiền: không lùi trạng thái, không đổi sản phẩm (thanh toán vẫn sửa được).
   const { data: cur } = await supabase

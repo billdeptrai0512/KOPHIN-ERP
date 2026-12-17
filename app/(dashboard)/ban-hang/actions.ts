@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { normPhone } from "@/lib/format";
 import type { SaveOrderPayload } from "./types";
 
 // Customer upsert, FIFO lot allocation, and stock deduction all happen inside the
@@ -13,8 +14,9 @@ import type { SaveOrderPayload } from "./types";
 // gọi tự quyết định báo thành công kiểu gì (toast) rồi điều hướng.
 // Lỗi trả về bằng { error } chứ không throw: bản production của Next che mất câu
 // báo lỗi của mọi thứ server action ném ra, người dùng không biết sai ở đâu.
-export async function saveOrder(payload: SaveOrderPayload) {
+export async function saveOrder(input: SaveOrderPayload) {
   const supabase = await createClient();
+  const payload = { ...input, customerPhone: normPhone(input.customerPhone), recipientPhone: normPhone(input.recipientPhone) };
 
   const { data, error } = await supabase.rpc("create_sales_order", { payload }).single();
   if (error) return { error: error.message };

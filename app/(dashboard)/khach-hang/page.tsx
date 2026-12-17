@@ -8,7 +8,7 @@ import { ExportButton } from "@/components/dashboard/ExportButton";
 import { SearchBox } from "@/components/dashboard/SearchBox";
 import { ColumnVisibilityMenu } from "@/components/dashboard/ColumnVisibilityMenu";
 import { buildCustomerPicks } from "@/lib/customer-picks";
-import { num, vnd, vndate, vntime } from "@/lib/format";
+import { normPhone, num, vnd, vndate, vntime } from "@/lib/format";
 import { RowNav } from "./RowNav";
 import { CustomerFilters } from "./CustomerFilters";
 
@@ -67,10 +67,10 @@ export default async function Page({
     buildCustomerPicks(customers.data ?? [], orders.data ?? []).map((p) => [p.id, p.stats])
   );
 
-  const term = q.trim().toLowerCase();
+  const term = /^[\d\s.\-()+]+$/.test(q.trim()) ? normPhone(q.trim()) : q.trim().toLowerCase();
   const all = (customers.data ?? []).filter(
     (c) =>
-      !term || `${c.name} ${c.phone ?? ""} ${c.email ?? ""} ${c.address ?? ""}`.toLowerCase().includes(term)
+      !term || `${c.name} ${c.phone ?? ""} ${normPhone(c.phone ?? "")} ${c.email ?? ""} ${c.address ?? ""}`.toLowerCase().includes(term)
   );
 
   const rows = (typeFilter === "all" ? all : all.filter((c) => c.customer_type === typeFilter)).map(

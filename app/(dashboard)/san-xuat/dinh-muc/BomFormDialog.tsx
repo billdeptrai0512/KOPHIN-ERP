@@ -34,7 +34,7 @@ export function BomFormDialog({
   const [materialRows, setMaterialRows] = useState<MaterialRow[]>([]);
 
   function addProduct(p: ProductPick) {
-    if (productRows.some((r) => r.key === p.key)) return;
+    if (productRows.some((r) => r.product_id === p.product_id)) return; // mẫu mã cùng sản phẩm dùng chung định mức
     setProductRows((rows) => [
       ...rows,
       { key: p.key, product_id: p.product_id, name: p.label, variantCode: p.variantCode, processing_cost: "", depreciation_cost: "", outside_service_cost: "" },
@@ -45,7 +45,7 @@ export function BomFormDialog({
   }
 
   function addMaterial(m: MaterialPick) {
-    if (materialRows.some((r) => r.key === m.key)) return;
+    if (materialRows.some((r) => r.material_id === m.material_id)) return;
     setMaterialRows((rows) => [...rows, { key: m.key, material_id: m.material_id, name: m.label, unit: m.unit, qty_per_unit: "" }]);
   }
   function updateMaterial(key: string, patch: Partial<MaterialRow>) {
@@ -91,7 +91,7 @@ export function BomFormDialog({
                 Sản phẩm
               </button>
             </div>
-            <Select onValueChange={(key) => { const p = productPicks[mode].find((x) => x.key === key); if (p) addProduct(p); }}>
+            <Select value="" onValueChange={(key) => { const p = productPicks[mode].find((x) => x.key === key); if (p) addProduct(p); }}>
               <SelectTrigger className="w-full">
                 <Search className="size-4 text-muted-foreground/50" />
                 <SelectValue placeholder="Nhập mã, tên sản phẩm hoặc Barcode" />
@@ -172,7 +172,7 @@ export function BomFormDialog({
           <div className="space-y-2 rounded-xl border bg-card">
             <div className="flex items-center justify-between px-4 pt-3">
               <h4 className="text-sm font-semibold">Nguyên phụ liệu</h4>
-              <Select onValueChange={(key) => { const m = materialPicks.find((x) => x.key === key); if (m) addMaterial(m); }}>
+              <Select value="" onValueChange={(key) => { const m = materialPicks.find((x) => x.key === key); if (m) addMaterial(m); }}>
                 <SelectTrigger className="w-56">
                   <SelectValue placeholder="Thêm nguyên phụ liệu" />
                 </SelectTrigger>
@@ -237,7 +237,10 @@ export function BomFormDialog({
               <input type="checkbox" checked disabled />
               Đồng bộ định mức cho tất cả mẫu mã
             </label>
-            <Button type="submit">
+            <Button
+              type="submit"
+              disabled={!productRows.length || !materialRows.length || materialRows.some((r) => !(Number(r.qty_per_unit) > 0))}
+            >
               <Plus className="size-3.5" /> Tạo
             </Button>
           </div>

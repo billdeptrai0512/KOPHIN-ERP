@@ -102,7 +102,7 @@ export function SpinnerInput({
         onBlur={() => setText(null)}
         onChange={(e) => {
           const typed = e.target.value;
-          const raw = formatThousands ? parseMoney(typed) : typed.replace(DECIMAL_CHARS, "");
+          const raw = formatThousands ? parseMoney(typed) : typed.replace(",", ".").replace(DECIMAL_CHARS, "");
           setText(formatThousands ? raw.replace(".", ",") : raw);
           const n = Number(raw);
           onChange(Number.isFinite(n) ? n : 0);

@@ -190,10 +190,15 @@ export function ProductFormDialog({
     .filter((a) => a.name.trim())
     .map((a) => ({
       name: a.name.trim(),
-      values: a.valuesRaw
-        .split(",")
-        .map((v) => v.trim())
-        .filter(Boolean),
+      values: [
+        ...new Map(
+          a.valuesRaw
+            .split(",")
+            .map((v) => v.trim())
+            .filter(Boolean)
+            .map((v) => [v.toLowerCase(), v])
+        ).values(),
+      ],
     }))
     .filter((a) => a.values.length > 0);
 
@@ -218,6 +223,28 @@ export function ProductFormDialog({
         },
       ];
 
+  // Mã mẫu mã sinh từ giá trị đã bỏ dấu/ký tự lạ ("1 kg" và "1kg", "Đỏ" và "Do" ra cùng
+  // mã) và product_variants.code là duy nhất: báo ngay thay vì để insert lỗi.
+  const variantCodes = variantRows.map((v) => v.code);
+  const variantError =
+    new Set(variantCodes).size !== variantCodes.length
+      ? "Có mẫu mã trùng mã sau khi bỏ dấu và ký tự đặc biệt — đổi lại giá trị thuộc tính cho khác nhau."
+      : parsedAttrs.length && variantCodes.some((c) => c.endsWith("-") || c.includes("--"))
+        ? "Có giá trị thuộc tính chỉ gồm ký tự đặc biệt nên không sinh được mã mẫu mã."
+        : null;
+  const unitError = units.some((u) => !u.unit_name.trim() || !(Number(u.conversion_factor) > 0))
+    ? "Đơn vị quy đổi cần có tên và hệ số lớn hơn 0."
+    : null;
+  const formError = variantError ?? unitError;
+
+  function resetForm() {
+    setCode(product?.code ?? "");
+    setUnits(product?.units ?? []);
+    setBom(product?.bom ?? []);
+    setAttributes(product ? attributesFromVariants(product.variants) : []);
+    setVariantEdits(product ? editsFromVariants(product.variants) : {});
+  }
+
   function updateVariant(variantCode: string, patch: Partial<VariantEdit>) {
     setVariantEdits((prev) => ({
       ...prev,
@@ -228,7 +255,14 @@ export function ProductFormDialog({
   const formId = `product-form-${product?.id ?? "new"}`;
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        // Đóng thì bỏ phần đang sửa dở, không để lần mở sau còn mã/định mức/mẫu mã cũ.
+        if (!next) resetForm();
+        setOpen(next);
+      }}
+    >
       <DialogTrigger asChild>{trigger ?? <Button>Tạo sản phẩm</Button>}</DialogTrigger>
       <DialogContent className="max-h-[85vh] max-w-6xl overflow-y-auto bg-muted sm:max-w-6xl">
         <DialogHeader>
@@ -239,6 +273,7 @@ export function ProductFormDialog({
           action={async (fd) => {
             const r = await (product ? updateProduct : createProduct)(fd);
             if (r.error) return toast("Không lưu được", r.error, "error");
+            resetForm();
             setOpen(false);
           }}
           className="space-y-5"
@@ -578,7 +613,8 @@ export function ProductFormDialog({
                 Hủy
               </Button>
             </DialogClose>
-            <Button type="submit">{product ? "Lưu" : "Tạo sản phẩm"}</Button>
+            {formError && <p className="mr-auto self-center text-sm text-destructive">{formError}</p>}
+            <Button type="submit" disabled={!!formError}>{product ? "Lưu" : "Tạo sản phẩm"}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

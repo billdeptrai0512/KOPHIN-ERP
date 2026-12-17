@@ -2,6 +2,9 @@
 const vndFormat = new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" });
 const numFormat = new Intl.NumberFormat("vi-VN");
 
+// SĐT lưu và so sánh không có khoảng trắng/dấu: "0987 654 321" và "0987654321" là một.
+export const normPhone = (s: string) => s.replace(/[\s.\-()]/g, "");
+
 export const vnd = (n: number | string | null | undefined) => vndFormat.format(Number(n ?? 0));
 
 export const num = (n: number | string | null | undefined) => numFormat.format(Number(n ?? 0));

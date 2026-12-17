@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { guard } from "@/lib/action-result";
 import { parseJsonArray } from "@/lib/utils";
+import { assertNoDuplicate, assertPositiveQty } from "@/lib/lines";
 
 const PATH = "/san-xuat/dinh-muc";
 
@@ -12,10 +13,15 @@ const PATH = "/san-xuat/dinh-muc";
 // per-variant BOM table to diverge into, so this is the only mode.
 async function createBomRaw(formData: FormData) {
   const supabase = await createClient();
-  const products = parseJsonArray(formData.get("products"));
+  // Nhiều mẫu mã của cùng một sản phẩm dùng chung định mức (boms không có cột mẫu mã):
+  // gộp theo product_id, không thì upsert trùng khoá làm cả lệnh lỗi.
+  const products = [...new Map(parseJsonArray(formData.get("products")).map((p) => [String(p.product_id), p])).values()];
   const materialLines = parseJsonArray(formData.get("material_lines"));
   if (!products.length) throw new Error("Chưa chọn sản phẩm nào");
   if (!materialLines.length) throw new Error("Chưa có nguyên phụ liệu nào trong định mức");
+  // Kiểm hết trước khi ghi gì: chi phí sản phẩm được cập nhật ngay bên dưới.
+  assertPositiveQty(materialLines, "qty_per_unit");
+  assertNoDuplicate(materialLines, (l) => String(l.material_id));
 
   for (const p of products as any[]) {
     const { error: costError } = await supabase

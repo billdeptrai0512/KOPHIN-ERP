@@ -40,4 +40,6 @@ export const ORDER_STATUS_BG: Record<string, string> = {
 const rank = (s: string) => ORDER_STATUSES.findIndex((x) => x.slug === s);
 export const isLocked = (s: string) => rank(s) >= rank("shipped");
 // Đơn đã khoá thì không được chuyển về trạng thái đứng trước nó.
-export const isBackward = (from: string, to: string) => isLocked(from) && rank(to) >= 0 && rank(to) < rank(from);
+// Huỷ cũng là đường lùi: đơn đã gửi/nhận/thu tiền huỷ được thì hoàn kho và qua mặt luật khoá.
+export const isBackward = (from: string, to: string) =>
+  isLocked(from) && (to === "cancelled" || (rank(to) >= 0 && rank(to) < rank(from)));

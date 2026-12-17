@@ -32,7 +32,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import type { Vat } from "@/lib/settings";
-import { vnd, vndate } from "@/lib/format";
+import { normPhone, vnd, vndate } from "@/lib/format";
 import { ORDER_STATUSES, isBackward, isLocked } from "@/lib/orderStatus";
 import { Row } from "@/components/dashboard/Row";
 import { Panel } from "@/components/dashboard/Panel";
@@ -159,7 +159,7 @@ export function OrderForm({
     }
     // Khách gõ tay mà trùng SĐT khách cũ: RPC sẽ đổi tên khách cũ theo tên mới gõ.
     const phone = draft.customerPhone.trim();
-    const owner = !draft.customerId && phone && customers.find((c) => c.phone === phone);
+    const owner = !draft.customerId && phone && customers.find((c) => normPhone(c.phone ?? "") === normPhone(phone));
     if (owner) {
       setStep(0);
       setError(`SĐT ${phone} là của khách "${owner.name}". Chọn khách đó ở ô Khách hàng, hoặc nhập số khác.`);
@@ -341,7 +341,7 @@ function ProductPanel({
           const product = byId.get(l.product_id);
           const issue = lineIssue(l, product);
           return (
-            <div key={i} className={cn("relative rounded-xl border p-2 max-md:p-3", locked && "pointer-events-none opacity-70")}>
+            <div key={i} inert={locked} className={cn("relative rounded-xl border p-2 max-md:p-3", locked && "opacity-70")}>
               <div className="flex items-center gap-2 max-md:flex-wrap max-md:justify-between max-md:gap-1.5">
                 <div className="flex flex-1 items-center gap-2 text-sm font-medium max-md:mb-1.5 max-md:basis-full max-md:border-b max-md:pb-2.5 max-md:pr-8">
                   {product?.image_url && (

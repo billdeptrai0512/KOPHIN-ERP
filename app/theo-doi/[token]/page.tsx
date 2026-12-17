@@ -45,7 +45,9 @@ export default async function Page({ params }: { params: Promise<{ token: string
   const { subtotal, discount_amount: discount, shipping_fee: ship, tax_amount: tax, total_amount: total, paid_amount: paid } = o;
   // Đơn đã thu tiền/đã nhận coi như thanh toán đủ (giống hoá đơn in).
   const done = o.status === "paid" || o.status === "received";
-  const due = done ? 0 : Math.max(0, total - paid);
+  // Đơn đã huỷ không còn gì để thanh toán: không hiện số tiền cần trả và QR.
+  const cancelled = o.status === "cancelled";
+  const due = done || cancelled ? 0 : Math.max(0, total - paid);
   const qr = due > 0 ? vietQrUrl(o, due, o.code) : null;
 
   return (

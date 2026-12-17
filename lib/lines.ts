@@ -3,8 +3,8 @@
 
 type Line = Record<string, unknown>;
 
-export function assertPositiveQty(lines: Line[]) {
-  if (lines.some((l) => !(Number(l.quantity) > 0) || !Number.isFinite(Number(l.quantity)))) {
+export function assertPositiveQty(lines: Line[], field = "quantity") {
+  if (lines.some((l) => !(Number(l[field]) > 0) || !Number.isFinite(Number(l[field])))) {
     throw new Error("Số lượng mỗi dòng phải lớn hơn 0");
   }
 }

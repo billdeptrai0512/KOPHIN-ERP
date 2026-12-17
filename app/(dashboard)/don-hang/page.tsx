@@ -16,7 +16,7 @@ import { orderProductLines } from "@/lib/order-lines";
 import { FilterPills, pillHref } from "@/components/dashboard/FilterPills";
 import { BulkSelect, BulkBar, BulkCheckAll, BulkCheckbox } from "@/components/dashboard/BulkSelect";
 import { SortSelect } from "@/components/dashboard/SortSelect";
-import { vnd, vndate, vntime } from "@/lib/format";
+import { normPhone, vnd, vndate, vntime } from "@/lib/format";
 import { RowLink } from "./RowLink";
 import { bulkUpdateOrderStatus, setOrderStatus } from "./actions";
 import { countByStatus } from "@/lib/utils";
@@ -121,10 +121,10 @@ export default async function Page({
 
   // Tìm theo mã đơn / khách hàng / SĐT / ghi chú nội bộ, áp trước khi đếm tab
   // để số trên tab khớp với bảng đang hiển thị (cùng kỹ thuật với kiểm kho).
-  const term = q.trim().toLowerCase();
+  const term = /^[\d\s.\-()+]+$/.test(q.trim()) ? normPhone(q.trim()) : q.trim().toLowerCase();
   const matchesQuery = (o: any) =>
     !term ||
-    `${o.code} ${o.customers?.name ?? ""} ${o.customers?.phone ?? ""} ${o.note_internal ?? ""} ${(o.tags ?? []).join(" ")}`
+    `${o.code} ${o.customers?.name ?? ""} ${o.customers?.phone ?? ""} ${normPhone(o.customers?.phone ?? "")} ${o.note_internal ?? ""} ${(o.tags ?? []).join(" ")}`
       .toLowerCase()
       .includes(term);
   // Lọc theo ngày đặt (order_date dạng YYYY-MM-DD nên so chuỗi là đủ).
