@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { parseJsonArray, nextDocCode, vnLocalToIso } from "@/lib/utils";
+import { guard } from "@/lib/action-result";
 import { assertCounted, isCounted } from "@/lib/lines";
 
 const PATH = "/san-xuat/kiem-npl";
@@ -98,9 +99,9 @@ async function saveStocktake(formData: FormData, finalize: boolean) {
 }
 
 export async function saveStocktakeInProgress(formData: FormData) {
-  await saveStocktake(formData, false);
+  return guard(() => saveStocktake(formData, false));
 }
 
 export async function finalizeStocktake(formData: FormData) {
-  await saveStocktake(formData, true);
+  return guard(() => saveStocktake(formData, true));
 }

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ActionForm } from "@/components/dashboard/ActionForm";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { Button } from "@/components/ui/button";
@@ -41,10 +42,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     .gt("quantity_remaining", 0)
     .order("received_at", { ascending: true });
 
-  const defaultLotCode = `TP-${po.products?.code ?? "SP"}-${new Date()
-    .toISOString()
-    .slice(2, 10)
-    .replace(/-/g, "")}-01`;
+  // Gắn mã lệnh để mỗi lệnh có một mã lô riêng (lot_code là duy nhất toàn bảng).
+  const defaultLotCode = `TP-${po.products?.code ?? "SP"}-${po.code}`;
 
   return (
     <div className="space-y-6">
@@ -58,8 +57,9 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
 
       {po.status !== "completed" && po.status !== "cancelled" && (
         <div className="grid gap-6 lg:grid-cols-2">
-          <form
+          <ActionForm
             action={completeProductionOrder}
+            errorTitle="Không hoàn thành được lệnh"
             className="space-y-4 rounded-xl border bg-card p-6"
           >
             <h3 className="font-semibold">Hoàn thành lệnh sản xuất</h3>
@@ -78,7 +78,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             <Button type="submit" className="w-full">
               Hoàn thành → tạo lô thành phẩm
             </Button>
-          </form>
+          </ActionForm>
 
           <div className="rounded-xl border bg-card p-6 text-sm">
             <h3 className="mb-3 font-semibold">NPL cần theo định mức (cho {num(po.planned_qty)} {po.products?.unit})</h3>

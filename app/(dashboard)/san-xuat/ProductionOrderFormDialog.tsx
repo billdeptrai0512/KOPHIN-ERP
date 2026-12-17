@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Plus, Search, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { toast } from "@/lib/toast";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -76,7 +77,7 @@ export function ProductionOrderFormDialog({
           <DialogTitle>Lệnh sản xuất</DialogTitle>
         </DialogHeader>
 
-        <form action={createProductionOrders} className="grid max-h-[calc(90vh-64px)] grid-cols-1 md:grid-cols-[320px_1fr]">
+        <form action={async (fd) => { const r = await createProductionOrders(fd); if (r.error) toast("Không tạo được lệnh", r.error, "error"); }} className="grid max-h-[calc(90vh-64px)] grid-cols-1 md:grid-cols-[320px_1fr]">
           <input type="hidden" name="lines" value={JSON.stringify(lines)} />
 
           <div className="space-y-4 overflow-y-auto border-r p-4">

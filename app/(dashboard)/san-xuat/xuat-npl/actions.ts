@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { parseJsonArray, nextDocCode, vnLocalToIso } from "@/lib/utils";
+import { guard } from "@/lib/action-result";
 import { reverseMaterialWarehouseDoc } from "@/lib/warehouse-cancel";
 import { setDocStatus } from "@/lib/doc-status";
 import { assertPositiveQty } from "@/lib/lines";
@@ -173,11 +174,11 @@ async function saveIssue(formData: FormData, confirmNow: boolean) {
 }
 
 export async function createMaterialIssueDraft(formData: FormData) {
-  await saveIssue(formData, false);
+  return guard(() => saveIssue(formData, false));
 }
 
 export async function confirmMaterialIssue(formData: FormData) {
-  await saveIssue(formData, true);
+  return guard(() => saveIssue(formData, true));
 }
 
 // Ô trạng thái ngay trên dòng. 'confirmed' cố tình không đi qua đây: xuất kho

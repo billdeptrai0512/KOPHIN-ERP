@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { toast } from "@/lib/toast";
 import { Thumb } from "@/components/dashboard/Thumb";
 import {
   Dialog,
@@ -78,7 +79,8 @@ export function SupplierDetailDialog({
 
   function submit(formData: FormData) {
     run(async () => {
-      await updateSupplier(formData);
+      const r = await updateSupplier(formData);
+      if (r.error) return toast("Không lưu được", r.error, "error");
       setOpen(false);
     });
   }

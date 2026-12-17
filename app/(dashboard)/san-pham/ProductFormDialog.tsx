@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ImageField } from "@/components/dashboard/ImageField";
 import { Plus, Search, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { toast } from "@/lib/toast";
 import { Input } from "@/components/ui/input";
 import { MoneyInput } from "@/components/dashboard/MoneyInput";
 import { Textarea } from "@/components/ui/textarea";
@@ -236,7 +237,8 @@ export function ProductFormDialog({
         <form
           id={formId}
           action={async (fd) => {
-            await (product ? updateProduct : createProduct)(fd);
+            const r = await (product ? updateProduct : createProduct)(fd);
+            if (r.error) return toast("Không lưu được", r.error, "error");
             setOpen(false);
           }}
           className="space-y-5"

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { guard } from "@/lib/action-result";
 import { parseJsonArray } from "@/lib/utils";
 
 const PATH = "/san-xuat/dinh-muc";
@@ -9,7 +10,7 @@ const PATH = "/san-xuat/dinh-muc";
 // ponytail: "Đồng bộ định mức cho tất cả mẫu mã" applies one shared material
 // list + cost figures to every selected product/mẫu mã — there's no
 // per-variant BOM table to diverge into, so this is the only mode.
-export async function createBom(formData: FormData) {
+async function createBomRaw(formData: FormData) {
   const supabase = await createClient();
   const products = parseJsonArray(formData.get("products"));
   const materialLines = parseJsonArray(formData.get("material_lines"));
@@ -51,4 +52,8 @@ export async function deleteBomForProduct(formData: FormData) {
     .eq("product_id", String(formData.get("product_id")));
   if (error) throw new Error(error.message);
   revalidatePath(PATH);
+}
+
+export async function createBom(formData: FormData) {
+  return guard(() => createBomRaw(formData));
 }

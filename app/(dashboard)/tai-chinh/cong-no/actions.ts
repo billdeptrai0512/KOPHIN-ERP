@@ -2,12 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { guard } from "@/lib/action-result";
 import { nextDocCode } from "@/lib/utils";
 
 const PATH = "/tai-chinh/cong-no";
 
 // Dùng chung cho tạo mới và sửa — có `id` (bấm vào dòng ở bảng) thì update.
-export async function createDebt(formData: FormData) {
+async function createDebtRaw(formData: FormData) {
   const supabase = await createClient();
   const {
     data: { user },
@@ -46,4 +47,8 @@ export async function setDebtStatus(id: string, status: string) {
   if (error) throw new Error(error.message);
 
   revalidatePath(PATH);
+}
+
+export async function createDebt(formData: FormData) {
+  return guard(() => createDebtRaw(formData));
 }

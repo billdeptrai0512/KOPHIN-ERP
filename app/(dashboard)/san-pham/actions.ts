@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { guard } from "@/lib/action-result";
 import { parseJsonArray } from "@/lib/utils";
 
 const PATH = "/san-pham";
@@ -66,7 +67,7 @@ async function saveBom(supabase: Awaited<ReturnType<typeof createClient>>, produ
 // ponytail: non-atomic multi-step writes (product -> units -> variants), same
 // ceiling noted in ban-hang/actions.ts — move to an RPC if partial failures
 // under concurrent creation become a real problem.
-export async function createProduct(formData: FormData) {
+async function createProductRaw(formData: FormData) {
   const supabase = await createClient();
   const units = parseJsonArray(formData.get("units"));
   const variants = parseJsonArray(formData.get("variants"));
@@ -102,7 +103,7 @@ export async function createProduct(formData: FormData) {
   revalidatePath("/san-xuat/dinh-muc");
 }
 
-export async function updateProduct(formData: FormData) {
+async function updateProductRaw(formData: FormData) {
   const supabase = await createClient();
   const id = String(formData.get("id"));
   const units = parseJsonArray(formData.get("units"));
@@ -186,14 +187,14 @@ function supplierValues(formData: FormData) {
   };
 }
 
-export async function createSupplier(formData: FormData) {
+async function createSupplierRaw(formData: FormData) {
   const supabase = await createClient();
   const { error } = await supabase.from("suppliers").insert(supplierValues(formData));
   if (error) throw new Error(error.message);
   revalidatePath(SUPPLIER_PATH);
 }
 
-export async function updateSupplier(formData: FormData) {
+async function updateSupplierRaw(formData: FormData) {
   const supabase = await createClient();
   const { error } = await supabase
     .from("suppliers")
@@ -276,4 +277,20 @@ export async function getSupplierDetail(id: string): Promise<SupplierDetail> {
       debtCode: p.debts?.code ?? "—",
     })),
   };
+}
+
+export async function createProduct(formData: FormData) {
+  return guard(() => createProductRaw(formData));
+}
+
+export async function updateProduct(formData: FormData) {
+  return guard(() => updateProductRaw(formData));
+}
+
+export async function createSupplier(formData: FormData) {
+  return guard(() => createSupplierRaw(formData));
+}
+
+export async function updateSupplier(formData: FormData) {
+  return guard(() => updateSupplierRaw(formData));
 }

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { guard } from "@/lib/action-result";
 import { nextDocCode, parseJsonArray } from "@/lib/utils";
 
 // Tính lại số đã trả của một công nợ từ các phiếu đã hoàn thành trỏ vào nó.
@@ -39,7 +40,7 @@ async function syncDebtPaid(
 }
 
 // Dùng chung cho tạo mới và sửa — có `id` (bấm vào dòng ở bảng) thì update.
-export async function recordPayment(formData: FormData) {
+async function recordPaymentRaw(formData: FormData) {
   const supabase = await createClient();
   const amount = Number(formData.get("amount"));
   if (!amount || amount <= 0) throw new Error("Số tiền không hợp lệ");
@@ -95,4 +96,8 @@ export async function setPaymentStatus(id: string, status: string) {
 
   revalidatePath("/tai-chinh/thu-chi");
   revalidatePath("/khach-hang");
+}
+
+export async function recordPayment(formData: FormData) {
+  return guard(() => recordPaymentRaw(formData));
 }

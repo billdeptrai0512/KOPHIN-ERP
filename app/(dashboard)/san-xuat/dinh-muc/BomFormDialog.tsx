@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Plus, Search, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { toast } from "@/lib/toast";
 import { Input } from "@/components/ui/input";
 import {
   Dialog,
@@ -69,7 +70,7 @@ export function BomFormDialog({
           <DialogTitle>Thêm định mức nguyên phụ liệu - BOM</DialogTitle>
         </DialogHeader>
 
-        <form action={createBom} className="space-y-4">
+        <form action={async (fd) => { const r = await createBom(fd); if (r.error) toast("Không lưu được", r.error, "error"); }} className="space-y-4">
           <input type="hidden" name="products" value={JSON.stringify(products)} />
           <input type="hidden" name="material_lines" value={JSON.stringify(materialLines)} />
 

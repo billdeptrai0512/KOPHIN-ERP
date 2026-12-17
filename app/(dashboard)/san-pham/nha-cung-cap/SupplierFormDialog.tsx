@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { toast } from "@/lib/toast";
 import {
   Dialog,
   DialogClose,
@@ -31,7 +32,8 @@ export function SupplierFormDialog() {
         </DialogHeader>
         <form
           action={async (fd) => {
-            await createSupplier(fd);
+            const r = await createSupplier(fd);
+            if (r.error) return toast("Không lưu được", r.error, "error");
             setOpen(false);
           }}
           className="space-y-5"

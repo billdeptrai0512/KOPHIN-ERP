@@ -2,12 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { guard } from "@/lib/action-result";
 import { parseJsonArray, nextDocCode } from "@/lib/utils";
 
 // ponytail: non-atomic multi-step writes, same ceiling as
 // completeProductionOrder below — move to an RPC if concurrent bulk creation
 // becomes a real problem.
-export async function createProductionOrders(formData: FormData) {
+async function createProductionOrdersRaw(formData: FormData) {
   const supabase = await createClient();
   const lines = parseJsonArray(formData.get("lines"));
   if (!lines.length) throw new Error("Chưa chọn sản phẩm nào");
@@ -47,12 +48,13 @@ export async function createProductionOrders(formData: FormData) {
 
 // ponytail: non-atomic multi-step writes; move into a Postgres RPC function
 // if multiple concurrent users start completing orders simultaneously.
-export async function completeProductionOrder(formData: FormData) {
+async function completeProductionOrderRaw(formData: FormData) {
   const supabase = await createClient();
   const orderId = String(formData.get("order_id"));
   const actualQty = Number(formData.get("actual_qty"));
-  const lotCode = String(formData.get("lot_code")).trim();
+  const lotCode = String(formData.get("lot_code") ?? "").trim();
   if (!actualQty || actualQty <= 0) throw new Error("Số lượng không hợp lệ");
+  if (!lotCode) throw new Error("Chưa nhập mã lô thành phẩm");
 
   const { data: po, error: poError } = await supabase
     .from("production_orders")
@@ -61,6 +63,12 @@ export async function completeProductionOrder(formData: FormData) {
     .single();
   if (poError || !po) throw new Error("Không tìm thấy lệnh sản xuất");
   if (po.status === "completed") throw new Error("Lệnh đã hoàn thành");
+  if (po.status === "cancelled") throw new Error("Lệnh đã huỷ");
+
+  // Kiểm mã lô TRƯỚC khi trừ NPL: lô thành phẩm là bước ghi cuối, trùng mã ở đó
+  // thì NPL đã bị trừ mà lệnh vẫn "Mới", bấm lại sẽ trừ lần hai.
+  const { data: dupLot } = await supabase.from("product_lots").select("id").eq("lot_code", lotCode).maybeSingle();
+  if (dupLot) throw new Error(`Mã lô "${lotCode}" đã tồn tại — đổi sang mã khác`);
 
   const { data: bom } = await supabase
     .from("boms")
@@ -107,12 +115,13 @@ export async function completeProductionOrder(formData: FormData) {
     });
     if (error) throw new Error(error.message);
 
-    await supabase
+    const { error: lotError } = await supabase
       .from("material_lots")
       .update({ quantity_remaining: a.newRemaining })
       .eq("id", a.material_lot_id);
+    if (lotError) throw new Error(lotError.message);
 
-    await supabase.from("warehouse_transactions").insert({
+    const { error: ledgerError } = await supabase.from("warehouse_transactions").insert({
       direction: "out",
       material_lot_id: a.material_lot_id,
       quantity: a.qty,
@@ -121,6 +130,7 @@ export async function completeProductionOrder(formData: FormData) {
       ref_id: orderId,
       note: "Xuất NPL cho sản xuất",
     });
+    if (ledgerError) throw new Error(ledgerError.message);
   }
 
   // Output product lot
@@ -140,7 +150,7 @@ export async function completeProductionOrder(formData: FormData) {
     .single();
   if (plError) throw new Error(plError.message);
 
-  await supabase.from("warehouse_transactions").insert({
+  const { error: inError } = await supabase.from("warehouse_transactions").insert({
     direction: "in",
     product_lot_id: productLot.id,
     quantity: actualQty,
@@ -149,12 +159,22 @@ export async function completeProductionOrder(formData: FormData) {
     ref_id: orderId,
     note: `Nhập kho thành phẩm ${lotCode}`,
   });
+  if (inError) throw new Error(inError.message);
 
-  await supabase
+  const { error: doneError } = await supabase
     .from("production_orders")
     .update({ status: "completed", actual_qty: actualQty, completed_at: new Date().toISOString() })
     .eq("id", orderId);
+  if (doneError) throw new Error(doneError.message);
 
   revalidatePath("/san-xuat");
   revalidatePath(`/san-xuat/${orderId}`);
+}
+
+export async function createProductionOrders(formData: FormData) {
+  return guard(() => createProductionOrdersRaw(formData));
+}
+
+export async function completeProductionOrder(formData: FormData) {
+  return guard(() => completeProductionOrderRaw(formData));
 }
