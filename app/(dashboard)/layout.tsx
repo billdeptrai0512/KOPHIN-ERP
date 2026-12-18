@@ -26,7 +26,7 @@ export default async function DashboardLayout({
       <AppSidebar />
       <div className="flex min-w-0 flex-1 flex-col">
         <AppTopbar userEmail={user.email} newOrders={newOrders ?? 0} />
-        <main className="flex-1 overflow-y-auto p-3 md:p-4">{children}</main>
+        <main className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-3 md:p-4">{children}</main>
         <BottomNav userEmail={user.email} />
       </div>
       <Toaster />
