@@ -296,9 +296,7 @@ export default async function Page({
             return [
               <BulkCheckbox key="sel" id={o.id} />,
               <Link key="c" href={`/don-hang/${o.id}`} className="font-medium text-primary">
-                <span className="max-md:hidden">{o.code}</span>
-                {/* Thẻ mobile chỉ hiện số cuối — sequence chung nên vẫn duy nhất. */}
-                <span className="md:hidden">#{o.code.replace(/^DH-?/, "")}</span>
+                {o.code}
               </Link>,
               <span key="inv">{o.note_invoice || "—"}</span>,
               <span key="ca" className="flex items-center gap-1.5">

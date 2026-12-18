@@ -124,6 +124,11 @@
     /* Cảm giác app: chỉ cho vuốt cuộn, không phóng to, không kéo giật quá mép.
        Đặt trên mọi phần tử vì iOS không kế thừa qua khung cuộn như <main>. */
     touch-action: pan-x pan-y;
+  }
+  /* Chỉ khung trang: đặt lên * thì khung cuộn ngang (bảng) nuốt luôn lăn chuột dọc. */
+  html,
+  body,
+  main {
     overscroll-behavior: none;
   }
   body {
@@ -271,6 +276,13 @@
     order: 6;
     white-space: nowrap;
   }
+  /* Chưa chọn vận chuyển: bỏ hàng đó, thẻ lên chung hàng với SĐT. */
+  #dt-don-hang tbody td[data-label="Vận chuyển"][data-label]:not(:has(svg)) {
+    display: none;
+  }
+  #dt-don-hang tbody tr:not(:has(td[data-label="Vận chuyển"] svg)) td[data-label="SĐT"] {
+    flex-basis: auto;
+  }
   #dt-don-hang td[data-label="Sản phẩm"] {
     order: 4;
     flex-basis: 100%;
@@ -278,6 +290,7 @@
   }
   #dt-don-hang tbody td[data-label="Thẻ"] {
     order: 7;
+    margin-left: auto;
   }
   #dt-don-hang td[data-label="Thời gian tạo"] {
     order: 9;
