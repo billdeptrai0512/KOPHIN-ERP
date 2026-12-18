@@ -277,9 +277,6 @@
     white-space: nowrap;
   }
   /* Chưa chọn vận chuyển: bỏ hàng đó, thẻ lên chung hàng với SĐT. */
-  #dt-don-hang tbody td[data-label="Vận chuyển"][data-label]:not(:has(svg)) {
-    display: none;
-  }
   #dt-don-hang tbody tr:not(:has(td[data-label="Vận chuyển"] svg)) td[data-label="SĐT"] {
     flex-basis: auto;
   }
