@@ -40,6 +40,8 @@ export async function saveShopSettings(form: FormData) {
       shop_address: text("shop_address"),
       shop_phone: text("shop_phone"),
       invoice_footer: text("invoice_footer"),
+      // Chỉ gửi khi form có ô (cột 0048 đã tồn tại).
+      ...(form.has("shop_tax_code") && { shop_tax_code: text("shop_tax_code"), shop_logo_url: text("shop_logo_url") }),
       updated_at: new Date().toISOString(),
     })
     .eq("id", 1);

@@ -24,7 +24,9 @@ export type Database = {
           shipping_units: string[]
           shop_address: string | null
           shop_name: string | null
+          shop_logo_url: string | null
           shop_phone: string | null
+          shop_tax_code: string | null
           updated_at: string
           vat_on_shipping: boolean
           vat_rate: number
@@ -39,7 +41,9 @@ export type Database = {
           shipping_units?: string[]
           shop_address?: string | null
           shop_name?: string | null
+          shop_logo_url?: string | null
           shop_phone?: string | null
+          shop_tax_code?: string | null
           updated_at?: string
           vat_on_shipping?: boolean
           vat_rate?: number
@@ -53,7 +57,9 @@ export type Database = {
           shipping_units?: string[]
           shop_address?: string | null
           shop_name?: string | null
+          shop_logo_url?: string | null
           shop_phone?: string | null
+          shop_tax_code?: string | null
           updated_at?: string
           vat_on_shipping?: boolean
           vat_rate?: number

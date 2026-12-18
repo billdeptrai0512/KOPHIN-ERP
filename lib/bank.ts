@@ -23,6 +23,8 @@ export const BANKS = [
   { bin: "970409", name: "Bac A Bank" },
 ] as const;
 
+export const bankName = (bin?: string | null) => BANKS.find((b) => b.bin === bin)?.name;
+
 export type BankSettings = {
   bank_bin: string | null;
   bank_account: string | null;
@@ -32,12 +34,13 @@ export type BankSettings = {
 // Ảnh mã VietQR (chuẩn Napas, app ngân hàng nào cũng quét được) từ dịch vụ
 // miễn phí img.vietqr.io — khỏi thêm thư viện vẽ QR. null khi chưa cấu hình.
 // ponytail: phụ thuộc dịch vụ ngoài; nếu cần chạy offline thì tự dựng chuỗi
-// EMVCo + thư viện qrcode.
+// EMVCo + thư viện qrcode. Đuôi .svg: dịch vụ đã chuyển .png sang SVG bằng một
+// lần chuyển hướng không có CORS, fetch từ trình duyệt bị chặn.
 export function vietQrUrl(s: BankSettings | null, amount?: number, info?: string) {
   if (!s?.bank_bin || !s.bank_account) return null;
   const q = new URLSearchParams();
   if (amount && amount > 0) q.set("amount", String(Math.round(amount)));
   if (info) q.set("addInfo", info);
   if (s.bank_account_name) q.set("accountName", s.bank_account_name);
-  return `https://img.vietqr.io/image/${s.bank_bin}-${s.bank_account}-compact2.png?${q}`;
+  return `https://img.vietqr.io/image/${s.bank_bin}-${s.bank_account}-compact2.svg?${q}`;
 }

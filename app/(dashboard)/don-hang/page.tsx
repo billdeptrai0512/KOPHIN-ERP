@@ -262,6 +262,7 @@ export default async function Page({
           // tồn kho, không đi đường đổi trạng thái phẳng (xem actions.ts).
           options={ORDER_STATUSES.filter((s) => s.slug !== "new").map((s) => ({ value: s.slug, label: s.label }))}
           action={bulkUpdateOrderStatus}
+          rowMenu
         >
           <FilterPills
             pills={pills}

@@ -25,3 +25,33 @@ export const vndatetime = (d: Date = new Date()) => {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${pad(d.getHours())}:${pad(d.getMinutes())} ${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
 };
+
+// Số tiền bằng chữ trên hoá đơn: 2484000 → "Hai triệu bốn trăm tám mươi bốn nghìn đồng".
+const DIGITS = ["không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín"];
+const UNITS = ["", " nghìn", " triệu", " tỷ", " nghìn tỷ"];
+
+// `full`: không phải nhóm đầu thì đọc đủ cả hàng trăm ("không trăm lẻ năm").
+function readGroup(n: number, full: boolean) {
+  const h = Math.floor(n / 100);
+  const t = Math.floor(n / 10) % 10;
+  const u = n % 10;
+  const out: string[] = [];
+  if (h || full) out.push(DIGITS[h], "trăm");
+  if (t > 1) out.push(DIGITS[t], "mươi");
+  else if (t === 1) out.push("mười");
+  else if (u && (h || full)) out.push("lẻ");
+  if (u) out.push(u === 1 && t > 1 ? "mốt" : u === 5 && t > 0 ? "lăm" : DIGITS[u]);
+  return out.join(" ");
+}
+
+export function vndWords(amount: number) {
+  let n = Math.round(amount);
+  const groups: number[] = [];
+  for (; n > 0; n = Math.floor(n / 1000)) groups.push(n % 1000);
+  const words = groups
+    .map((g, i) => (g ? readGroup(g, i < groups.length - 1) + UNITS[i] : ""))
+    .reverse()
+    .filter(Boolean)
+    .join(" ") || "không";
+  return `${words[0].toUpperCase()}${words.slice(1)} đồng`;
+}

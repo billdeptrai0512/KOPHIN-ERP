@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Panel } from "@/components/dashboard/Panel";
+import { ImageField } from "@/components/dashboard/ImageField";
 import { BANKS, vietQrUrl } from "@/lib/bank";
 import { DEFAULT_SHIPPING_UNITS, getSettings } from "@/lib/settings";
 import { saveBankSettings, saveShippingUnits, saveShopSettings, saveVatSettings, saveWarehouse, saveOrderTag, deleteOrderTag } from "./actions";
@@ -39,6 +40,18 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
           <Field name="shop_name" label="Tên cửa hàng" initial={s?.shop_name} placeholder="KOPOS ERP" />
           <Field name="shop_address" label="Địa chỉ" initial={s?.shop_address} />
           <Field name="shop_phone" label="Số điện thoại" initial={s?.shop_phone} inputMode="tel" />
+          {/* Cột từ 0048: chưa chạy migration thì ẩn, để nút Lưu không lỗi. */}
+          {s && "shop_tax_code" in s ? (
+            <>
+              <Field name="shop_tax_code" label="Mã số thuế" initial={s.shop_tax_code} />
+              <div className="space-y-1.5">
+                <Label>Logo</Label>
+                <ImageField name="shop_logo_url" defaultValue={s.shop_logo_url} />
+              </div>
+            </>
+          ) : (
+            <p className="text-sm text-muted-foreground">Chạy migration 0048 để thêm logo và mã số thuế.</p>
+          )}
           <Field name="invoice_footer" label="Lời chào cuối hoá đơn" initial={s?.invoice_footer} placeholder="Cảm ơn quý khách!" />
           <div className="flex items-center gap-3">
             <Button type="submit">Lưu</Button>
@@ -161,6 +174,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
       </Panel>
 
       <Panel title="Nhân viên" divider="body">
+        <p className="mb-2 text-sm text-muted-foreground">
+          Thêm tài khoản ở Supabase → Authentication → Users → Add user (bật &ldquo;Auto Confirm User&rdquo;), nhân viên sẽ hiện ở đây.
+        </p>
         <ul className="divide-y text-sm">
           {(staff.data ?? []).map((u) => (
             <li key={u.id} className="py-2">

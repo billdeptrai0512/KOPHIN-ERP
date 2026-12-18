@@ -243,9 +243,12 @@
   #dt-san-pham tbody tr:has(td[data-label="Tên"]) td::before {
     content: none;
   }
-  /* Không chọn hàng loạt trên điện thoại. */
-  #dt-don-hang tbody tr:has(td[data-label]) td:first-child {
+  /* Ô tick chỉ hiện khi đang chọn đơn (nhấn giữ một thẻ để bắt đầu). */
+  #dt-don-hang tbody:not(:has(input:checked)) tr:has(td[data-label]) td:first-child {
     display: none;
+  }
+  #dt-don-hang tbody tr:has(input:checked) {
+    background: color-mix(in oklab, var(--primary) 8%, transparent);
   }
   #dt-don-hang td[data-label="ID"] {
     order: 1;

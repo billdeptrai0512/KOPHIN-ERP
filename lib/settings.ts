@@ -8,6 +8,8 @@ export type AppSettings = BankSettings & {
   shop_name?: string | null;
   shop_address?: string | null;
   shop_phone?: string | null;
+  shop_tax_code?: string | null;
+  shop_logo_url?: string | null;
   invoice_footer?: string | null;
   shipping_units?: string[] | null;
   vat_rate?: number | null;

@@ -14,9 +14,12 @@ const Ctx = createContext<{
   selected: string[];
   toggle: (id: string) => void;
   replace: (ids: string[]) => void;
+  // Đơn đang mở hộp thao tác nhanh (nút ⋯ khi chỉ chọn một dòng).
+  menu: string | null;
+  setMenu: (id: string | null) => void;
 } | null>(null);
 
-function useBulk() {
+export function useBulk() {
   const ctx = useContext(Ctx);
   if (!ctx) throw new Error("BulkCheckbox/BulkBar phải nằm trong <BulkSelect>");
   return ctx;
@@ -27,6 +30,7 @@ export const useBulkSelected = () => useBulk().selected;
 
 export function BulkSelect({ children }: { children: React.ReactNode }) {
   const [selected, setSelected] = useState<string[]>([]);
+  const [menu, setMenu] = useState<string | null>(null);
   return (
     <Ctx.Provider
       value={{
@@ -34,6 +38,8 @@ export function BulkSelect({ children }: { children: React.ReactNode }) {
         toggle: (id) =>
           setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id])),
         replace: setSelected,
+        menu,
+        setMenu,
       }}
     >
       {children}
@@ -83,14 +89,16 @@ export function BulkBar({
   ids,
   options,
   action,
+  rowMenu,
   children,
 }: {
   ids: string[];
   options: { value: string; label: string }[];
   action: (ids: string[], value: string) => Promise<void>;
+  rowMenu?: boolean;
   children: React.ReactNode;
 }) {
-  const { selected, replace } = useBulk();
+  const { selected, replace, setMenu } = useBulk();
   const [pending, startTransition] = useTransition();
 
   if (selected.length === 0) return <>{children}</>;
@@ -113,11 +121,18 @@ export function BulkBar({
       </span>
       {/* ponytail: in phiếu và menu ba chấm chưa có gì để nhét vào — giữ đúng
           chỗ như Pancake, xem PLACEHOLDERS.md. */}
-      {[Printer, MoreHorizontal].map((Icon, i) => (
-        <button key={i} type="button" disabled className="rounded p-1.5 text-muted-foreground/50">
-          <Icon className="size-4" />
-        </button>
-      ))}
+      <button type="button" disabled className="rounded p-1.5 text-muted-foreground/50">
+        <Printer className="size-4" />
+      </button>
+      <button
+        type="button"
+        disabled={!rowMenu || selected.length !== 1}
+        onClick={() => setMenu(selected[0])}
+        aria-label="Thao tác nhanh"
+        className="rounded p-1.5 disabled:text-muted-foreground/50"
+      >
+        <MoreHorizontal className="size-4" />
+      </button>
       <label
         className={cn(
           "relative ml-auto flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground",

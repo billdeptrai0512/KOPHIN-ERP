@@ -1,16 +1,18 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Slot } from "radix-ui";
 import { Link2, Printer } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useBulk } from "@/components/dashboard/BulkSelect";
 import { ShareInvoiceButton } from "@/components/dashboard/ShareInvoiceButton";
 import { copyTrackLink } from "./[id]/CopyTrackLink";
 
 const HOLD_MS = 500;
 
-// Bấm cả dòng là sang trang chi tiết đơn; nhấn giữ (điện thoại) hiện hộp thao tác nhanh.
+// Bấm cả dòng là sang trang chi tiết đơn; nhấn giữ (điện thoại) thì tick chọn đơn,
+// đang chọn thì chạm dòng khác để tick thêm. Hộp thao tác nhanh mở bằng nút ⋯.
 // Link/nút/ô tick trong dòng tự lo việc của nó.
 export function RowLink({
   href,
@@ -26,7 +28,9 @@ export function RowLink({
   children: React.ReactNode;
 }) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const { selected, toggle, menu, setMenu } = useBulk();
+  const open = menu === id;
+  const setOpen = (v: boolean) => setMenu(v ? id : null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   // Vừa nhấn giữ xong thì nhả tay không được tính là bấm mở đơn.
   const held = useRef(false);
@@ -42,7 +46,7 @@ export function RowLink({
           if (e.pointerType !== "touch" || interactive(e)) return;
           timer.current = setTimeout(() => {
             held.current = true;
-            setOpen(true);
+            if (!selected.includes(id)) toggle(id);
           }, HOLD_MS);
         }}
         onPointerUp={cancel}
@@ -53,7 +57,9 @@ export function RowLink({
         }}
         onClick={(e: React.MouseEvent) => {
           if (held.current) return void (held.current = false);
-          if (!interactive(e)) router.push(href);
+          if (interactive(e)) return;
+          if (selected.length && window.matchMedia("(pointer: coarse)").matches) toggle(id);
+          else router.push(href);
         }}
       >
         {children}
