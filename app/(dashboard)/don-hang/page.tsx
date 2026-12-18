@@ -224,7 +224,7 @@ export default async function Page({
                 vntime(o.created_at),
                 PAYMENT_METHOD_LABEL[o.payment_method ?? ""] ?? "",
                 o.customers?.name ?? "",
-                taxCodeByCustomer.get(o.customer_id) || "",
+                taxCodeByCustomer.get(o.customer_id ?? "") || "",
                 o.customers?.phone ?? "",
                 o.recipient_address ?? "",
                 lineProducts.map(([name, qty]) => `${name} x ${qty}`).join("; "),
@@ -307,8 +307,8 @@ export default async function Page({
               // Tên khách để trơn: cả dòng đã dẫn sang chi tiết đơn, hồ sơ khách mở
               // từ thẻ khách trong đó. Giữ <span>: chuỗi trần ở ô này từng làm
               // Slot bọc dòng ném lỗi lúc render phía server.
-              <span key="cu">{o.customers?.name ?? "—"}</span>,
-              <span key="tax">{taxCodeByCustomer.get(o.customer_id) || "—"}</span>,
+              <span key="cu">{o.customers?.name || <span className="text-destructive">Chưa có tên khách hàng</span>}</span>,
+              <span key="tax">{taxCodeByCustomer.get(o.customer_id ?? "") || "—"}</span>,
               <span key="phone" className="flex items-center gap-1.5">
                 <Phone className="size-4 text-primary md:hidden" />
                 {o.customers?.phone || <span className="text-destructive">Chưa có SĐT</span>}

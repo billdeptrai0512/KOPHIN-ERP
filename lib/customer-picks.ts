@@ -37,7 +37,7 @@ export type CustomerRecord = {
 };
 
 type OrderRow = {
-  customer_id: string;
+  customer_id: string | null;
   recipient_name?: string | null;
   recipient_phone?: string | null;
   recipient_address?: string | null;
@@ -100,6 +100,7 @@ export function buildCustomerPicks(
   const statsByCustomer = new Map<string, CustomerStats>();
 
   for (const o of orders) {
+    if (!o.customer_id) continue; // đơn chưa gán khách
     const address = o.recipient_address?.trim();
     if (address) {
       const list = addressesByCustomer.get(o.customer_id) ?? [];

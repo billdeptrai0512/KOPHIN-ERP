@@ -965,7 +965,7 @@ export type Database = {
           charge_return_fee_only: boolean
           code: string
           created_at: string
-          customer_id: string
+          customer_id: string | null
           discount_amount: number
           expected_delivery_at: string | null
           free_shipping: boolean
@@ -1002,7 +1002,7 @@ export type Database = {
           charge_return_fee_only?: boolean
           code: string
           created_at?: string
-          customer_id: string
+          customer_id: string | null
           discount_amount?: number
           expected_delivery_at?: string | null
           free_shipping?: boolean
@@ -1038,7 +1038,7 @@ export type Database = {
           charge_return_fee_only?: boolean
           code?: string
           created_at?: string
-          customer_id?: string
+          customer_id?: string | null
           discount_amount?: number
           expected_delivery_at?: string | null
           free_shipping?: boolean
