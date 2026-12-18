@@ -43,10 +43,10 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-dvh justify-center bg-white px-5 pt-14 pb-8 md:items-center md:bg-muted/40 md:p-4">
-      <div className="w-full max-w-[300px] md:max-w-sm md:rounded-xl md:border md:bg-card md:p-8 md:shadow-sm">
-        <h1 className="sr-only">KOPOS ERP – Phần mềm quản trị toàn diện</h1>
-        <Image src="/kopos-wordmark.png" alt="" width={600} height={234} preload className="mx-auto mb-10 h-auto w-52 md:mb-6 md:w-full" />
+    <div className="flex min-h-dvh flex-col items-center justify-center bg-muted p-4">
+      <Image src="/kopos-wordmark.png" alt="KOPOS ERP – Phần mềm quản trị toàn diện" width={600} height={234} preload className="mb-6 h-auto w-52 mix-blend-multiply" />
+      <div className="w-full max-w-sm rounded-2xl border bg-card p-6 shadow-sm md:p-8">
+        <h1 className="sr-only">Đăng nhập</h1>
 
         <form onSubmit={signInWithEmail} className="space-y-5">
           <div className="space-y-2">
