@@ -6,8 +6,12 @@ import type { CustomerPick } from "@/lib/customer-picks";
 // khai báo lệch nhau.
 export type OrderProduct = {
   id: string;
+  variant_id?: string | null;
   code: string;
   name: string;
+  // Chỉ để vẽ dòng trong ô tìm: tên sản phẩm trần và "Trọng lượng: 1kg, Dạng hạt: ...".
+  title?: string;
+  attributes?: string;
   unit: string;
   sale_price: number | null;
   allow_negative_stock: boolean;
@@ -15,10 +19,14 @@ export type OrderProduct = {
   image_url?: string | null;
 };
 
+// Một dòng chọn được = sản phẩm + mẫu mã.
+export const lineKey = (productId: string, variantId?: string | null) => `${productId}:${variantId ?? ""}`;
+
 export type StaffOption = { id: string; email: string | null };
 
 export type CartLine = {
   product_id: string;
+  variant_id?: string | null;
   product_name: string;
   unit: string;
   quantity: number;
@@ -121,23 +129,29 @@ export type SaveOrderPayload = Omit<Draft, "key" | "createdAt"> & {
 // nên phải gộp về (sản phẩm, đơn giá) mới ra đúng số dòng như lúc tạo đơn.
 export function draftFromOrder(
   order: Record<string, any>,
-  items: Record<string, any>[]
+  items: Record<string, any>[],
+  products: OrderProduct[] = []
 ): Draft {
   const notes = new Map<string, string>(
-    ((order.line_notes ?? []) as { product_id: string; note: string }[]).map((n) => [n.product_id, n.note])
+    ((order.line_notes ?? []) as { product_id: string; variant_id?: string; note: string }[]).map((n) => [lineKey(n.product_id, n.variant_id), n.note])
   );
   const byKey = new Map<string, CartLine>();
   for (const it of items) {
     const productId = it.product_lots?.product_id;
     if (!productId) continue;
-    const key = `${productId}|${it.unit_price}`;
+    const variantId: string | null = it.product_variant_id ?? null;
+    const key = `${lineKey(productId, variantId)}|${it.unit_price}`;
     const line = byKey.get(key) ?? {
       product_id: productId,
-      product_name: it.product_lots?.products?.name ?? "—",
+      variant_id: variantId,
+      product_name:
+        products.find((p) => p.id === productId && p.variant_id === variantId)?.name ??
+        it.product_lots?.products?.name ??
+        "—",
       unit: it.product_lots?.products?.unit ?? "",
       quantity: 0,
       unit_price: Number(it.unit_price),
-      note: notes.get(productId) ?? "",
+      note: notes.get(lineKey(productId, variantId)) ?? "",
     };
     line.quantity += Number(it.quantity);
     byKey.set(key, line);

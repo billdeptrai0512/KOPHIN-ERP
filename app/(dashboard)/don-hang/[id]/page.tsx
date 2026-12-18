@@ -15,7 +15,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     // order_items lấy unit_price/product_id để dựng lại các dòng hàng — xem draftFromOrder.
     supabase
       .from("orders")
-      .select("*, customers(name, phone, email), order_items(quantity, unit_price, product_lots(product_id, products(name, unit)))")
+      .select("*, customers(name, phone, email), order_items(*, product_lots(product_id, products(name, unit)))")
       .eq("id", id)
       .maybeSingle(),
     getOrderFormData(),
@@ -26,7 +26,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   return (
     <div className="space-y-3">
       {/* Dính đầu trang: lướt xuống vẫn thấy mã đơn và trạng thái. */}
-      <div className="sticky top-0 z-20 -mx-3 -mt-3 flex items-center gap-3 border-b bg-background px-3 py-2 md:-mx-4 md:-mt-4 md:px-4">
+      <div className="sticky -top-3 z-20 -mx-3 -mt-3 flex items-center gap-3 border-b bg-background px-3 py-2 md:-top-4 md:-mx-4 md:-mt-4 md:px-4">
         {/* Điện thoại đã có nút quay lại trên header. */}
         <Link href="/don-hang" aria-label="Quay lại danh sách đơn" className="rounded-lg border bg-card p-1.5 hover:bg-muted max-md:hidden">
           <ChevronLeft className="size-4" />

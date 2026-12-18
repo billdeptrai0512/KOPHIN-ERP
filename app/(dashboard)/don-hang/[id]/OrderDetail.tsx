@@ -27,12 +27,18 @@ export function OrderDetail({
   vat: Vat;
 }) {
   const router = useRouter();
-  const [draft, setDraft] = useState(() => draftFromOrder(order, items));
+  const [draft, setDraft] = useState(() => draftFromOrder(order, items, products));
 
   // Tồn hiện tại đã trừ phần đơn này đang giữ; cộng lại, không thì sửa đơn bị báo vượt tồn oan.
   const available = products.map((p) => ({
     ...p,
-    stock: items.reduce((sum, it) => (it.product_lots?.product_id === p.id ? sum + Number(it.quantity) : sum), p.stock),
+    stock: items.reduce(
+      (sum, it) =>
+        it.product_lots?.product_id === p.id && (!p.variant_id || !it.product_variant_id || it.product_variant_id === p.variant_id)
+          ? sum + Number(it.quantity)
+          : sum,
+      p.stock
+    ),
   }));
 
   return (

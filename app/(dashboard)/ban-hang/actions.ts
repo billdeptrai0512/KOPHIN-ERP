@@ -22,7 +22,7 @@ export async function saveOrder(input: SaveOrderPayload) {
   if (error) return { error: error.message };
   const created = data as { id: string; code: string };
   // Ghi chú theo dòng nằm ngoài RPC (khỏi sửa hai hàm SQL lớn).
-  const line_notes = payload.lines.filter((l) => l.note?.trim()).map((l) => ({ product_id: l.product_id, note: l.note!.trim() }));
+  const line_notes = payload.lines.filter((l) => l.note?.trim()).map((l) => ({ product_id: l.product_id, variant_id: l.variant_id ?? undefined, note: l.note!.trim() }));
   const { error: noteError } = await supabase.from("orders").update({ line_notes }).eq("id", created.id);
   // Đơn đã tạo xong: báo lỗi ở đây sẽ khiến người dùng lưu lại và ra đơn trùng.
   if (noteError) console.error("line_notes", created.id, noteError.message);

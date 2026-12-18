@@ -13,6 +13,7 @@ import { UtilityIcons } from "@/components/dashboard/UtilityIcons";
 import { SearchBox } from "@/components/dashboard/SearchBox";
 import { ALL_ORDER_STATUSES, ORDER_STATUSES, ORDER_STATUS_BG, isBackward } from "@/lib/orderStatus";
 import { orderProductLines } from "@/lib/order-lines";
+import { variantLabel } from "@/lib/product-picks";
 import { FilterPills, pillHref } from "@/components/dashboard/FilterPills";
 import { BulkSelect, BulkBar, BulkCheckAll, BulkCheckbox } from "@/components/dashboard/BulkSelect";
 import { SortSelect } from "@/components/dashboard/SortSelect";
@@ -100,16 +101,17 @@ export default async function Page({
   const statusFilter = rawStatus.split(",").every((s) => s === "all" || ALL_ORDER_STATUSES.some((a) => a.slug === s)) ? rawStatus : "all";
   const supabase = await createClient();
 
-  const [{ data: orders }, customerRes, tagRes, shippingUnits] = await Promise.all([
+  const [{ data: orders }, customerRes, tagRes, shippingUnits, variantRes] = await Promise.all([
     supabase
       .from("orders")
       .select(
-        "*, customers(id, name, phone, email), order_items(quantity, unit_price, product_lots(product_id, products(name, unit)))"
+        "*, customers(id, name, phone, email), order_items(*, product_lots(product_id, products(name, unit)))"
       )
       .order("created_at", { ascending: false }),
     supabase.from("customers").select("*").order("name"),
     supabase.from("order_tags").select("name, color").order("created_at"),
     getShippingUnits(),
+    supabase.from("product_variants").select("id, attribute_values"),
   ]);
   const tagCatalog: TagDef[] = tagRes.data ?? [];
 
@@ -165,7 +167,8 @@ export default async function Page({
 
   // Cả export lẫn bảng đều cần products theo từng dòng — tính 1 lần thay vì
   // gọi orderProductLines(o) riêng trong mỗi rows.map().
-  const rowsWithProducts = rows.map((o) => ({ o, products: orderProductLines(o) }));
+  const labels = new Map((variantRes.data ?? []).map((v) => [v.id, variantLabel(v)]));
+  const rowsWithProducts = rows.map((o) => ({ o, products: orderProductLines(o, labels) }));
   const rowIds = rowsWithProducts.map(({ o }) => o.id as string);
 
   return (

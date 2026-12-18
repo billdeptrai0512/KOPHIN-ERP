@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { variantLabel } from "@/lib/product-picks";
 
 // Dữ liệu hoá đơn bán hàng — dùng chung cho trang in (/in/[id]) và ảnh chia sẻ
 // (/in/[id]/anh) để hai bản luôn khớp nhau.
@@ -7,11 +8,13 @@ export async function getInvoice(id: string) {
   const { data: o } = await supabase
     .from("orders")
     .select(
-      "code, status, created_at, recipient_name, recipient_phone, recipient_address, subtotal, discount_amount, shipping_fee, surcharge, tax_amount, total_amount, cash_received, bank_transfer_amount, note_print, shipping_unit, tracking_code, expected_delivery_at, customers(name, phone), order_items(quantity, unit_price, product_lots(products(name, unit)))"
+      "code, status, created_at, recipient_name, recipient_phone, recipient_address, subtotal, discount_amount, shipping_fee, surcharge, tax_amount, total_amount, cash_received, bank_transfer_amount, note_print, shipping_unit, tracking_code, expected_delivery_at, customers(name, phone), order_items(*, product_lots(products(name, unit)))"
     )
     .eq("id", id)
     .maybeSingle();
   if (!o) return null;
+  const { data: variants } = await supabase.from("product_variants").select("id, attribute_values");
+  const labels = new Map((variants ?? []).map((v) => [v.id, variantLabel(v)]));
 
   const customer = o.customers as unknown as { name: string; phone: string | null } | null;
   // ponytail: chưa áp cờ "che tên/ẩn khi in" của sản phẩm — cột đó có thể chưa
@@ -19,9 +22,10 @@ export async function getInvoice(id: string) {
   const items = ((o.order_items ?? []) as unknown as {
     quantity: number;
     unit_price: number;
+    product_variant_id?: string | null;
     product_lots: { products: { name: string; unit: string } | null } | null;
   }[]).map((it) => ({
-    name: it.product_lots?.products?.name ?? "—",
+    name: [it.product_lots?.products?.name ?? "—", labels.get(it.product_variant_id ?? "")].filter(Boolean).join(" - "),
     unit: it.product_lots?.products?.unit ?? "",
     quantity: Number(it.quantity),
     price: Number(it.unit_price),

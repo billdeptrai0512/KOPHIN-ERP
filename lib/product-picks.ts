@@ -71,3 +71,10 @@ export function buildProductPicks(products: ProductRow[], lots: LotRow[] = []): 
     lots: lotsByProduct.get(p.id) ?? [],
   }));
 }
+
+export type VariantRow = { attribute_values: unknown };
+
+// "Hạt / 500g". Mẫu mã không có thuộc tính thì rỗng.
+export function variantLabel(v: VariantRow): string {
+  return Object.values((v.attribute_values ?? {}) as Record<string, string>).join(" / ");
+}

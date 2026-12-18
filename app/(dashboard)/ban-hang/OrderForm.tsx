@@ -3,6 +3,7 @@
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
+  Image as ImageIcon,
   Trash2,
   UploadCloud,
   Printer,
@@ -42,7 +43,7 @@ import { Avatar } from "@/components/dashboard/Avatar";
 import { type CustomerPick } from "@/lib/customer-picks";
 import { toast } from "@/lib/toast";
 import { updateCustomerContact } from "../khach-hang/actions";
-import type { CartLine, Draft, OrderProduct, StaffOption } from "./types";
+import { lineKey, type CartLine, type Draft, type OrderProduct, type StaffOption } from "./types";
 import { saveOrder } from "./actions";
 import { updateOrder } from "../don-hang/actions";
 
@@ -102,9 +103,10 @@ export function OrderForm({
   );
   const remaining = totalDue - (draft.cashReceived + draft.bankTransferAmount);
 
-  const productById = new Map(products.map((p) => [p.id, p]));
+  // ponytail: lô chưa gắn mẫu dùng chung nên tổng các dòng có thể lố; RPC vẫn chặn.
+  const productByKey = new Map(products.map((p) => [lineKey(p.id, p.variant_id), p]));
   const blocking = draft.lines
-    .map((l) => ({ line: l, issue: lineIssue(l, productById.get(l.product_id)) }))
+    .map((l) => ({ line: l, issue: lineIssue(l, productByKey.get(lineKey(l.product_id, l.variant_id))) }))
     .find((x) => x.issue);
 
   const wizard = !orderId;
@@ -133,6 +135,7 @@ export function OrderForm({
         ...draft.lines,
         {
           product_id: p.id,
+          variant_id: p.variant_id,
           product_name: p.name,
           unit: p.unit,
           quantity: 1,
@@ -294,7 +297,7 @@ function ProductPanel({
           p.name.toLowerCase().includes(query.toLowerCase()) ||
           p.code.toLowerCase().includes(query.toLowerCase())
       );
-  const byId = new Map(products.map((p) => [p.id, p]));
+  const byKey = new Map(products.map((p) => [lineKey(p.id, p.variant_id), p]));
 
   return (
     <Panel title="Sản phẩm">
@@ -306,10 +309,10 @@ function ProductPanel({
           placeholder="Nhập mã, tên sản phẩm để tìm và thêm vào đơn"
         />
         {filtered.length > 0 && (
-          <div className="absolute z-10 mt-1 w-full divide-y overflow-hidden rounded-lg border bg-card shadow-lg">
+          <div className="absolute z-10 mt-1 max-h-[60vh] w-full divide-y overflow-y-auto rounded-lg border bg-card shadow-lg">
             {filtered.map((p) => (
               <button
-                key={p.id}
+                key={lineKey(p.id, p.variant_id)}
                 type="button"
                 onClick={() => {
                   onAdd(p);
@@ -317,16 +320,30 @@ function ProductPanel({
                 }}
                 className="flex w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-muted focus:bg-muted focus:outline-none"
               >
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
-                  {p.name.charAt(0).toUpperCase()}
-                </span>
-                <span className="flex-1 min-w-0">
-                  <span className="block truncate font-medium">{p.name}</span>
+                {p.image_url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={p.image_url} alt="" className="size-14 shrink-0 rounded-lg border object-cover" />
+                ) : (
+                  <span className="flex size-14 shrink-0 items-center justify-center rounded-lg border bg-muted text-muted-foreground">
+                    <ImageIcon className="size-6" />
+                  </span>
+                )}
+                <span className="min-w-0 flex-1 space-y-1">
+                  <span className="flex items-start justify-between gap-2">
+                    <span className="font-medium">{p.title ?? p.name}</span>
+                    <span className="shrink-0 font-semibold text-emerald-600">{p.sale_price ? vnd(p.sale_price) : "—"}</span>
+                  </span>
+                  <span className="flex flex-wrap gap-1 text-xs">
+                    <span className="rounded-md border border-pink-300 bg-pink-50 px-1.5 py-0.5 text-pink-600 [overflow-wrap:anywhere]">{p.code}</span>
+                    {p.attributes && <span className="rounded-md border bg-muted px-1.5 py-0.5">{p.attributes}</span>}
+                  </span>
                   <span className="block text-xs text-muted-foreground">
-                    {p.code} · Tồn: {p.stock}
+                    Kho hiện tại: Có thể bán:{" "}
+                    <span className={cn("font-semibold", p.stock > 0 ? "text-primary" : "text-destructive")}>
+                      {p.stock.toLocaleString("vi-VN")}
+                    </span>
                   </span>
                 </span>
-                <span className="shrink-0 text-muted-foreground">{p.sale_price ? vnd(p.sale_price) : "—"}</span>
               </button>
             ))}
           </div>
@@ -338,7 +355,7 @@ function ProductPanel({
           <p className="py-10 text-center text-sm text-muted-foreground">Giỏ hàng trống</p>
         )}
         {lines.map((l, i) => {
-          const product = byId.get(l.product_id);
+          const product = byKey.get(lineKey(l.product_id, l.variant_id));
           const issue = lineIssue(l, product);
           return (
             <div key={i} inert={locked} className={cn("relative rounded-xl border p-2 max-md:p-3", locked && "opacity-70")}>
